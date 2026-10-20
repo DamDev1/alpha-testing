@@ -1,0 +1,116 @@
+import mongoose, { Schema, Document, Model } from 'mongoose';
+
+export interface ISubscription extends Document {
+  copierUserId: mongoose.Types.ObjectId;
+  copierEmail: string;
+  strategyId: mongoose.Types.ObjectId;
+  strategyTitle: string;
+  traderName: string;
+  traderUserId?: mongoose.Types.ObjectId;
+  mt5Server: string;
+  mt5Login: string;
+  lotSize: number; // Copier custom fixed lot size
+  emergencyStopEquity?: number;
+  monthlyPrice: number;
+  platformFee: number; // 20%
+  traderPayout: number; // 80%
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  startDate: Date;
+  expiryDate: Date;
+  flutterwaveRef: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SubscriptionSchema = new Schema<ISubscription>(
+  {
+    copierUserId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    copierEmail: {
+      type: String,
+      required: true,
+      lowercase: true,
+      trim: true,
+    },
+    strategyId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Strategy',
+      required: true,
+      index: true,
+    },
+    strategyTitle: {
+      type: String,
+      required: true,
+    },
+    traderName: {
+      type: String,
+      required: true,
+    },
+    traderUserId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    mt5Server: {
+      type: String,
+      required: true,
+    },
+    mt5Login: {
+      type: String,
+      required: true,
+    },
+    lotSize: {
+      type: Number,
+      required: true,
+      min: [0.01, 'Minimum lot size is 0.01'],
+      default: 0.02,
+    },
+    emergencyStopEquity: {
+      type: Number,
+    },
+    monthlyPrice: {
+      type: Number,
+      required: true,
+    },
+    platformFee: {
+      type: Number,
+      required: true, // 20%
+    },
+    traderPayout: {
+      type: Number,
+      required: true, // 80%
+    },
+    status: {
+      type: String,
+      enum: ['ACTIVE', 'EXPIRED', 'CANCELLED'],
+      default: 'ACTIVE',
+      index: true,
+    },
+    startDate: {
+      type: Date,
+      default: Date.now,
+    },
+    expiryDate: {
+      type: Date,
+      required: true,
+      index: true,
+    },
+    flutterwaveRef: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const Subscription: Model<ISubscription> =
+  mongoose.models.Subscription ||
+  mongoose.model<ISubscription>('Subscription', SubscriptionSchema);
+
+export default Subscription;

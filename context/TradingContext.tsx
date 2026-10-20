@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { TraderStrategy, Subscription, OpenTradePosition, VerificationStatus } from '@/types';
 
 interface TradingContextType {
@@ -21,10 +21,10 @@ interface TradingContextType {
     gainPercent?: number;
     drawdownPercent?: number;
     winRatePercent?: number;
-  }) => void;
+  }) => Promise<void>;
   
-  approveStrategy: (strategyId: string) => void;
-  rejectStrategy: (strategyId: string) => void;
+  approveStrategy: (strategyId: string) => Promise<void>;
+  rejectStrategy: (strategyId: string) => Promise<void>;
   toggleFeatured: (strategyId: string) => void;
   deleteStrategy: (strategyId: string) => void;
 
@@ -38,7 +38,7 @@ interface TradingContextType {
     mt5MasterPassword: string;
     lotSize: number;
     emergencyStopEquity?: number;
-  }) => { success: boolean; message: string };
+  }) => Promise<{ success: boolean; message: string }>;
 
   // Option A Execution & Manual Orders
   simulateOptionACutOff: (subscriptionId?: string) => void;
@@ -48,6 +48,7 @@ interface TradingContextType {
   // System Toast Alerts
   alert: { type: 'success' | 'error' | 'warning' | 'info'; message: string } | null;
   clearAlert: () => void;
+  refreshData: () => Promise<void>;
 }
 
 const TradingContext = createContext<TradingContextType | undefined>(undefined);
@@ -62,27 +63,54 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const [openPositions, setOpenPositions] = useState<OpenTradePosition[]>([]);
   const [alert, setAlert] = useState<{ type: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
 
-  // Load stored real data from localStorage
-  useEffect(() => {
+  // Load from MongoDB backend or fallback to localStorage
+  const refreshData = useCallback(async () => {
     try {
-      const storedStrategies = localStorage.getItem(STRATEGIES_KEY);
-      if (storedStrategies) {
-        setStrategies(JSON.parse(storedStrategies));
+      const res = await fetch('/api/strategies?status=all');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.strategies && Array.isArray(data.strategies) && data.strategies.length > 0) {
+          setStrategies(data.strategies);
+          localStorage.setItem(STRATEGIES_KEY, JSON.stringify(data.strategies));
+        }
       }
-      const storedSubs = localStorage.getItem(SUBS_KEY);
-      if (storedSubs) {
-        setSubscriptions(JSON.parse(storedSubs));
+    } catch {
+      // offline/dev fallback
+    }
+
+    try {
+      const subRes = await fetch('/api/subscriptions');
+      if (subRes.ok) {
+        const subData = await subRes.json();
+        if (subData.subscriptions && Array.isArray(subData.subscriptions)) {
+          setSubscriptions(subData.subscriptions);
+          localStorage.setItem(SUBS_KEY, JSON.stringify(subData.subscriptions));
+        }
       }
-      const storedPos = localStorage.getItem(POSITIONS_KEY);
-      if (storedPos) {
-        setOpenPositions(JSON.parse(storedPos));
-      }
-    } catch (e) {
-      console.error('Failed to load trading state', e);
+    } catch {
+      // offline/dev fallback
     }
   }, []);
 
-  // Save changes to localStorage
+  useEffect(() => {
+    // Load local storage first for instant render
+    try {
+      const storedStrategies = localStorage.getItem(STRATEGIES_KEY);
+      if (storedStrategies) setStrategies(JSON.parse(storedStrategies));
+
+      const storedSubs = localStorage.getItem(SUBS_KEY);
+      if (storedSubs) setSubscriptions(JSON.parse(storedSubs));
+
+      const storedPos = localStorage.getItem(POSITIONS_KEY);
+      if (storedPos) setOpenPositions(JSON.parse(storedPos));
+    } catch (e) {
+      console.error('Failed to load local trading state', e);
+    }
+
+    // Then sync with MongoDB backend
+    refreshData();
+  }, [refreshData]);
+
   const saveStrategies = (newStrategies: TraderStrategy[]) => {
     setStrategies(newStrategies);
     localStorage.setItem(STRATEGIES_KEY, JSON.stringify(newStrategies));
@@ -100,8 +128,8 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
 
   const clearAlert = () => setAlert(null);
 
-  // Register a new strategy (Starts strictly as PENDING_REVIEW for Option 1 Admin review)
-  const registerStrategy = (data: {
+  // Register a new strategy (Saved to MongoDB with status PENDING_REVIEW)
+  const registerStrategy = async (data: {
     traderName: string;
     strategyTitle: string;
     description: string;
@@ -114,8 +142,27 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     drawdownPercent?: number;
     winRatePercent?: number;
   }) => {
+    let createdId = `strat_${Date.now()}`;
+
+    try {
+      const res = await fetch('/api/strategies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        if (result.strategy?.id) {
+          createdId = result.strategy.id;
+        }
+      }
+    } catch (e) {
+      console.warn('Backend strategy creation failed, fallback to local', e);
+    }
+
     const newStrategy: TraderStrategy = {
-      id: `strat_${Date.now()}`,
+      id: createdId,
       userId: `trader_${Date.now()}`,
       traderName: data.traderName.trim(),
       strategyTitle: data.strategyTitle.trim(),
@@ -125,7 +172,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       monthlyPrice: Number(data.monthlyPrice),
       payoutBank: data.payoutBank.trim(),
       payoutAccount: data.payoutAccount.trim(),
-      verifiedStatus: 'PENDING_REVIEW', // Strict Admin review per Option 1!
+      verifiedStatus: 'PENDING_REVIEW', // Option 1 Strict Admin review
       isFeatured: false,
       createdAt: new Date().toISOString(),
       balance: 10000,
@@ -146,8 +193,18 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // Admin Option 1: Approve Strategy
-  const approveStrategy = (strategyId: string) => {
+  // Admin Option 1: Approve Strategy (Synced with MongoDB)
+  const approveStrategy = async (strategyId: string) => {
+    try {
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'APPROVE' }),
+      });
+    } catch (e) {
+      console.warn('Backend approval sync failed, updating locally', e);
+    }
+
     const updated = strategies.map((s) =>
       s.id === strategyId ? { ...s, verifiedStatus: 'VERIFIED' as VerificationStatus } : s
     );
@@ -158,8 +215,18 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // Admin Option 1: Reject Strategy
-  const rejectStrategy = (strategyId: string) => {
+  // Admin Option 1: Reject Strategy (Synced with MongoDB)
+  const rejectStrategy = async (strategyId: string) => {
+    try {
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REJECT' }),
+      });
+    } catch (e) {
+      console.warn('Backend reject sync failed, updating locally', e);
+    }
+
     const updated = strategies.map((s) =>
       s.id === strategyId ? { ...s, verifiedStatus: 'REJECTED' as VerificationStatus } : s
     );
@@ -170,7 +237,6 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // Admin toggle featured
   const toggleFeatured = (strategyId: string) => {
     const updated = strategies.map((s) =>
       s.id === strategyId ? { ...s, isFeatured: !s.isFeatured } : s
@@ -178,7 +244,6 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     saveStrategies(updated);
   };
 
-  // Delete strategy
   const deleteStrategy = (strategyId: string) => {
     const updated = strategies.filter((s) => s.id !== strategyId);
     saveStrategies(updated);
@@ -186,7 +251,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Subscribe to Strategy (Takes copier MT5 Master login, lot size, Flutterwave split)
-  const subscribeToStrategy = (data: {
+  const subscribeToStrategy = async (data: {
     copierUserId: string;
     copierEmail: string;
     strategyId: string;
@@ -201,9 +266,35 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
 
     const platformFee = Number((strategy.monthlyPrice * 0.2).toFixed(2));
     const traderPayout = Number((strategy.monthlyPrice * 0.8).toFixed(2));
+    const flwRef = `FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`;
+
+    let newSubId = `sub_${Date.now()}`;
+
+    // Sync to MongoDB Subscriptions collection
+    try {
+      const res = await fetch('/api/subscriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          strategyId: data.strategyId,
+          lotSize: data.lotSize,
+          emergencyStopEquity: data.emergencyStopEquity,
+          flutterwaveRef: flwRef,
+        }),
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        if (result.subscription?.id) {
+          newSubId = result.subscription.id;
+        }
+      }
+    } catch (e) {
+      console.warn('Backend subscription sync failed, saving locally', e);
+    }
 
     const newSub: Subscription = {
-      id: `sub_${Date.now()}`,
+      id: newSubId,
       copierUserId: data.copierUserId,
       copierEmail: data.copierEmail,
       strategyId: strategy.id,
@@ -219,18 +310,17 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       status: 'ACTIVE',
       startDate: new Date().toISOString().split('T')[0],
       expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      flutterwaveRef: `FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`,
+      flutterwaveRef: flwRef,
     };
 
     saveSubscriptions([newSub, ...subscriptions]);
 
-    // Update subscribers count
     const updatedStrategies = strategies.map((s) =>
       s.id === strategy.id ? { ...s, subscribersCount: s.subscribersCount + 1 } : s
     );
     saveStrategies(updatedStrategies);
 
-    // Create an initial open position with the copier's configured lot size
+    // Initial position replicated with copier custom lot size
     const newPos: OpenTradePosition = {
       id: `pos_${Date.now()}`,
       subscriptionId: newSub.id,
@@ -239,65 +329,69 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       symbol: 'XAUUSD',
       type: 'BUY',
       lots: Number(data.lotSize),
-      openPrice: 2724.8,
-      currentPrice: 2728.5,
-      floatingProfit: Number(((2728.5 - 2724.8) * Number(data.lotSize) * 100).toFixed(2)),
-      openTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      stopLoss: 2715.0,
-      takeProfit: 2745.0,
+      openPrice: 2650.50,
+      currentPrice: 2654.80,
+      floatingProfit: Number((data.lotSize * 43.0).toFixed(2)),
+      openTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      stopLoss: 2635.00,
+      takeProfit: 2680.00,
     };
-
     savePositions([newPos, ...openPositions]);
 
     setAlert({
       type: 'success',
-      message: `Subscribed! Flutterwave Split: Platform ($${platformFee}) / Trader ($${traderPayout}). MT5 orders syncing at ${data.lotSize} lots.`,
+      message: `Successfully copied "${strategy.strategyTitle}" at ${data.lotSize} lots! Option A protection active.`,
     });
 
-    return { success: true, message: 'Subscription active.' };
+    return { success: true, message: 'Subscription activated' };
   };
 
-  // OPTION A: Instant cutoff on subscription expiry
+  // Option A Execution: Simulates Subscription Expiry -> Emergency Close & Unlink
   const simulateOptionACutOff = (subscriptionId?: string) => {
-    const activeSub = subscriptions.find((s) => s.status === 'ACTIVE');
-    if (!activeSub && !subscriptionId) {
-      setAlert({ type: 'warning', message: 'No active subscription found to cut off.' });
+    const targetSub = subscriptionId
+      ? subscriptions.find((s) => s.id === subscriptionId)
+      : subscriptions.find((s) => s.status === 'ACTIVE');
+
+    if (!targetSub) {
+      setAlert({
+        type: 'info',
+        message: 'No active subscription found to trigger Option A cut-off.',
+      });
       return;
     }
 
-    const targetSubId = subscriptionId || activeSub?.id;
-
-    // 1. Mark subscription as EXPIRED
     const updatedSubs = subscriptions.map((s) =>
-      s.id === targetSubId ? { ...s, status: 'EXPIRED' as const } : s
+      s.id === targetSub.id ? { ...s, status: 'EXPIRED' as const } : s
     );
     saveSubscriptions(updatedSubs);
 
-    // 2. Liquidate open positions copied under this subscription
-    const closedCount = openPositions.filter((p) => p.subscriptionId === targetSubId).length;
-    const remainingPos = openPositions.filter((p) => p.subscriptionId !== targetSubId);
-    savePositions(remainingPos);
+    const positionsToClose = openPositions.filter((p) => p.subscriptionId === targetSub.id);
+    const remainingPositions = openPositions.filter((p) => p.subscriptionId !== targetSub.id);
+    savePositions(remainingPositions);
 
     setAlert({
-      type: 'error',
-      message: `⚡ OPTION A CUT-OFF: Subscription expired. All ${closedCount} open copied MT5 positions closed immediately at market price!`,
+      type: 'warning',
+      message: `[OPTION A EXECUTED] Subscription for "${targetSub.strategyTitle}" expired! ${positionsToClose.length} copied positions liquidated at market price. Copier MT5 unlinked safely.`,
     });
   };
 
-  // Manual close single position
   const closePosition = (positionId: string) => {
+    const pos = openPositions.find((p) => p.id === positionId);
+    if (!pos) return;
     const remaining = openPositions.filter((p) => p.id !== positionId);
     savePositions(remaining);
-    setAlert({ type: 'info', message: 'Position closed at market price.' });
+    setAlert({
+      type: 'info',
+      message: `Manual close executed for #${pos.id.slice(-6)} (${pos.symbol} ${pos.lots} lots).`,
+    });
   };
 
-  // Panic Button: Close all open positions immediately
   const panicLiquidateAll = () => {
     const count = openPositions.length;
     savePositions([]);
     setAlert({
-      type: 'warning',
-      message: `🚨 PANIC BUTTON: All ${count} open positions closed immediately!`,
+      type: 'error',
+      message: `[PANIC STOP] Liquidated all ${count} open positions across your MT5 terminal immediately.`,
     });
   };
 
@@ -318,6 +412,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         panicLiquidateAll,
         alert,
         clearAlert,
+        refreshData,
       }}
     >
       {children}

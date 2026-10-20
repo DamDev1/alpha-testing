@@ -18,7 +18,9 @@ export default function SignupPage() {
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -32,8 +34,16 @@ export default function SignupPage() {
       return;
     }
 
-    signup({ name, email, role, password });
-    router.push('/');
+    setLoading(true);
+    const result = await signup({ name, email, role, password });
+    setLoading(false);
+
+    if (!result.success) {
+      setError(result.error || 'Failed to create account.');
+      return;
+    }
+
+    router.push('/terminal');
   };
 
   return (
@@ -186,9 +196,10 @@ export default function SignupPage() {
             {/* Submit Button */}
             <button
               type="submit"
-              className="w-full py-3 px-4 rounded-xl btn-cta text-xs font-bold transition-all shadow-md mt-2 cursor-pointer"
+              disabled={loading}
+              className="w-full py-3 px-4 rounded-xl btn-cta text-xs font-bold transition-all shadow-md mt-2 cursor-pointer disabled:opacity-50"
             >
-              Register as {role === 'COPIER' ? 'Copy Trader' : 'Master Trader'}
+              {loading ? 'Creating Account in MongoDB...' : `Register as ${role === 'COPIER' ? 'Copy Trader' : 'Master Trader'}`}
             </button>
 
           </form>

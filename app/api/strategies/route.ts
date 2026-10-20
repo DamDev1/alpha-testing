@@ -1,0 +1,129 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectToDatabase from '@/lib/mongodb';
+import Strategy from '@/models/Strategy';
+import { verifyToken } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  try {
+    await connectToDatabase();
+
+    const url = new URL(req.url);
+    const statusParam = url.searchParams.get('status');
+    const token = req.cookies.get('token')?.value;
+
+    let filter: Record<string, unknown> = { verifiedStatus: 'VERIFIED' };
+
+    // If requesting pending/all reviews, verify if caller is an ADMIN
+    if (statusParam === 'all' || statusParam === 'pending') {
+      const user = token ? verifyToken(token) : null;
+      if (user?.role === 'ADMIN') {
+        if (statusParam === 'pending') {
+          filter = { verifiedStatus: 'PENDING_REVIEW' };
+        } else {
+          filter = {}; // All
+        }
+      }
+    }
+
+    const strategies = await Strategy.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const formatted = strategies.map((s) => ({
+      id: String(s._id),
+      userId: String(s.userId),
+      traderName: s.traderName,
+      strategyTitle: s.strategyTitle,
+      description: s.description,
+      mt5Server: s.mt5Server,
+      mt5Login: s.mt5Login,
+      monthlyPrice: s.monthlyPrice,
+      payoutBank: s.payoutBank,
+      payoutAccount: s.payoutAccount,
+      verifiedStatus: s.verifiedStatus,
+      isFeatured: s.isFeatured,
+      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
+      balance: s.balance || 0,
+      equity: s.equity || 0,
+      gainPercent: s.gainPercent || 0,
+      drawdownPercent: s.drawdownPercent || 0,
+      winRatePercent: s.winRatePercent || 0,
+      totalTrades: s.totalTrades || 0,
+      subscribersCount: s.subscribersCount || 0,
+    }));
+
+    return NextResponse.json({ strategies: formatted });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to fetch strategies';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const token = req.cookies.get('token')?.value;
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const user = verifyToken(token);
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid or expired session' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+
+    const body = await req.json();
+    const {
+      strategyTitle,
+      description,
+      mt5Server,
+      mt5Login,
+      monthlyPrice,
+      payoutBank,
+      payoutAccount,
+    } = body;
+
+    if (!strategyTitle || !description || !mt5Server || !mt5Login || !monthlyPrice) {
+      return NextResponse.json(
+        { error: 'Strategy title, description, MT5 server, MT5 login, and monthly price are required' },
+        { status: 400 }
+      );
+    }
+
+    // Option 1 Rule: Always start as PENDING_REVIEW
+    const newStrategy = await Strategy.create({
+      userId: user.userId,
+      traderName: user.name,
+      strategyTitle,
+      description,
+      mt5Server,
+      mt5Login: String(mt5Login),
+      monthlyPrice: Number(monthlyPrice),
+      payoutBank: payoutBank || 'Default Bank',
+      payoutAccount: payoutAccount || '0000000000',
+      verifiedStatus: 'PENDING_REVIEW',
+      subscribersCount: 0,
+      gainPercent: 0,
+      winRatePercent: 0,
+      drawdownPercent: 0,
+      totalTrades: 0,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        strategy: {
+          id: String(newStrategy._id),
+          strategyTitle: newStrategy.strategyTitle,
+          verifiedStatus: newStrategy.verifiedStatus,
+          message: 'Strategy submitted for Admin review under Option 1 verification guidelines.',
+        },
+      },
+      { status: 201 }
+    );
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to create strategy';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

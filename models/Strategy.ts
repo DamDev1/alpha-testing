@@ -1,0 +1,106 @@
+import mongoose, { Schema, Document, Model } from 'mongoose';
+import { VerificationStatus } from '@/types';
+
+export interface IStrategy extends Document {
+  userId: mongoose.Types.ObjectId;
+  traderName: string;
+  strategyTitle: string;
+  description: string;
+  mt5Server: string;
+  mt5Login: string;
+  monthlyPrice: number;
+  payoutBank: string;
+  payoutAccount: string;
+  verifiedStatus: VerificationStatus;
+  rejectionReason?: string;
+  isFeatured: boolean;
+  balance?: number;
+  equity?: number;
+  gainPercent?: number;
+  drawdownPercent?: number;
+  winRatePercent?: number;
+  totalTrades?: number;
+  subscribersCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const StrategySchema = new Schema<IStrategy>(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    traderName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    strategyTitle: {
+      type: String,
+      required: [true, 'Please provide a strategy title'],
+      trim: true,
+    },
+    description: {
+      type: String,
+      required: [true, 'Please provide a description'],
+      trim: true,
+    },
+    mt5Server: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    mt5Login: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    monthlyPrice: {
+      type: Number,
+      required: true,
+      min: [0, 'Price must be positive'],
+    },
+    payoutBank: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    payoutAccount: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    verifiedStatus: {
+      type: String,
+      enum: ['PENDING_REVIEW', 'VERIFIED', 'REJECTED'],
+      default: 'PENDING_REVIEW',
+      index: true,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+    },
+    isFeatured: {
+      type: Boolean,
+      default: false,
+    },
+    balance: { type: Number, default: 0 },
+    equity: { type: Number, default: 0 },
+    gainPercent: { type: Number, default: 0 },
+    drawdownPercent: { type: Number, default: 0 },
+    winRatePercent: { type: Number, default: 0 },
+    totalTrades: { type: Number, default: 0 },
+    subscribersCount: { type: Number, default: 0 },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const Strategy: Model<IStrategy> =
+  mongoose.models.Strategy || mongoose.model<IStrategy>('Strategy', StrategySchema);
+
+export default Strategy;
