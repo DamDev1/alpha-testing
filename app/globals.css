@@ -1,26 +1,208 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   ALPHASYNC DESIGN SYSTEM - GLOBAL TOKEN REGISTRY
+   Institutional Multi-Broker MT5 Copy Trading Theme System
+   ========================================================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surface & Backgrounds */
+  --bg-base: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-overlay: rgba(15, 23, 42, 0.5);
+
+  /* Borders & Dividers */
+  --border-subtle: #e2e8f0;
+  --border-medium: #cbd5e1;
+  --border-focus: #94a3b8;
+
+  /* Typography / Text Hierarchy */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-dim: #94a3b8;
+
+  /* Financial Indicators & Trading Actions */
+  --profit: #059669;
+  --profit-tint: rgba(5, 150, 105, 0.1);
+  --profit-border: rgba(5, 150, 105, 0.25);
+
+  --loss: #e11d48;
+  --loss-tint: rgba(225, 29, 72, 0.1);
+  --loss-border: rgba(225, 29, 72, 0.25);
+
+  --warning: #d97706;
+  --warning-tint: rgba(217, 119, 6, 0.1);
+  --warning-border: rgba(217, 119, 6, 0.25);
+
+  /* Primary Interactive Controls */
+  --cta-bg: #0f172a;
+  --cta-text: #ffffff;
+  --cta-hover: #1e293b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  /* Surface & Backgrounds */
+  --bg-base: #0c0d10;
+  --bg-surface: #121418;
+  --bg-elevated: #181a20;
+  --bg-overlay: rgba(0, 0, 0, 0.75);
+
+  /* Borders & Dividers */
+  --border-subtle: #27272a;
+  --border-medium: #3f3f46;
+  --border-focus: #52525b;
+
+  /* Typography / Text Hierarchy */
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-dim: #52525b;
+
+  /* Financial Indicators & Trading Actions */
+  --profit: #10b981;
+  --profit-tint: rgba(16, 185, 129, 0.1);
+  --profit-border: rgba(16, 185, 129, 0.25);
+
+  --loss: #f43f5e;
+  --loss-tint: rgba(244, 63, 94, 0.1);
+  --loss-border: rgba(244, 63, 94, 0.25);
+
+  --warning: #f59e0b;
+  --warning-tint: rgba(245, 158, 11, 0.1);
+  --warning-border: rgba(245, 158, 11, 0.25);
+
+  /* Primary Interactive Controls */
+  --cta-bg: #ffffff;
+  --cta-text: #000000;
+  --cta-hover: #e4e4e7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ==========================================================================
+   GLOBAL BASE STYLES
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   SEMANTIC UTILITY CLASSES (Mapped to Registered Tokens)
+   ========================================================================== */
+
+/* Surfaces */
+.surface-base {
+  background-color: var(--bg-base);
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-medium);
+}
+
+/* Text Colors */
+.text-theme-primary {
+  color: var(--text-primary);
+}
+
+.text-theme-secondary {
+  color: var(--text-secondary);
+}
+
+.text-theme-muted {
+  color: var(--text-muted);
+}
+
+/* Border Tokens */
+.border-theme-subtle {
+  border-color: var(--border-subtle);
+}
+
+.border-theme-medium {
+  border-color: var(--border-medium);
+}
+
+/* Financial Badges */
+.badge-profit {
+  background-color: var(--profit-tint);
+  color: var(--profit);
+  border: 1px solid var(--profit-border);
+}
+
+.badge-loss {
+  background-color: var(--loss-tint);
+  color: var(--loss);
+  border: 1px solid var(--loss-border);
+}
+
+.badge-warning {
+  background-color: var(--warning-tint);
+  color: var(--warning);
+  border: 1px solid var(--warning-border);
+}
+
+/* Financial Text */
+.text-profit {
+  color: var(--profit);
+}
+
+.text-loss {
+  color: var(--loss);
+}
+
+.text-warning {
+  color: var(--warning);
+}
+
+/* Institutional Tabular Numbers */
+.font-mono-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Primary Action Buttons */
+.btn-cta {
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
+  transition: background-color 0.15s ease;
+}
+
+.btn-cta:hover {
+  background-color: var(--cta-hover);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-medium);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-focus);
 }
