@@ -63,6 +63,8 @@ export interface TraderStrategy {
   reviews?: CopierReview[];
 }
 
+export type LotSizingMode = 'PROPORTIONAL' | 'FIXED';
+
 export interface Subscription {
   id: string;
   copierUserId: string;
@@ -72,8 +74,11 @@ export interface Subscription {
   traderName: string;
   mt5Server: string;
   mt5Login: string;
-  lotSize: number; // Copier's custom fixed lot size
-  emergencyStopEquity?: number;
+  lotSizingMode?: LotSizingMode; // Proportional auto-scale vs Fixed lot
+  lotSize: number; // Copier's custom fixed lot size or baseline
+  lotMultiplier?: number; // e.g., 1.0x (100% balance proportion), 0.5x conservative
+  emergencyStopEquity?: number; // Stop copying if account equity drops below this $
+  maxOpenTrades?: number; // Max concurrent active trades
   monthlyPrice: number;
   platformFee: number; // 20%
   traderPayout: number; // 80%

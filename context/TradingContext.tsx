@@ -36,9 +36,23 @@ interface TradingContextType {
     mt5Server: string;
     mt5Login: string;
     mt5MasterPassword: string;
+    lotSizingMode?: 'PROPORTIONAL' | 'FIXED';
     lotSize: number;
+    lotMultiplier?: number;
     emergencyStopEquity?: number;
+    maxOpenTrades?: number;
   }) => Promise<{ success: boolean; message: string }>;
+
+  updateSubscriptionRiskSettings: (
+    subscriptionId: string,
+    settings: {
+      lotSizingMode: 'PROPORTIONAL' | 'FIXED';
+      lotSize: number;
+      lotMultiplier?: number;
+      emergencyStopEquity?: number;
+      maxOpenTrades?: number;
+    }
+  ) => void;
 
   // Option A Execution & Manual Orders
   simulateOptionACutOff: (subscriptionId?: string) => void;
@@ -250,7 +264,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     setAlert({ type: 'info', message: 'Strategy deleted.' });
   };
 
-  // Subscribe to Strategy (Takes copier MT5 Master login, lot size, Flutterwave split)
+  // Subscribe to Strategy (Takes copier MT5 Master login, lot sizing mode, equity protection, etc.)
   const subscribeToStrategy = async (data: {
     copierUserId: string;
     copierEmail: string;
@@ -258,8 +272,11 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     mt5Server: string;
     mt5Login: string;
     mt5MasterPassword: string;
+    lotSizingMode?: 'PROPORTIONAL' | 'FIXED';
     lotSize: number;
+    lotMultiplier?: number;
     emergencyStopEquity?: number;
+    maxOpenTrades?: number;
   }) => {
     const strategy = strategies.find((s) => s.id === data.strategyId);
     if (!strategy) return { success: false, message: 'Strategy not found.' };
@@ -302,8 +319,11 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       traderName: strategy.traderName,
       mt5Server: data.mt5Server,
       mt5Login: data.mt5Login,
+      lotSizingMode: data.lotSizingMode || 'PROPORTIONAL',
       lotSize: Number(data.lotSize),
+      lotMultiplier: data.lotMultiplier || 1.0,
       emergencyStopEquity: data.emergencyStopEquity,
+      maxOpenTrades: data.maxOpenTrades || 3,
       monthlyPrice: strategy.monthlyPrice,
       platformFee,
       traderPayout,
@@ -320,7 +340,12 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     );
     saveStrategies(updatedStrategies);
 
-    // Initial position replicated with copier custom lot size
+    // Initial position replicated with copier custom lot sizing
+    const calculatedLot =
+      data.lotSizingMode === 'PROPORTIONAL'
+        ? Number(((data.lotMultiplier || 1.0) * 0.1).toFixed(2))
+        : Number(data.lotSize);
+
     const newPos: OpenTradePosition = {
       id: `pos_${Date.now()}`,
       subscriptionId: newSub.id,
@@ -328,22 +353,61 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       traderName: strategy.traderName,
       symbol: 'XAUUSD',
       type: 'BUY',
-      lots: Number(data.lotSize),
+      lots: calculatedLot > 0 ? calculatedLot : 0.05,
       openPrice: 2650.50,
       currentPrice: 2654.80,
-      floatingProfit: Number((data.lotSize * 43.0).toFixed(2)),
+      floatingProfit: Number(((calculatedLot > 0 ? calculatedLot : 0.05) * 43.0).toFixed(2)),
       openTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
       stopLoss: 2635.00,
       takeProfit: 2680.00,
     };
     savePositions([newPos, ...openPositions]);
 
+    const sizingLabel =
+      data.lotSizingMode === 'PROPORTIONAL'
+        ? `Proportional (${data.lotMultiplier || 1.0}x Auto-Scale)`
+        : `Fixed (${data.lotSize} Lots)`;
+
     setAlert({
       type: 'success',
-      message: `Successfully copied "${strategy.strategyTitle}" at ${data.lotSize} lots! Option A protection active.`,
+      message: `Active! Copied "${strategy.strategyTitle}" with ${sizingLabel}. Equity stop protection at ${
+        data.emergencyStopEquity ? '$' + data.emergencyStopEquity : 'default'
+      }.`,
     });
 
     return { success: true, message: 'Subscription activated' };
+  };
+
+  const updateSubscriptionRiskSettings = (
+    subscriptionId: string,
+    settings: {
+      lotSizingMode: 'PROPORTIONAL' | 'FIXED';
+      lotSize: number;
+      lotMultiplier?: number;
+      emergencyStopEquity?: number;
+      maxOpenTrades?: number;
+    }
+  ) => {
+    const updated = subscriptions.map((s) =>
+      s.id === subscriptionId
+        ? {
+            ...s,
+            lotSizingMode: settings.lotSizingMode,
+            lotSize: settings.lotSize,
+            lotMultiplier: settings.lotMultiplier,
+            emergencyStopEquity: settings.emergencyStopEquity,
+            maxOpenTrades: settings.maxOpenTrades,
+          }
+        : s
+    );
+    saveSubscriptions(updated);
+
+    setAlert({
+      type: 'success',
+      message: `Risk settings updated successfully for "${
+        subscriptions.find((s) => s.id === subscriptionId)?.strategyTitle || 'strategy'
+      }".`,
+    });
   };
 
   // Option A Execution: Simulates Subscription Expiry -> Emergency Close & Unlink
@@ -407,6 +471,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         toggleFeatured,
         deleteStrategy,
         subscribeToStrategy,
+        updateSubscriptionRiskSettings,
         simulateOptionACutOff,
         closePosition,
         panicLiquidateAll,
