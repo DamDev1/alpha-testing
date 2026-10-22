@@ -13,19 +13,13 @@ import {
   ArrowLeft,
   ShieldCheck,
   Zap,
-  TrendingUp,
-  Activity,
   Users,
-  DollarSign,
   Clock,
   ArrowUpRight,
   ArrowDownRight,
   Star,
   MessageSquare,
   Server,
-  Lock,
-  CheckCircle2,
-  Calendar,
 } from 'lucide-react';
 
 interface PageProps {

@@ -15,7 +15,11 @@ import {
   Sliders,
   AlertTriangle,
   Server,
-  Percent,
+  CreditCard,
+  Wallet,
+  Building,
+  RefreshCw,
+  ChevronLeft,
 } from 'lucide-react';
 
 interface SubscribeDrawerProps {
@@ -33,32 +37,56 @@ const POPULAR_SERVERS = [
   'Deriv-Server',
 ];
 
+type PaymentMethod = 'CARD' | 'CRYPTO' | 'BANK';
+
 export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }: SubscribeDrawerProps) {
   const { user } = useAuth();
   const { subscribeToStrategy } = useTrading();
 
-  // MT5 Credentials
+  // Wizard Step State: 1 = Payment Checkout, 2 = Drop MT5 Logins & Risk
+  const [step, setStep] = useState<1 | 2>(1);
+
+  // Payment Form State
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD');
+  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
+  const [cardExpiry, setCardExpiry] = useState('12/28');
+  const [cardCvc, setCardCvc] = useState('888');
+  const [paying, setPaying] = useState(false);
+  const [paymentTxId, setPaymentTxId] = useState('');
+
+  // MT5 Credentials State
   const [server, setServer] = useState('');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
 
-  // Risk & Lot Sizing Management
+  // Risk & Lot Sizing Management State
   const [lotMode, setLotMode] = useState<LotSizingMode>('PROPORTIONAL');
-  const [lotMultiplier, setLotMultiplier] = useState<number>(1.0); // 1.0x = 100% proportional
+  const [lotMultiplier, setLotMultiplier] = useState<number>(1.0);
   const [fixedLotSize, setFixedLotSize] = useState<number>(0.05);
   const [enableEquityStop, setEnableEquityStop] = useState<boolean>(true);
   const [emergencyEquityStop, setEmergencyEquityStop] = useState<number>(500);
   const [maxOpenTrades, setMaxOpenTrades] = useState<number>(3);
 
-  const [loading, setLoading] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [success, setSuccess] = useState(false);
 
   if (!isOpen || !strategy) return null;
 
-  const handleSubscribe = async () => {
+  // Step 1: Simulate Payment Processing
+  const handleProcessPayment = () => {
+    setPaying(true);
+    setTimeout(() => {
+      setPaying(false);
+      setPaymentTxId(`FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`);
+      setStep(2);
+    }, 1200);
+  };
+
+  // Step 2: Finalize MT5 Linking & Activate Subscription
+  const handleCompleteSubscription = async () => {
     if (!server.trim() || !login.trim() || !password.trim()) return;
 
-    setLoading(true);
+    setLinking(true);
     await subscribeToStrategy({
       copierUserId: user?.id || 'guest_user',
       copierEmail: user?.email || 'copier@domain.com',
@@ -72,22 +100,28 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
       emergencyStopEquity: enableEquityStop ? emergencyEquityStop : undefined,
       maxOpenTrades: maxOpenTrades,
     });
-    setLoading(false);
+    setLinking(false);
     setSuccess(true);
 
     setTimeout(() => {
       setSuccess(false);
+      setStep(1);
       setServer('');
       setLogin('');
       setPassword('');
       onClose();
       onSuccess();
-    }, 2000);
+    }, 2200);
+  };
+
+  const handleCloseModal = () => {
+    setStep(1);
+    onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md p-0 sm:p-4 animate-fade-in">
-      <div className="w-full sm:max-w-xl surface-card rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-theme-primary border border-theme-subtle animate-fade-in-up max-h-[92vh]">
+      <div className="w-full sm:max-w-lg surface-card rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-theme-primary border border-theme-subtle animate-fade-in-up max-h-[92vh]">
 
         {/* ── HEADER ── */}
         <div className="p-4 sm:p-5 border-b border-theme-subtle flex items-center justify-between bg-[var(--bg-elevated)]/40">
@@ -103,332 +137,461 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleCloseModal}
             className="p-1.5 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Success state */}
+        {/* ── 2-STEP PROGRESS STEPPER ── */}
+        {!success && (
+          <div className="px-5 py-3 border-b border-theme-subtle bg-[var(--bg-surface)] flex items-center justify-between text-xs font-semibold">
+            <div className="flex items-center gap-2">
+              <span
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                  step === 1 ? 'badge-profit font-black' : 'bg-profit/20 text-profit'
+                }`}
+              >
+                {step > 1 ? <CheckCircle2 className="w-3.5 h-3.5" /> : '1'}
+              </span>
+              <span className={step === 1 ? 'text-theme-primary font-bold' : 'text-theme-muted'}>
+                1. Monthly Payment
+              </span>
+            </div>
+
+            <div className="w-12 h-0.5 bg-theme-subtle" />
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                  step === 2 ? 'badge-profit font-black' : 'surface-elevated text-theme-muted'
+                }`}
+              >
+                2
+              </span>
+              <span className={step === 2 ? 'text-theme-primary font-bold' : 'text-theme-muted'}>
+                2. Drop MT5 Logins
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ── SUCCESS STATE ── */}
         {success ? (
-          <div className="p-10 text-center space-y-4">
+          <div className="p-8 text-center space-y-4 animate-fade-in">
             <div className="w-14 h-14 rounded-2xl badge-profit flex items-center justify-center mx-auto animate-pulse-glow">
               <CheckCircle2 className="w-8 h-8 text-profit" />
             </div>
             <div>
-              <h3 className="text-base font-black text-theme-primary">Subscription & Risk Engine Active!</h3>
+              <h3 className="text-base font-black text-theme-primary">Payment & MT5 Sync Complete!</h3>
               <p className="text-xs text-theme-muted mt-1 max-w-sm mx-auto">
-                Your MT5 account is linked to {strategy.traderName} with your custom risk limits and equity stop protection.
+                Your account is now copying trades from <strong>{strategy.traderName}</strong>. All executions will mirror automatically within milliseconds.
               </p>
+              {paymentTxId && (
+                <span className="inline-block mt-3 px-3 py-1 rounded-lg surface-elevated font-mono-nums text-[11px] text-theme-muted">
+                  Ref: {paymentTxId}
+                </span>
+              )}
             </div>
           </div>
         ) : (
           <>
-            {/* Body */}
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs">
-
-              {/* Price Banner */}
-              <div className="surface-elevated rounded-xl p-3.5 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] text-theme-muted uppercase font-semibold block">
-                    Monthly Subscription Fee
-                  </span>
-                  <span className="text-lg font-black font-mono-nums text-theme-primary">
-                    ${strategy.monthlyPrice}
-                    <span className="text-xs font-normal text-theme-muted"> /month</span>
-                  </span>
-                </div>
-                <span className="badge-profit px-2.5 py-1 rounded-full text-[10px] font-bold">
-                  Billed Every 30 Days
-                </span>
-              </div>
-
-              {/* ── SECTION 1: RISK & LOT SIZING MANAGEMENT ── */}
-              <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Sliders className="w-4 h-4 text-profit" />
-                    <h3 className="text-xs font-bold text-theme-primary uppercase tracking-wider">
-                      1. Lot Sizing & Risk Management
-                    </h3>
+            {/* ── STEP 1: PAYMENT CHECKOUT ── */}
+            {step === 1 && (
+              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
+                
+                {/* Order Summary Card */}
+                <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
+                    <span className="text-theme-muted">Strategy Subscription</span>
+                    <span className="font-bold text-theme-primary">{strategy.strategyTitle}</span>
                   </div>
-                  <span className="text-[10px] text-profit font-semibold">Auto-Scale</span>
-                </div>
 
-                {/* Sizing Mode Switcher */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setLotMode('PROPORTIONAL')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      lotMode === 'PROPORTIONAL'
-                        ? 'badge-profit border-profit font-bold'
-                        : 'surface-card border-theme-subtle text-theme-muted'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-theme-primary">Proportional Auto-Scale</span>
-                      {lotMode === 'PROPORTIONAL' && <CheckCircle2 className="w-3.5 h-3.5 text-profit" />}
-                    </div>
-                    <p className="text-[10px] text-theme-muted leading-tight">
-                      Scale order size relative to your account balance (Recommended)
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setLotMode('FIXED')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      lotMode === 'FIXED'
-                        ? 'badge-profit border-profit font-bold'
-                        : 'surface-card border-theme-subtle text-theme-muted'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-theme-primary">Fixed Lot Size</span>
-                      {lotMode === 'FIXED' && <CheckCircle2 className="w-3.5 h-3.5 text-profit" />}
-                    </div>
-                    <p className="text-[10px] text-theme-muted leading-tight">
-                      Execute exact same fixed lot on every copied order
-                    </p>
-                  </button>
-                </div>
-
-                {/* Proportional Multiplier Options */}
-                {lotMode === 'PROPORTIONAL' ? (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-theme-muted font-medium">Risk Multiplier:</span>
-                      <span className="font-bold font-mono-nums text-theme-primary">
-                        {lotMultiplier}x ({lotMultiplier === 1 ? '100% Balanced' : lotMultiplier < 1 ? 'Conservative' : 'Aggressive'})
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2">
-                      {[
-                        { val: 0.5, label: '0.5x Conservative' },
-                        { val: 1.0, label: '1.0x Balanced' },
-                        { val: 1.5, label: '1.5x Moderate' },
-                        { val: 2.0, label: '2.0x High' },
-                      ].map((item) => (
-                        <button
-                          key={item.val}
-                          type="button"
-                          onClick={() => setLotMultiplier(item.val)}
-                          className={`py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer border text-[11px] font-mono-nums ${
-                            lotMultiplier === item.val
-                              ? 'border-profit badge-profit font-bold'
-                              : 'surface-card border-theme-subtle text-theme-muted hover:text-theme-primary'
-                          }`}
-                        >
-                          {item.val}x
-                        </button>
-                      ))}
-                    </div>
-
-                    <p className="text-[10px] text-theme-muted leading-relaxed">
-                      💡 <em>Example:</em> If Master has $10,000 and opens 1.0 lot, your $1,000 account copies at <strong>{(0.1 * lotMultiplier).toFixed(2)} lots</strong>.
-                    </p>
+                  <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
+                    <span className="text-theme-muted">Billing Cycle</span>
+                    <span className="text-theme-secondary font-mono-nums">30 Days (Auto-renew)</span>
                   </div>
-                ) : (
-                  /* Fixed Lot Slider & Presets */
-                  <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-theme-muted">Fixed Lot per Trade:</span>
-                      <span className="font-bold font-mono-nums text-theme-primary">
-                        {fixedLotSize.toFixed(2)} Lots
-                      </span>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs uppercase font-bold text-theme-primary">Total Due Now</span>
+                    <span className="text-2xl font-black font-mono-nums text-profit">
+                      ${strategy.monthlyPrice}.00
+                    </span>
+                  </div>
+                </div>
+
+                {/* Payment Method Selector */}
+                <div className="space-y-2">
+                  <label className="text-[10px] uppercase font-bold tracking-wider text-theme-muted block">
+                    Select Payment Method
+                  </label>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('CARD')}
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                        paymentMethod === 'CARD'
+                          ? 'border-profit badge-profit font-bold'
+                          : 'surface-elevated border-theme-subtle text-theme-muted hover:text-theme-primary'
+                      }`}
+                    >
+                      <CreditCard className="w-4 h-4 mx-auto mb-1 text-profit" />
+                      <span className="block text-[11px]">Card</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('CRYPTO')}
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                        paymentMethod === 'CRYPTO'
+                          ? 'border-profit badge-profit font-bold'
+                          : 'surface-elevated border-theme-subtle text-theme-muted hover:text-theme-primary'
+                      }`}
+                    >
+                      <Wallet className="w-4 h-4 mx-auto mb-1 text-cyan" />
+                      <span className="block text-[11px]">USDT (TRC20)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('BANK')}
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                        paymentMethod === 'BANK'
+                          ? 'border-profit badge-profit font-bold'
+                          : 'surface-elevated border-theme-subtle text-theme-muted hover:text-theme-primary'
+                      }`}
+                    >
+                      <Building className="w-4 h-4 mx-auto mb-1 text-warning" />
+                      <span className="block text-[11px]">Transfer</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Payment Input Details */}
+                {paymentMethod === 'CARD' && (
+                  <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
+                    <div>
+                      <label className="text-[10px] uppercase font-semibold text-theme-muted mb-1 block">
+                        Card Number
+                      </label>
+                      <input
+                        type="text"
+                        value={cardNumber}
+                        onChange={(e) => setCardNumber(e.target.value)}
+                        placeholder="4242 4242 4242 4242"
+                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)]"
+                      />
                     </div>
 
-                    <input
-                      type="range"
-                      min="0.01"
-                      max="1.00"
-                      step="0.01"
-                      value={fixedLotSize}
-                      onChange={(e) => setFixedLotSize(parseFloat(e.target.value))}
-                      className="w-full accent-[var(--profit)] cursor-pointer h-1.5 rounded-lg"
-                    />
-
-                    <div className="grid grid-cols-4 gap-2">
-                      {[0.01, 0.05, 0.10, 0.25].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setFixedLotSize(preset)}
-                          className={`py-1 rounded-lg text-[11px] font-mono-nums font-bold border transition-all cursor-pointer ${
-                            fixedLotSize === preset
-                              ? 'badge-profit border-profit'
-                              : 'surface-card border-theme-subtle text-theme-muted hover:text-theme-primary'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[10px] uppercase font-semibold text-theme-muted mb-1 block">
+                          Expiry
+                        </label>
+                        <input
+                          type="text"
+                          value={cardExpiry}
+                          onChange={(e) => setCardExpiry(e.target.value)}
+                          placeholder="MM/YY"
+                          className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] uppercase font-semibold text-theme-muted mb-1 block">
+                          CVC
+                        </label>
+                        <input
+                          type="password"
+                          value={cardCvc}
+                          onChange={(e) => setCardCvc(e.target.value)}
+                          placeholder="•••"
+                          className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)]"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* ── EQUITY STOP & MAX CONCURRENT TRADES ── */}
-                <div className="pt-3 border-t border-theme-subtle space-y-3">
-                  {/* Equity Hard Stop */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        id="equityStop"
-                        checked={enableEquityStop}
-                        onChange={(e) => setEnableEquityStop(e.target.checked)}
-                        className="mt-0.5 rounded border-theme-subtle text-profit"
-                      />
-                      <div>
-                        <label htmlFor="equityStop" className="font-bold text-theme-primary cursor-pointer">
-                          Emergency Equity Stop (Drawdown Protection)
-                        </label>
-                        <p className="text-[10px] text-theme-muted leading-tight">
-                          Automatically liquidates copied trades & unlinks if account equity drops below this floor.
-                        </p>
-                      </div>
+                {paymentMethod === 'CRYPTO' && (
+                  <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-2">
+                    <span className="text-[10px] text-theme-muted uppercase font-bold block">
+                      Send Exactly ${strategy.monthlyPrice} USDT (TRC-20)
+                    </span>
+                    <div className="p-2.5 rounded-xl surface-card border border-theme-subtle font-mono-nums text-[11px] break-all text-theme-primary">
+                      TX9yXz74AbC118zQqK8820MmnPkQv8104
                     </div>
-
-                    {enableEquityStop && (
-                      <div className="relative w-28 shrink-0">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-theme-muted font-bold">$</span>
-                        <input
-                          type="number"
-                          min={50}
-                          max={50000}
-                          value={emergencyEquityStop}
-                          onChange={(e) => setEmergencyEquityStop(Number(e.target.value))}
-                          className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary font-bold focus:outline-none focus:border-[var(--border-focus)]"
-                        />
-                      </div>
-                    )}
+                    <span className="text-[10px] text-profit font-semibold block">
+                      ⚡ Instant auto-detection on blockchain network
+                    </span>
                   </div>
+                )}
 
-                  {/* Max Concurrent Open Trades */}
-                  <div className="flex items-center justify-between pt-1">
-                    <div>
-                      <span className="font-semibold text-theme-primary block">Max Simultaneous Open Trades</span>
-                      <span className="text-[10px] text-theme-muted">Protects free margin from overexposure</span>
-                    </div>
-                    <select
-                      value={maxOpenTrades}
-                      onChange={(e) => setMaxOpenTrades(Number(e.target.value))}
-                      className="px-2.5 py-1.5 rounded-lg border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] cursor-pointer"
-                    >
-                      <option value={1}>1 Trade Max</option>
-                      <option value={2}>2 Trades Max</option>
-                      <option value={3}>3 Trades (Recommended)</option>
-                      <option value={5}>5 Trades</option>
-                      <option value={99}>Unlimited</option>
-                    </select>
+                {paymentMethod === 'BANK' && (
+                  <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-2 text-[11px]">
+                    <span className="text-[10px] text-theme-muted uppercase font-bold block">
+                      Instant Bank Account Transfer
+                    </span>
+                    <p className="text-theme-secondary">
+                      Bank: <strong>Zenith Bank / Flutterwave Virtual</strong><br />
+                      Account: <strong className="font-mono-nums text-theme-primary">8820194821</strong>
+                    </p>
                   </div>
-                </div>
-              </div>
+                )}
 
-              {/* ── SECTION 2: MT5 ACCOUNT LOGINS ── */}
-              <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Lock className="w-4 h-4 text-cyan" />
-                    <h3 className="text-xs font-bold text-theme-primary uppercase tracking-wider">
-                      2. Your MT5 Copier Account Logins
-                    </h3>
-                  </div>
-                  <span className="text-[10px] text-theme-muted flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-profit" />
-                    AES-256 Encrypted
+                <div className="p-3 rounded-xl surface-elevated text-[11px] text-theme-muted flex items-start gap-2">
+                  <Shield className="w-4 h-4 text-profit shrink-0 mt-0.5" />
+                  <span>
+                    Secured by 256-bit encryption. <strong>Step 2 allows you to drop your MT5 account logins</strong> to link auto-copying immediately after payment.
                   </span>
                 </div>
 
-                {/* Server */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] uppercase font-semibold text-theme-muted">
-                      MT5 Broker Server
-                    </label>
-                    <div className="flex gap-1">
-                      {POPULAR_SERVERS.slice(0, 3).map((ps) => (
-                        <button
-                          key={ps}
-                          type="button"
-                          onClick={() => setServer(ps)}
-                          className="text-[9px] px-1.5 py-0.5 rounded surface-card text-theme-muted hover:text-profit transition-colors font-mono-nums"
-                        >
-                          {ps.split('-')[0]}
-                        </button>
-                      ))}
-                    </div>
+                {/* CTA to Step 2 */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleProcessPayment}
+                    disabled={paying}
+                    className="w-full py-3.5 rounded-xl btn-cta text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform disabled:opacity-50"
+                  >
+                    {paying ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Authorizing ${strategy.monthlyPrice} Payment...
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        Pay ${strategy.monthlyPrice} & Drop MT5 Logins
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 2: DROP MT5 LOGINS & RISK CONTROLS ── */}
+            {step === 2 && (
+              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
+                
+                {/* Payment Confirmation Pill */}
+                <div className="p-3 rounded-xl badge-profit flex items-center justify-between text-xs font-semibold">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-profit" />
+                    <span>Payment Confirmed (${strategy.monthlyPrice}/mo)</span>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    value={server}
-                    onChange={(e) => setServer(e.target.value)}
-                    placeholder="e.g. Exness-Real14 or ICMarkets-Live02"
-                    className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-                  />
+                  <span className="font-mono-nums text-[10px] opacity-80">{paymentTxId}</span>
                 </div>
 
-                {/* Login & Master Password */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="text-left">
+                  <h3 className="text-sm font-bold text-theme-primary">
+                    Now Drop Your MT5 Copier Account Logins
+                  </h3>
+                  <p className="text-xs text-theme-muted mt-0.5">
+                    Trades placed by {strategy.traderName} will execute automatically on this MT5 account.
+                  </p>
+                </div>
+
+                {/* MT5 Account Fields */}
+                <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
                   <div>
-                    <label className="block text-[10px] uppercase font-semibold text-theme-muted mb-1">
-                      MT5 Account Login
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[10px] uppercase font-semibold text-theme-muted">
+                        MT5 Broker Server
+                      </label>
+                      <div className="flex gap-1">
+                        {POPULAR_SERVERS.slice(0, 3).map((ps) => (
+                          <button
+                            key={ps}
+                            type="button"
+                            onClick={() => setServer(ps)}
+                            className="text-[9px] px-1.5 py-0.5 rounded surface-card text-theme-muted hover:text-profit transition-colors font-mono-nums"
+                          >
+                            {ps.split('-')[0]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <input
                       type="text"
                       required
-                      value={login}
-                      onChange={(e) => setLogin(e.target.value)}
-                      placeholder="e.g. 7729104"
+                      value={server}
+                      onChange={(e) => setServer(e.target.value)}
+                      placeholder="e.g. Exness-Real14 or ICMarkets-Live02"
                       className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] uppercase font-semibold text-theme-muted mb-1">
-                      MT5 Password
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••"
-                      className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] uppercase font-semibold text-theme-muted mb-1">
+                        MT5 Account Login
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={login}
+                        onChange={(e) => setLogin(e.target.value)}
+                        placeholder="e.g. 7729104"
+                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] uppercase font-semibold text-theme-muted mb-1">
+                        MT5 Master Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••"
+                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                {/* Risk & Lot Sizing Selector */}
+                <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-theme-primary flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5 text-profit" />
+                      Risk Sizing Mode
+                    </span>
+                    <span className="text-[10px] text-profit font-semibold">Protected</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLotMode('PROPORTIONAL')}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                        lotMode === 'PROPORTIONAL'
+                          ? 'badge-profit border-profit font-bold'
+                          : 'surface-card border-theme-subtle text-theme-muted'
+                      }`}
+                    >
+                      <span className="block font-bold text-theme-primary">Proportional Auto-Scale</span>
+                      <span className="text-[10px] text-theme-muted">Scale by balance</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setLotMode('FIXED')}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                        lotMode === 'FIXED'
+                          ? 'badge-profit border-profit font-bold'
+                          : 'surface-card border-theme-subtle text-theme-muted'
+                      }`}
+                    >
+                      <span className="block font-bold text-theme-primary">Fixed Lot</span>
+                      <span className="text-[10px] text-theme-muted">Exact lots per trade</span>
+                    </button>
+                  </div>
+
+                  {lotMode === 'PROPORTIONAL' ? (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-theme-muted">Risk Multiplier:</span>
+                        <span className="font-bold font-mono-nums text-theme-primary">{lotMultiplier}x</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[0.5, 1.0, 1.5, 2.0].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setLotMultiplier(m)}
+                            className={`py-1 rounded-lg border font-mono-nums text-center cursor-pointer text-[10px] ${
+                              lotMultiplier === m
+                                ? 'badge-profit border-profit font-bold'
+                                : 'surface-card border-theme-subtle text-theme-muted'
+                            }`}
+                          >
+                            {m}x
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-theme-muted">Fixed Lot per Trade:</span>
+                        <span className="font-bold font-mono-nums text-theme-primary">{fixedLotSize} Lots</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[0.01, 0.05, 0.10, 0.25].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setFixedLotSize(preset)}
+                            className={`py-1 rounded-lg border font-mono-nums text-center cursor-pointer text-[10px] ${
+                              fixedLotSize === preset
+                                ? 'badge-profit border-profit font-bold'
+                                : 'surface-card border-theme-subtle text-theme-muted'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Equity Stop Floor */}
+                  <div className="pt-2 border-t border-theme-subtle flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-theme-primary block">Emergency Equity Stop</span>
+                      <span className="text-[10px] text-theme-muted">Liquidate if equity drops below</span>
+                    </div>
+                    <div className="relative w-24">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-theme-muted font-bold">$</span>
+                      <input
+                        type="number"
+                        value={emergencyEquityStop}
+                        onChange={(e) => setEmergencyEquityStop(Number(e.target.value))}
+                        className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary font-bold focus:outline-none focus:border-[var(--border-focus)]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Step 2 Actions */}
+                <div className="pt-2 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="py-2.5 px-3 rounded-xl surface-elevated text-xs font-semibold text-theme-muted hover:text-theme-primary flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    Back
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCompleteSubscription}
+                    disabled={linking || !server.trim() || !login.trim() || !password.trim()}
+                    className="flex-1 py-3 px-5 rounded-xl btn-cta text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {linking ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Verifying MT5 Execution...
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="w-3.5 h-3.5" />
+                        Complete Link & Start Copying
+                      </>
+                    )}
+                  </button>
+                </div>
+
               </div>
-
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 sm:p-5 border-t border-theme-subtle flex items-center justify-between gap-3 bg-[var(--bg-elevated)]/40">
-              <button
-                onClick={onClose}
-                className="py-2.5 px-4 rounded-xl border border-theme-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary cursor-pointer transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSubscribe}
-                disabled={loading || !server.trim() || !login.trim() || !password.trim()}
-                className="py-3 px-5 rounded-xl btn-cta text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  'Verifying & Connecting MT5...'
-                ) : (
-                  <>
-                    <Zap className="w-3.5 h-3.5" />
-                    Activate Copy Trading (${strategy.monthlyPrice}/mo)
-                  </>
-                )}
-              </button>
-            </div>
+            )}
           </>
         )}
       </div>
