@@ -9,6 +9,8 @@ import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import { TraderStrategy, ClosedTrade, CopierReview } from '@/types';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
+import EquityGrowthChart from '@/components/dashboard/EquityGrowthChart';
+
 import {
   ArrowLeft,
   ShieldCheck,
@@ -20,6 +22,8 @@ import {
   Star,
   MessageSquare,
   Server,
+  PenSquare,
+  X,
 } from 'lucide-react';
 
 interface PageProps {
@@ -42,38 +46,44 @@ export default function TraderProfilePage({ params }: PageProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'trades' | 'reviews'>('overview');
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
 
-  // Trade history & reviews
+  // Reviews state with support for user submitting a new review
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewsList, setReviewsList] = useState<CopierReview[]>(
+    trader.reviews || [
+      {
+        id: 'rev_1',
+        author: 'Tunde O.',
+        verifiedDuration: 'Copying for 3 months',
+        rating: 5,
+        date: '3 days ago',
+        comment: 'Very disciplined risk management on Gold scalps. Cuts losses quickly and lets winning trades run to take profit. Up 28% on my account this month!',
+      },
+      {
+        id: 'rev_2',
+        author: 'David M.',
+        verifiedDuration: 'Copying for 5 months',
+        rating: 5,
+        date: '1 week ago',
+        comment: 'Zero martingale or crazy grid strategies. Replicates to my MT5 terminal within milliseconds. One of the few genuine traders out there.',
+      },
+      {
+        id: 'rev_3',
+        author: 'Sarah Jenkins',
+        verifiedDuration: 'Copying for 1 month',
+        rating: 4,
+        date: '2 weeks ago',
+        comment: 'Had one losing day early on, but recovered steadily with high R:R setups. The investor password transparency is why I joined.',
+      },
+    ]
+  );
+
+  // Trade history
   const tradesList: ClosedTrade[] = trader.recentTrades || [
     { id: 't1', symbol: 'XAUUSD', type: 'BUY', lots: 1.0, openPrice: 2652.4, closePrice: 2658.2, profit: 580.0, closeTime: '2 hours ago' },
     { id: 't2', symbol: 'US30', type: 'SELL', lots: 0.5, openPrice: 43210.0, closePrice: 43120.0, profit: 450.0, closeTime: 'Yesterday, 18:30' },
     { id: 't3', symbol: 'EURUSD', type: 'BUY', lots: 1.0, openPrice: 1.0850, closePrice: 1.0838, profit: -120.0, closeTime: '2 days ago' },
-  ];
-
-  const reviewsList: CopierReview[] = trader.reviews || [
-    {
-      id: 'rev_1',
-      author: 'Tunde O.',
-      verifiedDuration: 'Copying for 3 months',
-      rating: 5,
-      date: '3 days ago',
-      comment: 'Very disciplined risk management on Gold scalps. Cuts losses quickly and lets winning trades run to take profit. Up 28% on my account this month!',
-    },
-    {
-      id: 'rev_2',
-      author: 'David M.',
-      verifiedDuration: 'Copying for 5 months',
-      rating: 5,
-      date: '1 week ago',
-      comment: 'Zero martingale or crazy grid strategies. Replicates to my MT5 terminal within milliseconds. One of the few genuine traders out there.',
-    },
-    {
-      id: 'rev_3',
-      author: 'Sarah Jenkins',
-      verifiedDuration: 'Copying for 1 month',
-      rating: 4,
-      date: '2 weeks ago',
-      comment: 'Had one losing day early on, but recovered steadily with high R:R setups. The investor password transparency is why I joined.',
-    },
   ];
 
   // Latest trade identification
@@ -82,6 +92,24 @@ export default function TraderProfilePage({ params }: PageProps) {
 
   const handleSidebarNav = (tab: DashboardTab) => {
     router.push('/dashboard');
+  };
+
+  const handleAddReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewComment.trim()) return;
+
+    const newRev: CopierReview = {
+      id: `rev_${Date.now()}`,
+      author: user?.name || 'Verified Copier',
+      verifiedDuration: 'Active Copier',
+      rating: reviewRating,
+      date: 'Just now',
+      comment: reviewComment.trim(),
+    };
+
+    setReviewsList([newRev, ...reviewsList]);
+    setReviewComment('');
+    setIsReviewModalOpen(false);
   };
 
   return (
@@ -112,7 +140,7 @@ export default function TraderProfilePage({ params }: PageProps) {
             </span>
           </div>
 
-          {/* ── HERO PROFILE CARD (REFINED TYPOGRAPHY) ── */}
+          {/* ── HERO PROFILE CARD ── */}
           <div className="surface-card rounded-2xl p-5 border border-theme-subtle shadow-lg">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
               
@@ -232,7 +260,7 @@ export default function TraderProfilePage({ params }: PageProps) {
             </div>
           </div>
 
-          {/* ── KEY PERFORMANCE METRICS GRID (CLEAN COMPACT NUMBERS) ── */}
+          {/* ── KEY PERFORMANCE METRICS GRID ── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div className="surface-card rounded-xl p-3.5 border border-theme-subtle">
               <span className="text-[10px] uppercase font-semibold text-theme-muted block">
@@ -274,6 +302,9 @@ export default function TraderProfilePage({ params }: PageProps) {
               <span className="text-[10px] text-theme-muted">Closed orders</span>
             </div>
           </div>
+
+          {/* ── 📈 INTERACTIVE EQUITY GROWTH CURVE CHART ── */}
+          <EquityGrowthChart gainPercent={trader.gainPercent || 348.5} />
 
           {/* ── TABS ── */}
           <div className="flex border-b border-theme-subtle text-xs font-bold gap-6">
@@ -443,10 +474,10 @@ export default function TraderProfilePage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ── TAB 3: COPIER REVIEWS ── */}
+          {/* ── TAB 3: COPIER REVIEWS ("What people are saying") ── */}
           {activeTab === 'reviews' && (
             <div className="space-y-3 animate-fade-in text-xs">
-              <div className="surface-card rounded-2xl p-4 border border-theme-subtle flex items-center justify-between">
+              <div className="surface-card rounded-2xl p-4 border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xl font-bold font-mono-nums text-theme-primary">
@@ -464,12 +495,22 @@ export default function TraderProfilePage({ params }: PageProps) {
                   </p>
                 </div>
 
-                <button
-                  onClick={() => setIsSubscribeOpen(true)}
-                  className="px-3.5 py-2 rounded-xl btn-cta text-[11px] font-bold cursor-pointer shadow-md shrink-0"
-                >
-                  Join {trader.subscribersCount} Copiers
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setIsReviewModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl surface-elevated text-theme-primary hover:text-profit text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-theme-subtle"
+                  >
+                    <PenSquare className="w-3.5 h-3.5 text-profit" />
+                    <span>Write a Review</span>
+                  </button>
+
+                  <button
+                    onClick={() => setIsSubscribeOpen(true)}
+                    className="px-3.5 py-2 rounded-xl btn-cta text-[11px] font-bold cursor-pointer shadow-md shrink-0"
+                  >
+                    Join {trader.subscribersCount} Copiers
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -514,6 +555,87 @@ export default function TraderProfilePage({ params }: PageProps) {
 
         </div>
       </main>
+
+      {/* ── WRITE A REVIEW MODAL ── */}
+      {isReviewModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--bg-overlay)] backdrop-blur-md animate-fade-in">
+          <div className="surface-card rounded-3xl w-full max-w-md p-6 border border-theme-subtle shadow-2xl space-y-4 animate-fade-in-up text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+              <div className="flex items-center gap-2">
+                <PenSquare className="w-4 h-4 text-profit" />
+                <h3 className="text-sm font-bold text-theme-primary">
+                  Review {trader.traderName}
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsReviewModalOpen(false)}
+                className="p-1 rounded-lg surface-elevated text-theme-muted hover:text-theme-primary cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddReview} className="space-y-4">
+              <div>
+                <label className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">
+                  Rating (Stars)
+                </label>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="p-1 cursor-pointer transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          star <= reviewRating
+                            ? 'text-warning fill-warning'
+                            : 'text-theme-muted'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="text-xs font-bold text-theme-primary ml-2 font-mono-nums">
+                    {reviewRating} of 5 Stars
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">
+                  Your Copier Feedback
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Share details on their stop-loss discipline, latency, risk management, and overall profitability..."
+                  className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReviewModalOpen(false)}
+                  className="px-4 py-2 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary cursor-pointer font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl btn-cta text-xs font-bold cursor-pointer shadow-md"
+                >
+                  Post Review
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ── MT5 SUBSCRIBE DRAWER MODAL ── */}
       <SubscribeDrawer
