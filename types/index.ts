@@ -103,3 +103,16 @@ export interface OpenTradePosition {
   stopLoss?: number;
   takeProfit?: number;
 }
+
+export interface CopyNotification {
+  id: string;
+  title: string;
+  message: string;
+  traderName: string;
+  symbol?: string;
+  type: 'TRADE_OPEN' | 'TRADE_CLOSE' | 'TP_HIT' | 'SL_HIT' | 'SUB_RENEW';
+  profit?: number;
+  timestamp: string;
+  read: boolean;
+}
+

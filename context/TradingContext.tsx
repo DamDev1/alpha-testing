@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { TraderStrategy, Subscription, OpenTradePosition, VerificationStatus } from '@/types';
+import { TraderStrategy, Subscription, OpenTradePosition, VerificationStatus, CopyNotification } from '@/types';
 
 interface TradingContextType {
   strategies: TraderStrategy[];
@@ -54,6 +54,14 @@ interface TradingContextType {
     }
   ) => void;
 
+  // Live Notifications & Micro-Toasts
+  notifications: CopyNotification[];
+  activeToast: CopyNotification | null;
+  clearActiveToast: () => void;
+  simulateIncomingMasterTrade: () => void;
+  markNotificationRead: (id: string) => void;
+  clearAllNotifications: () => void;
+
   // Option A Execution & Manual Orders
   simulateOptionACutOff: (subscriptionId?: string) => void;
   closePosition: (positionId: string) => void;
@@ -76,6 +84,55 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [openPositions, setOpenPositions] = useState<OpenTradePosition[]>([]);
   const [alert, setAlert] = useState<{ type: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
+
+  // Live Notifications & Micro-Toasts
+  const [notifications, setNotifications] = useState<CopyNotification[]>([
+    {
+      id: 'notif_init_1',
+      title: 'Take-Profit Filled',
+      message: 'Apex Capital FX closed BUY XAUUSD at 2,658.20 (+$580.00)',
+      traderName: 'Apex Capital FX',
+      symbol: 'XAUUSD',
+      type: 'TP_HIT',
+      profit: 580.0,
+      timestamp: '2 hours ago',
+      read: false,
+    },
+    {
+      id: 'notif_init_2',
+      title: 'Order Replicated',
+      message: 'Copied Marco Alpha Funds BUY EURUSD (0.8 lots)',
+      traderName: 'Marco Alpha Funds',
+      symbol: 'EURUSD',
+      type: 'TRADE_OPEN',
+      timestamp: '4 hours ago',
+      read: true,
+    },
+    {
+      id: 'notif_init_3',
+      title: 'Stop-Loss Protected',
+      message: 'Valkyrie Quant closed SELL US30 (-$120.00) to protect equity floor',
+      traderName: 'Valkyrie Quant',
+      symbol: 'US30',
+      type: 'SL_HIT',
+      profit: -120.0,
+      timestamp: 'Yesterday',
+      read: true,
+    },
+  ]);
+  const [activeToast, setActiveToast] = useState<CopyNotification | null>(null);
+
+  const clearActiveToast = () => setActiveToast(null);
+
+  const markNotificationRead = (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  };
+
+  const clearAllNotifications = () => {
+    setNotifications([]);
+  };
 
   // Load from MongoDB backend or fallback to localStorage
   const refreshData = useCallback(async () => {
@@ -459,6 +516,63 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const simulateIncomingMasterTrade = () => {
+    const activeSub = subscriptions.find((s) => s.status === 'ACTIVE');
+    const traderName = activeSub?.traderName || 'Apex Capital FX';
+    const subId = activeSub?.id || 'sub_demo';
+    const stratId = activeSub?.strategyId || 'strat_bench_1';
+
+    const pairs = [
+      { sym: 'XAUUSD', open: 2654.80, lots: 0.10, type: 'BUY' as const, tp: 2675.0, sl: 2640.0 },
+      { sym: 'US30', open: 43240.0, lots: 0.08, type: 'BUY' as const, tp: 43450.0, sl: 43100.0 },
+      { sym: 'EURUSD', open: 1.0865, lots: 0.15, type: 'BUY' as const, tp: 1.0910, sl: 1.0830 },
+      { sym: 'GBPUSD', open: 1.2975, lots: 0.12, type: 'SELL' as const, tp: 1.2920, sl: 1.3010 },
+    ];
+    const picked = pairs[Math.floor(Math.random() * pairs.length)];
+
+    const calculatedLots = activeSub
+      ? activeSub.lotSizingMode === 'PROPORTIONAL'
+        ? Number(((activeSub.lotMultiplier || 1.0) * picked.lots).toFixed(2))
+        : activeSub.lotSize
+      : picked.lots;
+
+    const newPos: OpenTradePosition = {
+      id: `pos_${Date.now()}`,
+      subscriptionId: subId,
+      strategyId: stratId,
+      traderName,
+      symbol: picked.sym,
+      type: picked.type,
+      lots: calculatedLots > 0 ? calculatedLots : 0.05,
+      openPrice: picked.open,
+      currentPrice: picked.open + (picked.type === 'BUY' ? 1.4 : -1.4),
+      floatingProfit: Number(((calculatedLots > 0 ? calculatedLots : 0.05) * 14.0).toFixed(2)),
+      openTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      stopLoss: picked.sl,
+      takeProfit: picked.tp,
+    };
+
+    savePositions([newPos, ...openPositions]);
+
+    const newNotif: CopyNotification = {
+      id: `notif_${Date.now()}`,
+      title: '⚡ Order Copied Automatically',
+      message: `${traderName} opened ${picked.type} ${picked.sym} (${newPos.lots} lots) at ${picked.open}`,
+      traderName,
+      symbol: picked.sym,
+      type: 'TRADE_OPEN',
+      timestamp: 'Just now',
+      read: false,
+    };
+
+    setNotifications((prev) => [newNotif, ...prev]);
+    setActiveToast(newNotif);
+
+    setTimeout(() => {
+      setActiveToast((current) => (current?.id === newNotif.id ? null : current));
+    }, 6000);
+  };
+
   return (
     <TradingContext.Provider
       value={{
@@ -472,6 +586,12 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         deleteStrategy,
         subscribeToStrategy,
         updateSubscriptionRiskSettings,
+        notifications,
+        activeToast,
+        clearActiveToast,
+        simulateIncomingMasterTrade,
+        markNotificationRead,
+        clearAllNotifications,
         simulateOptionACutOff,
         closePosition,
         panicLiquidateAll,

@@ -10,6 +10,7 @@ import { TraderStrategy, ClosedTrade, CopierReview } from '@/types';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import EquityGrowthChart from '@/components/dashboard/EquityGrowthChart';
+import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
 
 import {
   ArrowLeft,
@@ -646,6 +647,9 @@ export default function TraderProfilePage({ params }: PageProps) {
           router.push('/dashboard');
         }}
       />
+
+      {/* ── LIVE REPLICATION MICRO-TOAST ── */}
+      <LiveReplicationToast />
     </div>
   );
 }
