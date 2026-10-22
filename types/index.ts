@@ -16,6 +16,26 @@ export interface User {
   };
 }
 
+export interface ClosedTrade {
+  id: string;
+  symbol: string;
+  type: 'BUY' | 'SELL';
+  lots: number;
+  openPrice: number;
+  closePrice: number;
+  profit: number; // positive = profit, negative = loss
+  closeTime: string;
+}
+
+export interface CopierReview {
+  id: string;
+  author: string;
+  verifiedDuration: string;
+  rating: number; // 1-5
+  date: string;
+  comment: string;
+}
+
 export interface TraderStrategy {
   id: string;
   userId: string;
@@ -38,6 +58,9 @@ export interface TraderStrategy {
   winRatePercent?: number;
   totalTrades?: number;
   subscribersCount: number;
+  lastTrade?: ClosedTrade;
+  recentTrades?: ClosedTrade[];
+  reviews?: CopierReview[];
 }
 
 export interface Subscription {

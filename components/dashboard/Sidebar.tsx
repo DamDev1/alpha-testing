@@ -114,41 +114,7 @@ export default function DashboardSidebar({
           </Link>
         </div>
 
-        {/* User info & Role Switcher */}
-        <div className="px-5 py-4 border-b border-theme-subtle">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-xs text-black shrink-0">
-              {user?.name?.slice(0, 2).toUpperCase() || (isTrader ? 'RT' : 'CT')}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-theme-primary truncate">
-                {user?.name || (isTrader ? 'Master Trader' : 'Copy Trader')}
-              </p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-bold uppercase font-mono-nums ${
-                    isTrader ? 'badge-profit' : 'badge-cyan'
-                  }`}
-                >
-                  {isTrader ? 'Real Trader' : 'Copy Trader'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Role preview toggle button */}
-          {onToggleRole && (
-            <button
-              onClick={onToggleRole}
-              className="mt-3 w-full py-1.5 px-2.5 rounded-lg surface-elevated border border-theme-subtle hover:border-[var(--profit)] text-[11px] font-semibold text-theme-muted hover:text-theme-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Repeat className="w-3.5 h-3.5 text-profit" />
-              <span>Switch to {isTrader ? 'Copy Trader' : 'Real Trader'} View</span>
-            </button>
-          )}
-        </div>
-
-        {/* Navigation */}
+        {/* Navigation (Starts immediately under Logo) */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {links.map((link) => (
             <button
@@ -167,15 +133,47 @@ export default function DashboardSidebar({
           ))}
         </nav>
 
-        {/* Bottom */}
-        <div className="px-3 py-4 border-t border-theme-subtle space-y-2">
-          <button
-            onClick={logout}
-            className="sidebar-link w-full cursor-pointer text-theme-muted hover:text-loss"
-          >
-            <LogOut className="w-4.5 h-4.5" />
-            <span>Sign Out</span>
-          </button>
+        {/* Bottom: User Profile & Role Switcher */}
+        <div className="p-3 border-t border-theme-subtle space-y-2.5">
+          {/* Role switcher preview toggle button */}
+          {onToggleRole && (
+            <button
+              onClick={onToggleRole}
+              className="w-full py-1.5 px-2.5 rounded-lg surface-elevated border border-theme-subtle hover:border-[var(--profit)] text-[11px] font-semibold text-theme-muted hover:text-theme-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Repeat className="w-3.5 h-3.5 text-profit" />
+              <span>Switch to {isTrader ? 'Copy Trader' : 'Real Trader'} View</span>
+            </button>
+          )}
+
+          {/* User Profile Card with Sign Out button */}
+          <div className="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-xs text-black shrink-0 shadow-sm">
+                {user?.name?.slice(0, 2).toUpperCase() || (isTrader ? 'RT' : 'CT')}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-theme-primary truncate leading-tight">
+                  {user?.name || (isTrader ? 'Master Trader' : 'Copy Trader')}
+                </p>
+                <span
+                  className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-bold uppercase font-mono-nums mt-0.5 ${
+                    isTrader ? 'badge-profit' : 'badge-cyan'
+                  }`}
+                >
+                  {isTrader ? 'Real Trader' : 'Copy Trader'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={logout}
+              title="Sign Out"
+              className="p-1.5 rounded-lg text-theme-muted hover:text-loss hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </aside>
     </>
