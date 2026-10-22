@@ -32,7 +32,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push('/terminal');
+    router.push('/dashboard');
   };
 
   return (

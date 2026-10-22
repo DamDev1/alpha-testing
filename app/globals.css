@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   ALPHASYNC DESIGN SYSTEM - GLOBAL TOKEN REGISTRY
-   Institutional Multi-Broker MT5 Copy Trading Theme System
+   ALPHASYNC DESIGN SYSTEM — Premium Dark Trading Platform
+   Obsidian Dark • Electric Green & Cyan • Clean & Readable
    ========================================================================== */
 
 :root {
@@ -10,23 +10,27 @@
   --bg-base: #f8fafc;
   --bg-surface: #ffffff;
   --bg-elevated: #f1f5f9;
-  --bg-overlay: rgba(15, 23, 42, 0.5);
+  --bg-overlay: rgba(15, 23, 42, 0.6);
 
   /* Borders & Dividers */
   --border-subtle: #e2e8f0;
   --border-medium: #cbd5e1;
-  --border-focus: #94a3b8;
+  --border-focus: #00dc69;
 
   /* Typography / Text Hierarchy */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-primary: #090d16;
+  --text-secondary: #334155;
   --text-muted: #64748b;
   --text-dim: #94a3b8;
 
-  /* Financial Indicators & Trading Actions */
-  --profit: #059669;
-  --profit-tint: rgba(5, 150, 105, 0.1);
-  --profit-border: rgba(5, 150, 105, 0.25);
+  /* Financial Indicators */
+  --profit: #00c853;
+  --profit-tint: rgba(0, 200, 83, 0.1);
+  --profit-border: rgba(0, 200, 83, 0.25);
+
+  --cyan: #0284c7;
+  --cyan-tint: rgba(2, 132, 199, 0.1);
+  --cyan-border: rgba(2, 132, 199, 0.25);
 
   --loss: #e11d48;
   --loss-tint: rgba(225, 29, 72, 0.1);
@@ -37,46 +41,56 @@
   --warning-border: rgba(217, 119, 6, 0.25);
 
   /* Primary Interactive Controls */
-  --cta-bg: #0f172a;
+  --cta-bg: #090d16;
   --cta-text: #ffffff;
   --cta-hover: #1e293b;
+
+  /* Accent gradient */
+  --gradient-accent: linear-gradient(135deg, #00f576, #00e5ff);
 }
 
 .dark {
-  /* Surface & Backgrounds */
-  --bg-base: #0c0d10;
-  --bg-surface: #121418;
-  --bg-elevated: #181a20;
-  --bg-overlay: rgba(0, 0, 0, 0.75);
+  /* Deep Obsidian Canvas & Surfaces */
+  --bg-base: #07090e;
+  --bg-surface: #0e121a;
+  --bg-elevated: #151b26;
+  --bg-overlay: rgba(0, 0, 0, 0.85);
 
-  /* Borders & Dividers */
-  --border-subtle: #27272a;
-  --border-medium: #3f3f46;
-  --border-focus: #52525b;
+  /* Subtle Crisp Wireframe Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(255, 255, 255, 0.16);
+  --border-focus: #00f576;
 
   /* Typography / Text Hierarchy */
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --text-dim: #52525b;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #64748b;
+  --text-dim: #475569;
 
-  /* Financial Indicators & Trading Actions */
-  --profit: #10b981;
-  --profit-tint: rgba(16, 185, 129, 0.1);
-  --profit-border: rgba(16, 185, 129, 0.25);
+  /* Electric Green */
+  --profit: #00f576;
+  --profit-tint: rgba(0, 245, 118, 0.12);
+  --profit-border: rgba(0, 245, 118, 0.35);
 
-  --loss: #f43f5e;
-  --loss-tint: rgba(244, 63, 94, 0.1);
-  --loss-border: rgba(244, 63, 94, 0.25);
+  /* Electric Cyan */
+  --cyan: #00e5ff;
+  --cyan-tint: rgba(0, 229, 255, 0.12);
+  --cyan-border: rgba(0, 229, 255, 0.3);
 
-  --warning: #f59e0b;
-  --warning-tint: rgba(245, 158, 11, 0.1);
-  --warning-border: rgba(245, 158, 11, 0.25);
+  /* Crimson Loss */
+  --loss: #ff2e63;
+  --loss-tint: rgba(255, 46, 99, 0.12);
+  --loss-border: rgba(255, 46, 99, 0.3);
 
-  /* Primary Interactive Controls */
-  --cta-bg: #ffffff;
-  --cta-text: #000000;
-  --cta-hover: #e4e4e7;
+  /* Warning Amber */
+  --warning: #ffb703;
+  --warning-tint: rgba(255, 183, 3, 0.12);
+  --warning-border: rgba(255, 183, 3, 0.3);
+
+  /* High-Voltage CTA */
+  --cta-bg: #00f576;
+  --cta-text: #050b08;
+  --cta-hover: #00dc69;
 }
 
 /* ==========================================================================
@@ -92,14 +106,14 @@ body {
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* ==========================================================================
-   SEMANTIC UTILITY CLASSES (Mapped to Registered Tokens)
+   SEMANTIC UTILITY CLASSES
    ========================================================================== */
 
 /* Surfaces */
@@ -115,6 +129,14 @@ body {
 .surface-elevated {
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-medium);
+}
+
+/* Glass morphism card */
+.surface-glass {
+  background: rgba(14, 18, 26, 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Text Colors */
@@ -146,6 +168,12 @@ body {
   border: 1px solid var(--profit-border);
 }
 
+.badge-cyan {
+  background-color: var(--cyan-tint);
+  color: var(--cyan);
+  border: 1px solid var(--cyan-border);
+}
+
 .badge-loss {
   background-color: var(--loss-tint);
   color: var(--loss);
@@ -163,6 +191,10 @@ body {
   color: var(--profit);
 }
 
+.text-cyan {
+  color: var(--cyan);
+}
+
 .text-loss {
   color: var(--loss);
 }
@@ -171,7 +203,16 @@ body {
   color: var(--warning);
 }
 
-/* Institutional Tabular Numbers */
+/* Glowing Highlights */
+.glow-profit {
+  box-shadow: 0 0 25px -4px rgba(0, 245, 118, 0.25);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 25px -4px rgba(0, 229, 255, 0.25);
+}
+
+/* Tabular Numbers */
 .font-mono-nums {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
@@ -181,11 +222,144 @@ body {
 .btn-cta {
   background-color: var(--cta-bg);
   color: var(--cta-text);
-  transition: background-color 0.15s ease;
+  font-weight: 800;
+  transition: all 0.15s ease;
 }
 
 .btn-cta:hover {
   background-color: var(--cta-hover);
+  transform: translateY(-1px);
+}
+
+.btn-cta:active {
+  transform: translateY(0px);
+}
+
+/* Gradient text utility */
+.text-gradient {
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Gradient border card */
+.card-gradient-border {
+  position: relative;
+  border-radius: 1.25rem;
+  overflow: hidden;
+}
+
+.card-gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(0, 245, 118, 0.3), rgba(0, 229, 255, 0.3));
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   ANIMATIONS
+   ========================================================================== */
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px -6px rgba(0, 245, 118, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px -4px rgba(0, 245, 118, 0.5);
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.4s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Stagger delays */
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-400 { animation-delay: 400ms; }
+
+/* ==========================================================================
+   SIDEBAR STYLES
+   ========================================================================== */
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.sidebar-link:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
+}
+
+.sidebar-link.active {
+  color: var(--profit);
+  background-color: var(--profit-tint);
+  border: 1px solid var(--profit-border);
+  font-weight: 700;
 }
 
 /* Custom Scrollbars */
