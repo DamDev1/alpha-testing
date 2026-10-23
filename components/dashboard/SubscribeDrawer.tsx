@@ -64,6 +64,8 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   const [linking, setLinking] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [savedAccounts, setSavedAccounts] = useState<any[]>([]);
+  const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
 
   // Dynamic Flutterwave v3 checkout script injection
   useEffect(() => {
@@ -79,16 +81,18 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
     }
   }, []);
 
-  // Fetch copier MT5 profile if already connected
+  // Fetch copier MT5 accounts if already connected
   useEffect(() => {
-    async function fetchCopierAccount() {
+    async function fetchCopierAccounts() {
       try {
-        const res = await fetch('/api/copier/connect-mt5');
+        const res = await fetch('/api/copier/accounts');
         if (res.ok) {
           const data = await res.json();
-          if (data.isConnected && data.account) {
-            setServer(data.account.server || '');
-            setLogin(data.account.login || '');
+          if (data.accounts && Array.isArray(data.accounts) && data.accounts.length > 0) {
+            setSavedAccounts(data.accounts);
+            setSelectedAccountId(data.accounts[0].id);
+            setServer(data.accounts[0].server || '');
+            setLogin(data.accounts[0].login || '');
           }
         }
       } catch {
@@ -96,7 +100,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
       }
     }
     if (isOpen) {
-      fetchCopierAccount();
+      fetchCopierAccounts();
     }
   }, [isOpen]);
 
@@ -462,6 +466,59 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     Trades from <strong>{strategy.traderName}</strong> will execute directly on this MT5 account.
                   </p>
                 </div>
+
+                {/* Account Selection from Multi-Account Slots */}
+                {savedAccounts.length > 0 && (
+                  <div className="surface-elevated rounded-2xl p-3.5 border border-theme-subtle space-y-2">
+                    <label className="text-[10px] uppercase font-semibold text-theme-muted block">
+                      Select Destination Account ({savedAccounts.length}/3 Connected)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {savedAccounts.map((acc) => (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAccountId(acc.id);
+                            setServer(acc.server);
+                            setLogin(acc.login);
+                          }}
+                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                            selectedAccountId === acc.id
+                              ? 'badge-profit border-profit font-bold'
+                              : 'surface-card border-theme-subtle text-theme-muted'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-theme-primary font-mono-nums text-xs">#{acc.login}</span>
+                            <span className="text-[9px] text-profit font-mono-nums">${(acc.balance || 0).toFixed(2)}</span>
+                          </div>
+                          <span className="text-[10px] text-theme-muted block truncate font-mono-nums">{acc.server}</span>
+                        </button>
+                      ))}
+
+                      {savedAccounts.length < 3 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedAccountId('new');
+                            setServer('');
+                            setLogin('');
+                            setPassword('');
+                          }}
+                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                            selectedAccountId === 'new'
+                              ? 'badge-profit border-profit font-bold'
+                              : 'surface-card border-theme-subtle text-theme-muted'
+                          }`}
+                        >
+                          <span className="font-bold text-theme-primary text-xs">+ Connect New Account</span>
+                          <span className="text-[10px] text-theme-muted block">Slot {savedAccounts.length + 1} of 3</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* MT5 Account Fields */}
                 <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">

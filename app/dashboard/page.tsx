@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, UserRole } from '@/types';
@@ -20,11 +21,18 @@ import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
 import { AlertCircle, CheckCircle2, Info, X, Bell, Zap } from 'lucide-react';
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const { alert, clearAlert, notifications, simulateIncomingMasterTrade } = useTrading();
 
   // Active tab state
   const [currentTab, setCurrentTab] = useState<DashboardTab>('overview');
+
+  useEffect(() => {
+    if (currentTab === 'copier-mt5') {
+      router.push('/my-mt5-accounts');
+    }
+  }, [currentTab, router]);
 
   // Subscribe modal state
   const [selectedStrategy, setSelectedStrategy] = useState<TraderStrategy | null>(null);

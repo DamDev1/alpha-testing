@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Subscription from '@/models/Subscription';
+import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
-import { encryptPassword } from '@/lib/crypto';
+import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
 
 export async function GET(req: NextRequest) {
@@ -24,12 +25,81 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ isConnected: false });
     }
 
+    // Fetch active subscription to see connected master trader
+    const activeSub = await Subscription.findOne({
+      copierUserId: decoded.userId,
+      status: 'ACTIVE',
+    })
+      .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
+      .lean();
+
+    // Fetch latest live snapshot from worker (includes real-time balance, equity, free margin)
+    let snapshot: any = null;
+    try {
+      const mongoose = (await import('mongoose')).default;
+      snapshot = await mongoose.connection.db?.collection('copier_snapshots')?.findOne({
+        copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+      });
+    } catch {
+      // ignore
+    }
+
+    let balance = snapshot?.balance ?? user.mt5Account.balance ?? 0;
+    let equity = snapshot?.equity ?? user.mt5Account.equity ?? 0;
+    let marginFree = snapshot?.marginFree ?? user.mt5Account.marginFree ?? 0;
+    let margin = snapshot?.margin ?? user.mt5Account.margin ?? 0;
+    let currency = snapshot?.currency || user.mt5Account.currency || 'USD';
+    let leverage = user.mt5Account.leverage || 500;
+
+    // If balance is 0 and we have encrypted credentials, perform real live broker sync
+    if (balance === 0 && user.mt5Account.encryptedPassword && user.mt5Account.iv && user.mt5Account.tag) {
+      try {
+        const plainPass = decryptPassword(user.mt5Account.encryptedPassword, user.mt5Account.iv, user.mt5Account.tag);
+        const live = await verifyRealMT5Credentials(user.mt5Account.server, user.mt5Account.login, plainPass);
+        if (live && live.success && typeof live.balance === 'number') {
+          balance = live.balance;
+          equity = live.equity ?? live.balance;
+          marginFree = live.equity ?? live.balance;
+          currency = live.currency || currency;
+          leverage = live.leverage || leverage;
+
+          await User.findByIdAndUpdate(decoded.userId, {
+            'mt5Account.balance': live.balance,
+            'mt5Account.equity': live.equity,
+            'mt5Account.marginFree': live.equity,
+            'mt5Account.currency': currency,
+            'mt5Account.leverage': leverage,
+          });
+        }
+      } catch {
+        // fallback
+      }
+    }
+
     return NextResponse.json({
       isConnected: true,
       account: {
         server: user.mt5Account.server,
         login: user.mt5Account.login,
+        balance,
+        equity,
+        marginFree,
+        margin,
+        currency,
+        leverage,
         connectedAt: user.mt5Account.connectedAt,
+        connectedTrader: activeSub ? {
+          subscriptionId: String(activeSub._id),
+          strategyId: String((activeSub.strategyId as any)?._id || activeSub.strategyId),
+          traderName: (activeSub.strategyId as any)?.traderName || activeSub.traderName || 'Master Trader',
+          strategyTitle: (activeSub.strategyId as any)?.strategyTitle || activeSub.strategyTitle || 'Strategy',
+          lotSizingMode: activeSub.lotSizingMode || 'PROPORTIONAL',
+          lotMultiplier: activeSub.lotMultiplier || 1.0,
+          lotSize: activeSub.lotSize || 0.05,
+          emergencyStopEquity: activeSub.emergencyStopEquity || 500,
+          maxOpenTrades: activeSub.maxOpenTrades || 3,
+          expiryDate: activeSub.expiryDate,
+        } : null,
       },
     });
   } catch (error: unknown) {
@@ -85,7 +155,7 @@ export async function POST(req: NextRequest) {
     // Encrypt master password
     const enc = encryptPassword(String(mt5MasterPassword));
 
-    // Save to user profile
+    // Save to user profile with real live broker balance
     await User.findByIdAndUpdate(decoded.userId, {
       mt5Account: {
         server: mt5Server.trim(),
@@ -94,9 +164,39 @@ export async function POST(req: NextRequest) {
         encryptedPassword: enc.encrypted,
         iv: enc.iv,
         tag: enc.tag,
+        balance: liveBrokerData.balance || 0,
+        equity: liveBrokerData.equity || liveBrokerData.balance || 0,
+        marginFree: liveBrokerData.equity || liveBrokerData.balance || 0,
+        margin: 0,
+        currency: liveBrokerData.currency || 'USD',
+        leverage: liveBrokerData.leverage || 500,
         connectedAt: new Date(),
       },
     });
+
+    // Also upsert into CopierAccount
+    await CopierAccount.findOneAndUpdate(
+      { userId: decoded.userId, login: String(mt5Login).trim(), server: mt5Server.trim() },
+      {
+        $set: {
+          userId: decoded.userId,
+          accountName: `Account #${mt5Login}`,
+          server: mt5Server.trim(),
+          login: String(mt5Login).trim(),
+          encryptedPassword: enc.encrypted,
+          iv: enc.iv,
+          tag: enc.tag,
+          balance: liveBrokerData.balance || 0,
+          equity: liveBrokerData.equity || liveBrokerData.balance || 0,
+          marginFree: liveBrokerData.equity || liveBrokerData.balance || 0,
+          currency: liveBrokerData.currency || 'USD',
+          leverage: liveBrokerData.leverage || 500,
+          status: 'ONLINE',
+          lastSyncTime: new Date(),
+        }
+      },
+      { upsert: true }
+    );
 
     // Also update any active subscriptions for this copier so they use the new verified credentials
     await Subscription.updateMany(

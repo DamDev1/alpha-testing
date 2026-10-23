@@ -20,6 +20,8 @@ import {
   Home,
 } from 'lucide-react';
 
+import { usePathname, useRouter } from 'next/navigation';
+
 export type DashboardTab = 'overview' | 'copier-mt5' | 'browse' | 'subscriptions' | 'trades' | 'setup' | 'earnings' | 'subscribers';
 
 interface SidebarProps {
@@ -34,21 +36,23 @@ export default function DashboardSidebar({
   const { user, logout } = useAuth();
   const { subscriptions, openPositions } = useTrading();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
 
   const isTrader = user?.role === 'TRADER';
 
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
 
-  const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+  const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href?: string }[] = [
     { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
-    { tab: 'copier-mt5', label: 'My MT5 Account', icon: <Server className="w-4.5 h-4.5" /> },
+    { tab: 'copier-mt5', label: 'My MT5 Accounts', icon: <Server className="w-4.5 h-4.5" />, href: '/my-mt5-accounts' },
     { tab: 'browse', label: 'Browse Traders', icon: <Users className="w-4.5 h-4.5" /> },
     { tab: 'subscriptions', label: 'My Subscriptions', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount },
     { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount },
   ];
 
-  const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode }[] = [
+  const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; href?: string }[] = [
     { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
     { tab: 'setup', label: 'My Strategy & MT5', icon: <Settings className="w-4.5 h-4.5" /> },
     { tab: 'subscribers', label: 'My Subscribers', icon: <Users className="w-4.5 h-4.5" /> },
@@ -57,8 +61,16 @@ export default function DashboardSidebar({
 
   const links = isTrader ? traderLinks : copierLinks;
 
-  const handleNav = (tab: DashboardTab) => {
-    setCurrentTab(tab);
+  const handleNav = (link: { tab: DashboardTab; href?: string }) => {
+    if (link.href) {
+      router.push(link.href);
+      setMobileOpen(false);
+      return;
+    }
+    if (pathname !== '/dashboard') {
+      router.push('/dashboard');
+    }
+    setCurrentTab(link.tab);
     setMobileOpen(false);
   };
 
@@ -112,21 +124,27 @@ export default function DashboardSidebar({
 
         {/* Navigation (Starts immediately under Logo) */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {links.map((link) => (
-            <button
-              key={link.tab}
-              onClick={() => handleNav(link.tab)}
-              className={`sidebar-link w-full cursor-pointer ${currentTab === link.tab ? 'active' : ''}`}
-            >
-              {link.icon}
-              <span className="flex-1 text-left">{link.label}</span>
-              {'badge' in link && typeof link.badge === 'number' && link.badge > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono-nums badge-profit">
-                  {link.badge}
-                </span>
-              )}
-            </button>
-          ))}
+          {links.map((link) => {
+            const isActive = link.href
+              ? pathname.startsWith(link.href)
+              : pathname === '/dashboard' && currentTab === link.tab;
+
+            return (
+              <button
+                key={link.tab}
+                onClick={() => handleNav(link)}
+                className={`sidebar-link w-full cursor-pointer ${isActive ? 'active' : ''}`}
+              >
+                {link.icon}
+                <span className="flex-1 text-left">{link.label}</span>
+                {'badge' in link && typeof link.badge === 'number' && link.badge > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono-nums badge-profit">
+                    {link.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         {/* Bottom: User Profile */}

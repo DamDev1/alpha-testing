@@ -13,6 +13,12 @@ export interface IUser extends Document {
     encryptedPassword?: string;
     iv?: string;
     tag?: string;
+    balance?: number;
+    equity?: number;
+    marginFree?: number;
+    margin?: number;
+    currency?: string;
+    leverage?: number;
     connectedAt: Date;
   };
   createdAt: Date;
@@ -51,6 +57,12 @@ const UserSchema = new Schema<IUser>(
       encryptedPassword: { type: String },
       iv: { type: String },
       tag: { type: String },
+      balance: { type: Number },
+      equity: { type: Number },
+      marginFree: { type: Number },
+      margin: { type: Number },
+      currency: { type: String },
+      leverage: { type: Number },
       connectedAt: { type: Date, default: Date.now },
     },
   },

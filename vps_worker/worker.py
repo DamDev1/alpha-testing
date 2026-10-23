@@ -34,37 +34,78 @@ def print_banner():
     print(f"{Fore.WHITE}Terminal    : {Fore.YELLOW}{config.MT5_TERMINAL_PATH or 'Auto-detected terminal64.exe'}")
     print(f"{Fore.CYAN}----------------------------------------------------------------{Style.RESET_ALL}")
 
-def init_mt5():
+def init_mt5(db=None):
     """Initializes MetaTrader 5 on the Windows VPS"""
-    if config.MT5_TERMINAL_PATH and os.path.exists(config.MT5_TERMINAL_PATH):
-        initialized = mt5.initialize(path=config.MT5_TERMINAL_PATH)
-    else:
-        # Standard locations check
-        std_path = r"C:\Program Files\MetaTrader 5\terminal64.exe"
-        if os.path.exists(std_path):
-            initialized = mt5.initialize(path=std_path)
-        else:
-            initialized = mt5.initialize()
-
-    if not initialized:
-        print(f"{Fore.RED}[MT5 Error] Initialization failed: {mt5.last_error()}{Style.RESET_ALL}")
-        return False
+    std_path = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+    path = config.MT5_TERMINAL_PATH if (config.MT5_TERMINAL_PATH and os.path.exists(config.MT5_TERMINAL_PATH)) else (std_path if os.path.exists(std_path) else None)
     
-    version = mt5.version()
-    print(f"{Fore.GREEN}[MT5 OK] Connected to local MT5 Terminal build {version[1]}{Style.RESET_ALL}")
-    return True
+    seed_login = None
+    seed_server = None
+    seed_pass = None
+
+    if db is not None:
+        try:
+            strat = db.strategies.find_one({'verifiedStatus': 'VERIFIED'})
+            if strat and strat.get('encryptedInvestorPassword') and strat.get('mt5Login'):
+                seed_pass = decrypt_password(strat['encryptedInvestorPassword'], strat['iv'], strat['tag'], config.AES_ENCRYPTION_KEY)
+                seed_login = int(strat['mt5Login'])
+                seed_server = strat['mt5Server']
+        except Exception:
+            pass
+
+        if not seed_login:
+            try:
+                sub = db.subscriptions.find_one({'status': 'ACTIVE', 'encryptedPassword': {'$exists': True}})
+                if sub and sub.get('encryptedPassword') and sub.get('mt5Login'):
+                    seed_pass = decrypt_password(sub['encryptedPassword'], sub['iv'], sub['tag'], config.AES_ENCRYPTION_KEY)
+                    seed_login = int(sub['mt5Login'])
+                    seed_server = sub['mt5Server']
+            except Exception:
+                pass
+
+    print(f"{Fore.CYAN}[MT5 Init] Connecting to MetaTrader 5 terminal...{Style.RESET_ALL}")
+
+    while RUNNING:
+        try:
+            if seed_login and seed_pass and seed_server and path:
+                initialized = mt5.initialize(
+                    path=path,
+                    server=str(seed_server),
+                    login=int(seed_login),
+                    password=str(seed_pass),
+                    timeout=12000
+                )
+            elif path:
+                initialized = mt5.initialize(path=path, timeout=8000)
+            else:
+                initialized = mt5.initialize(timeout=8000)
+                
+            if initialized:
+                version = mt5.version()
+                print(f"{Fore.GREEN}[MT5 OK] Connected to local MT5 Terminal build {version[1]}{Style.RESET_ALL}")
+                return True
+        except Exception:
+            pass
+
+        err = mt5.last_error()
+        print(f"{Fore.YELLOW}[MT5 Waiting] Waiting for MT5 Terminal to be open... (last status: {err}). Retrying in 5s...{Style.RESET_ALL}")
+        time.sleep(5)
+
+    return False
 
 def connect_db():
     """Establishes connection to MongoDB Atlas database"""
-    try:
-        client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=5000)
-        client.admin.command('ping')
-        db = client[config.DATABASE_NAME]
-        print(f"{Fore.GREEN}[MongoDB OK] Successfully connected to database '{config.DATABASE_NAME}'{Style.RESET_ALL}")
-        return db
-    except Exception as e:
-        print(f"{Fore.RED}[MongoDB Error] Connection failed: {str(e)}{Style.RESET_ALL}")
-        return None
+    for attempt in range(5):
+        try:
+            client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=20000)
+            client.admin.command('ping')
+            db = client[config.DATABASE_NAME]
+            print(f"{Fore.GREEN}[MongoDB OK] Successfully connected to database '{config.DATABASE_NAME}'{Style.RESET_ALL}")
+            return db
+        except Exception as e:
+            print(f"{Fore.YELLOW}[MongoDB Retry {attempt+1}/5] Connection failed: {str(e)}. Retrying in 3s...{Style.RESET_ALL}")
+            time.sleep(3)
+    return None
 
 def login_account(login_id, password, server):
     """Logs into an MT5 account on the local terminal"""
@@ -80,15 +121,19 @@ def login_account(login_id, password, server):
     res = mt5.login(login=login_int, password=str(password), server=str(server))
     if not res:
         err = mt5.last_error()
-        if err and len(err) > 0 and err[0] == -10001:
-            print(f"{Fore.YELLOW}[MT5 IPC Reconnect] IPC disconnected, reinitializing MT5 terminal...{Style.RESET_ALL}")
+        if err and len(err) > 0 and err[0] in (-10001, -10005):
+            print(f"{Fore.YELLOW}[MT5 Reconnect] Terminal disconnected, re-initializing MT5 with credentials...{Style.RESET_ALL}")
             mt5.shutdown()
             time.sleep(1)
-            if init_mt5():
-                res = mt5.login(login=login_int, password=str(password), server=str(server))
-                if res:
-                    time.sleep(0.3)
-                    return True, "Reconnected and logged in"
+            std_path = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+            path = config.MT5_TERMINAL_PATH if (config.MT5_TERMINAL_PATH and os.path.exists(config.MT5_TERMINAL_PATH)) else (std_path if os.path.exists(std_path) else None)
+            if path:
+                res = mt5.initialize(path=path, server=str(server), login=login_int, password=str(password), timeout=12000)
+            else:
+                res = mt5.initialize(server=str(server), login=login_int, password=str(password), timeout=12000)
+            if res:
+                time.sleep(0.3)
+                return True, "Reconnected and logged in"
         return False, f"Login failed for #{login_id} on {server}: {err}"
     
     time.sleep(0.3)
@@ -216,6 +261,28 @@ def sync_trades_for_strategy(strategy, db):
         if not copier_account:
             continue
 
+        copier_user_id = sub.get('copierUserId')
+
+        # Sync live financial metrics to User record
+        try:
+            if copier_user_id:
+                db.users.update_one(
+                    {'_id': copier_user_id},
+                    {
+                        '$set': {
+                            'mt5Account.balance': round(float(copier_account.balance), 2),
+                            'mt5Account.equity': round(float(copier_account.equity), 2),
+                            'mt5Account.marginFree': round(float(copier_account.margin_free), 2),
+                            'mt5Account.margin': round(float(copier_account.margin), 2),
+                            'mt5Account.currency': str(copier_account.currency),
+                            'mt5Account.leverage': int(copier_account.leverage),
+                            'mt5Account.lastSyncTime': datetime.now(),
+                        }
+                    }
+                )
+        except Exception:
+            pass
+
         # 1. Emergency Stop Equity Floor Check
         stop_equity = sub.get('emergencyStopEquity')
         if stop_equity and copier_account.equity < float(stop_equity):
@@ -241,6 +308,62 @@ def sync_trades_for_strategy(strategy, db):
 
         # Get copier open positions
         copier_positions = mt5.positions_get()
+
+        # Save live snapshot distinguishing AlphaSync vs Manual trades
+        try:
+            if copier_user_id:
+                pos_docs = []
+                if copier_positions:
+                    for cp in copier_positions:
+                        is_async = bool(cp.comment and "ASYNC_" in cp.comment)
+                        pos_docs.append({
+                            "ticket": int(cp.ticket),
+                            "symbol": str(cp.symbol),
+                            "type": "BUY" if cp.type == 0 else "SELL",
+                            "lots": float(cp.volume),
+                            "openPrice": float(cp.price_open),
+                            "currentPrice": float(cp.price_current),
+                            "floatingProfit": round(float(cp.profit), 2),
+                            "isAlphaSync": is_async,
+                            "comment": str(cp.comment or ''),
+                            "magic": int(cp.magic),
+                            "openTime": datetime.fromtimestamp(cp.time) if cp.time else datetime.now(),
+                        })
+                db.copier_snapshots.update_one(
+                    {"copierUserId": copier_user_id},
+                    {
+                        "$set": {
+                            "copierUserId": copier_user_id,
+                            "copierLogin": str(copier_login),
+                            "positions": pos_docs,
+                            "balance": round(float(copier_account.balance), 2),
+                            "equity": round(float(copier_account.equity), 2),
+                            "marginFree": round(float(copier_account.margin_free), 2),
+                            "margin": round(float(copier_account.margin), 2),
+                            "currency": str(copier_account.currency),
+                            "updatedAt": datetime.now(),
+                        }
+                    },
+                    upsert=True
+                )
+                db.copier_accounts.update_one(
+                    {"userId": copier_user_id, "login": str(copier_login)},
+                    {
+                        "$set": {
+                            "balance": round(float(copier_account.balance), 2),
+                            "equity": round(float(copier_account.equity), 2),
+                            "marginFree": round(float(copier_account.margin_free), 2),
+                            "margin": round(float(copier_account.margin), 2),
+                            "currency": str(copier_account.currency),
+                            "leverage": int(copier_account.leverage),
+                            "status": "ONLINE",
+                            "lastSyncTime": datetime.now(),
+                        }
+                    }
+                )
+        except Exception:
+            pass
+
         copied_master_tickets = set()
         copier_pos_by_master_ticket = {}
 
@@ -381,13 +504,13 @@ def sync_trades_for_strategy(strategy, db):
 def run_worker():
     print_banner()
 
-    if not init_mt5():
-        print(f"{Fore.RED}[Fatal] Cannot start worker without active MT5 terminal.{Style.RESET_ALL}")
-        return
-
     db = connect_db()
     if db is None:
         print(f"{Fore.RED}[Fatal] Cannot start worker without database connection.{Style.RESET_ALL}")
+        return
+
+    if not init_mt5(db):
+        print(f"{Fore.RED}[Fatal] Cannot start worker without active MT5 terminal.{Style.RESET_ALL}")
         return
 
     print(f"\n{Fore.CYAN}[Worker Ready] Starting multi-master polling loop... Press Ctrl+C to stop.{Style.RESET_ALL}\n")

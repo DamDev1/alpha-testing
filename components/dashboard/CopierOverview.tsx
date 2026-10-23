@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
   TrendingUp,
@@ -14,10 +15,11 @@ import {
 } from 'lucide-react';
 
 interface CopierOverviewProps {
-  onNavigate: (tab: 'browse' | 'subscriptions' | 'trades') => void;
+  onNavigate: (tab: 'browse' | 'subscriptions' | 'trades' | 'copier-mt5') => void;
 }
 
 export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const { subscriptions, openPositions } = useTrading();
 
@@ -66,23 +68,29 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <QuickAction
+          title="My MT5 Accounts"
+          description="View your connected MT5 accounts, live balances, and master strategies."
+          icon={<Server className="w-5 h-5 text-profit" />}
+          onClick={() => router.push('/my-mt5-accounts')}
+        />
         <QuickAction
           title="Browse Traders"
           description="Find and subscribe to verified MT5 traders."
-          icon={<Users className="w-5 h-5 text-profit" />}
+          icon={<Users className="w-5 h-5 text-cyan" />}
           onClick={() => onNavigate('browse')}
         />
         <QuickAction
           title="My Subscriptions"
           description={`You have ${activeSubs.length} active subscription${activeSubs.length !== 1 ? 's' : ''}.`}
-          icon={<DollarSign className="w-5 h-5 text-cyan" />}
+          icon={<DollarSign className="w-5 h-5 text-warning" />}
           onClick={() => onNavigate('subscriptions')}
         />
         <QuickAction
           title="Live Trades"
-          description={`${openPositions.length} trade${openPositions.length !== 1 ? 's' : ''} currently running on your account.`}
-          icon={<Activity className="w-5 h-5 text-warning" />}
+          description={`${openPositions.length} trade${openPositions.length !== 1 ? 's' : ''} currently running.`}
+          icon={<Activity className="w-5 h-5 text-profit" />}
           onClick={() => onNavigate('trades')}
         />
       </div>

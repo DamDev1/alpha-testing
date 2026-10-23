@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
@@ -31,9 +31,9 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export default function TraderProfilePage({ params }: PageProps) {
+function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: string }> }) {
   const router = useRouter();
-  const resolvedParams = use(params);
+  const resolvedParams = use(paramsPromise);
   const traderId = resolvedParams.id;
 
   const { strategies } = useTrading();
@@ -651,5 +651,13 @@ export default function TraderProfilePage({ params }: PageProps) {
       {/* ── LIVE REPLICATION MICRO-TOAST ── */}
       <LiveReplicationToast />
     </div>
+  );
+}
+
+export default function TraderProfilePage({ params }: PageProps) {
+  return (
+    <Suspense fallback={<div className="min-h-screen surface-base flex items-center justify-center text-xs text-theme-muted">Loading strategy profile...</div>}>
+      <TraderProfileContent paramsPromise={params} />
+    </Suspense>
   );
 }

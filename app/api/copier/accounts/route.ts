@@ -1,0 +1,343 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectToDatabase from '@/lib/mongodb';
+import User from '@/models/User';
+import Subscription from '@/models/Subscription';
+import CopierAccount from '@/models/CopierAccount';
+import { verifyToken } from '@/lib/auth';
+import { encryptPassword, decryptPassword } from '@/lib/crypto';
+import { verifyRealMT5Credentials } from '@/lib/mt5';
+import mongoose from 'mongoose';
+
+export async function GET(req: NextRequest) {
+  try {
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+
+    const decoded = actualToken ? verifyToken(actualToken) : null;
+    if (!decoded) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+    const user = await User.findById(decoded.userId).lean();
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    const maxAllowed = (user as any).maxAccountsLimit || 3;
+
+    // 1. Fetch user's copier accounts
+    let accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
+
+    // 2. Auto-seed from existing subscriptions/user.mt5Account if CopierAccount is empty
+    if (accounts.length === 0) {
+      const activeSubs = await Subscription.find({
+        copierUserId: decoded.userId,
+        mt5Login: { $exists: true, $ne: 'Pending MT5 setup' },
+      }).lean();
+
+      const snapshotCollection = mongoose.connection.db?.collection('copier_snapshots');
+      const userSnap = await snapshotCollection?.findOne({
+        copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+      });
+
+      for (const sub of activeSubs) {
+        try {
+          const subSnap = (await snapshotCollection?.findOne({
+            copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+            copierLogin: String(sub.mt5Login),
+          })) || userSnap;
+
+          await CopierAccount.create({
+            userId: decoded.userId,
+            accountName: `${sub.mt5Server} Account`,
+            server: sub.mt5Server,
+            login: sub.mt5Login,
+            encryptedPassword: sub.encryptedPassword,
+            iv: sub.iv,
+            tag: sub.tag,
+            balance: subSnap?.balance ?? user.mt5Account?.balance ?? 0,
+            equity: subSnap?.equity ?? user.mt5Account?.equity ?? 0,
+            marginFree: subSnap?.marginFree ?? user.mt5Account?.marginFree ?? 0,
+            currency: subSnap?.currency ?? user.mt5Account?.currency ?? 'USD',
+            leverage: subSnap?.leverage ?? user.mt5Account?.leverage ?? 500,
+            connectedStrategyId: sub.strategyId,
+            connectedStrategyTitle: sub.strategyTitle,
+            connectedTraderName: sub.traderName,
+            connectedSubscriptionId: sub._id,
+            status: 'ONLINE',
+          });
+        } catch {
+          // ignore duplicate
+        }
+      }
+
+      // Also check user.mt5Account
+      if (user.mt5Account?.login && user.mt5Account?.server) {
+        try {
+          await CopierAccount.create({
+            userId: decoded.userId,
+            accountName: 'Primary MT5 Account',
+            server: user.mt5Account.server,
+            login: user.mt5Account.login,
+            encryptedPassword: user.mt5Account.encryptedPassword,
+            iv: user.mt5Account.iv,
+            tag: user.mt5Account.tag,
+            balance: userSnap?.balance ?? user.mt5Account.balance ?? 0,
+            equity: userSnap?.equity ?? user.mt5Account.equity ?? 0,
+            marginFree: userSnap?.marginFree ?? user.mt5Account.marginFree ?? 0,
+            margin: userSnap?.margin ?? user.mt5Account.margin ?? 0,
+            currency: userSnap?.currency ?? user.mt5Account.currency ?? 'USD',
+            leverage: userSnap?.leverage ?? user.mt5Account.leverage ?? 500,
+            status: 'ONLINE',
+          });
+        } catch {
+          // ignore duplicate
+        }
+      }
+
+      accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
+    }
+
+    // 3. Enrich each account with latest live snapshot from worker
+    const snapshotCollection = mongoose.connection.db?.collection('copier_snapshots');
+    const enriched = await Promise.all(
+      accounts.map(async (acc) => {
+        let snap: any = null;
+        try {
+          snap = await snapshotCollection?.findOne({
+            copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+            copierLogin: String(acc.login),
+          });
+          // Fallback search by copierUserId if single login
+          if (!snap) {
+            snap = await snapshotCollection?.findOne({
+              copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+            });
+          }
+        } catch {
+          // ignore
+        }
+
+        let balance = snap?.balance ?? acc.balance ?? 0;
+        let equity = snap?.equity ?? acc.equity ?? 0;
+        let marginFree = snap?.marginFree ?? acc.marginFree ?? 0;
+        let margin = snap?.margin ?? acc.margin ?? 0;
+        let leverage = acc.leverage || snap?.leverage || 500;
+        let currency = acc.currency || snap?.currency || 'USD';
+
+        const isRefresh = req.nextUrl.searchParams.get('refresh') === 'true';
+
+        // If balance is unpopulated (0) or manual refresh requested, perform real live broker sync
+        if ((balance === 0 || isRefresh) && acc.encryptedPassword && acc.iv && acc.tag) {
+          try {
+            const plainPass = decryptPassword(acc.encryptedPassword, acc.iv, acc.tag);
+            const live = await verifyRealMT5Credentials(acc.server, acc.login, plainPass);
+            if (live && live.success && typeof live.balance === 'number') {
+              balance = live.balance;
+              equity = live.equity ?? live.balance;
+              marginFree = live.equity ?? live.balance;
+              leverage = live.leverage || leverage;
+              currency = live.currency || currency;
+
+              // Save to CopierAccount
+              await CopierAccount.findByIdAndUpdate(acc._id, {
+                balance: live.balance,
+                equity: live.equity,
+                marginFree: live.equity,
+                currency,
+                leverage,
+                lastSyncTime: new Date(),
+              });
+
+              // Save to copier_snapshots
+              await snapshotCollection?.updateOne(
+                { copierUserId: new mongoose.Types.ObjectId(decoded.userId), copierLogin: String(acc.login) },
+                {
+                  $set: {
+                    copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+                    copierLogin: String(acc.login),
+                    balance: live.balance,
+                    equity: live.equity,
+                    marginFree: live.equity,
+                    margin: 0,
+                    currency,
+                    leverage,
+                    updatedAt: new Date(),
+                  }
+                },
+                { upsert: true }
+              );
+
+              // Update User.mt5Account
+              await User.findByIdAndUpdate(decoded.userId, {
+                'mt5Account.balance': live.balance,
+                'mt5Account.equity': live.equity,
+                'mt5Account.currency': currency,
+                'mt5Account.leverage': leverage,
+              });
+            }
+          } catch {
+            // fallback to default
+          }
+        }
+
+        const openPositionsCount = snap?.positions ? snap.positions.length : 0;
+        const alphaSyncPositionsCount = snap?.positions
+          ? snap.positions.filter((p: any) => p.isAlphaSync).length
+          : 0;
+
+        return {
+          id: String(acc._id),
+          accountName: acc.accountName || `Account #${acc.login}`,
+          server: acc.server,
+          login: acc.login,
+          balance,
+          equity,
+          marginFree,
+          margin,
+          currency,
+          leverage,
+          connectedStrategyId: acc.connectedStrategyId ? String(acc.connectedStrategyId) : null,
+          connectedStrategyTitle: acc.connectedStrategyTitle || null,
+          connectedTraderName: acc.connectedTraderName || null,
+          connectedSubscriptionId: acc.connectedSubscriptionId ? String(acc.connectedSubscriptionId) : null,
+          status: acc.status || 'ONLINE',
+          openPositionsCount,
+          alphaSyncPositionsCount,
+          createdAt: acc.createdAt,
+        };
+      })
+    );
+
+    return NextResponse.json({
+      accounts: enriched,
+      count: enriched.length,
+      maxAllowed,
+      canAddMore: enriched.length < maxAllowed,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to fetch MT5 accounts';
+    return NextResponse.json({ error: message, accounts: [] }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+
+    const decoded = actualToken ? verifyToken(actualToken) : null;
+    if (!decoded) {
+      return NextResponse.json({ error: 'Unauthorized. Please sign in.' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+    const user = await User.findById(decoded.userId).lean();
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    const maxAllowed = (user as any).maxAccountsLimit || 3;
+    const currentCount = await CopierAccount.countDocuments({ userId: decoded.userId });
+
+    // GUARDRAIL: Strictly enforce max 3 accounts unless upgraded
+    if (currentCount >= maxAllowed) {
+      return NextResponse.json(
+        {
+          error: `Account limit reached (${maxAllowed} accounts maximum). Please upgrade your subscription plan to connect more MT5 accounts.`,
+          upgradeRequired: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { mt5Server, mt5Login, mt5MasterPassword, accountName, strategyId } = body;
+
+    if (!mt5Server || !mt5Login || !mt5MasterPassword) {
+      return NextResponse.json(
+        { error: 'Please provide MT5 Broker Server, Account Login ID, and Master Password.' },
+        { status: 400 }
+      );
+    }
+
+    // STRICT BROKER HANDSHAKE
+    const liveBrokerData = await verifyRealMT5Credentials(
+      mt5Server.trim(),
+      String(mt5Login).trim(),
+      String(mt5MasterPassword).trim()
+    );
+
+    if (!liveBrokerData || !liveBrokerData.success) {
+      return NextResponse.json(
+        {
+          error:
+            liveBrokerData?.error ||
+            `Failed to authenticate MT5 account #${mt5Login} on '${mt5Server}'. Please verify your credentials.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Encrypt password
+    const enc = encryptPassword(String(mt5MasterPassword).trim());
+
+    // Optional connected strategy
+    let subDoc: any = null;
+    if (strategyId) {
+      subDoc = await Subscription.findOne({
+        copierUserId: decoded.userId,
+        strategyId,
+        status: 'ACTIVE',
+      });
+      if (subDoc) {
+        subDoc.mt5Server = mt5Server.trim();
+        subDoc.mt5Login = String(mt5Login).trim();
+        subDoc.encryptedPassword = enc.encrypted;
+        subDoc.iv = enc.iv;
+        subDoc.tag = enc.tag;
+        await subDoc.save();
+      }
+    }
+
+    const newAccount = await CopierAccount.create({
+      userId: decoded.userId,
+      accountName: accountName?.trim() || `Account #${mt5Login}`,
+      server: mt5Server.trim(),
+      login: String(mt5Login).trim(),
+      encryptedPassword: enc.encrypted,
+      iv: enc.iv,
+      tag: enc.tag,
+      balance: liveBrokerData.balance || 0,
+      equity: liveBrokerData.equity || 0,
+      currency: liveBrokerData.currency || 'USD',
+      leverage: liveBrokerData.leverage || 500,
+      connectedStrategyId: subDoc ? subDoc.strategyId : undefined,
+      connectedStrategyTitle: subDoc ? subDoc.strategyTitle : undefined,
+      connectedTraderName: subDoc ? subDoc.traderName : undefined,
+      connectedSubscriptionId: subDoc ? subDoc._id : undefined,
+      status: 'ONLINE',
+      lastSyncTime: new Date(),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Account #${mt5Login} verified and connected successfully!`,
+      account: {
+        id: String(newAccount._id),
+        accountName: newAccount.accountName,
+        server: newAccount.server,
+        login: newAccount.login,
+        balance: newAccount.balance,
+        equity: newAccount.equity,
+        status: newAccount.status,
+      },
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to connect MT5 account';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

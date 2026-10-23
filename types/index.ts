@@ -90,9 +90,11 @@ export interface Subscription {
 
 export interface OpenTradePosition {
   id: string;
-  subscriptionId: string;
-  strategyId: string;
+  ticket?: number;
+  subscriptionId?: string;
+  strategyId?: string;
   traderName: string;
+  strategyTitle?: string;
   symbol: string;
   type: 'BUY' | 'SELL';
   lots: number;
@@ -102,6 +104,24 @@ export interface OpenTradePosition {
   openTime: string;
   stopLoss?: number;
   takeProfit?: number;
+  isAlphaSync?: boolean;
+  source?: 'ALPHASYNC' | 'MANUAL';
+}
+
+export interface TradeHistoryItem {
+  id: string;
+  ticket: number;
+  traderName: string;
+  strategyTitle?: string;
+  symbol: string;
+  type: 'BUY' | 'SELL';
+  lots: number;
+  openPrice: number;
+  closePrice: number;
+  profit: number;
+  openTime: string;
+  closeTime: string;
+  isAlphaSync: boolean;
 }
 
 export interface CopyNotification {
