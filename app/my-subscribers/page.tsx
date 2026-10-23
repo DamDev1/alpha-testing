@@ -54,13 +54,19 @@ export default function MySubscribersPage() {
             <span className="text-xs font-bold text-theme-primary">My Subscribers</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/my-subscription"
+              className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary border border-theme-subtle transition-colors"
+            >
+              My Subscriptions (Copying)
+            </Link>
             <Link
               href="/earnings"
               className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-profit border border-profit/30 flex items-center gap-1.5 transition-colors"
             >
               <DollarSign className="w-3.5 h-3.5" />
-              <span>Earnings Overview</span>
+              <span>Earnings</span>
             </Link>
           </div>
         </header>
@@ -155,12 +161,27 @@ export default function MySubscribersPage() {
                 </table>
               </div>
             ) : (
-              <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-2">
+              <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-3">
                 <Users className="w-8 h-8 text-theme-muted mx-auto mb-1" />
                 <p className="font-bold text-sm text-theme-primary">No Active Subscribers Yet</p>
                 <p className="text-xs text-theme-muted max-w-sm mx-auto">
                   As copy traders discover and subscribe to your strategy on the leaderboard, they will appear here.
                 </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <Link
+                    href="/my-strategy"
+                    className="btn-cta px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-md"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Configure Master Strategy</span>
+                  </Link>
+                  <Link
+                    href="/my-subscription"
+                    className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle inline-flex items-center gap-1.5"
+                  >
+                    <span>View Traders You're Copying</span>
+                  </Link>
+                </div>
               </div>
             )}
           </div>

@@ -41,6 +41,17 @@ export default function DashboardSidebar({
   const router = useRouter();
 
   const isTrader = user?.role === 'TRADER';
+  const isTraderPage = pathname.startsWith('/my-subscribers') || pathname.startsWith('/subscribers') || pathname.startsWith('/my-strategy') || pathname.startsWith('/earnings');
+
+  const [roleMode, setRoleMode] = useState<'copier' | 'trader'>(
+    user?.role === 'TRADER' || isTraderPage ? 'trader' : 'copier'
+  );
+
+  React.useEffect(() => {
+    if (isTraderPage) {
+      setRoleMode('trader');
+    }
+  }, [isTraderPage]);
 
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
@@ -61,7 +72,7 @@ export default function DashboardSidebar({
     { tab: 'earnings', label: 'Earnings', icon: <DollarSign className="w-4.5 h-4.5" />, href: '/earnings' },
   ];
 
-  const links = isTrader ? traderLinks : copierLinks;
+  const links = roleMode === 'trader' ? traderLinks : copierLinks;
 
   const handleNav = (link: { tab: DashboardTab; href: string }) => {
     router.push(link.href);
@@ -117,8 +128,41 @@ export default function DashboardSidebar({
           </Link>
         </div>
 
-        {/* Navigation (Starts immediately under Logo) */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        {/* Role Mode Switcher */}
+        <div className="px-3 pt-3 pb-1">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--bg-elevated)] border border-theme-subtle text-[11px] font-bold">
+            <button
+              onClick={() => {
+                setRoleMode('copier');
+                if (isTraderPage) router.push('/dashboard');
+              }}
+              className={`py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                roleMode === 'copier'
+                  ? 'bg-profit/15 text-profit font-extrabold shadow-sm'
+                  : 'text-theme-muted hover:text-theme-primary'
+              }`}
+            >
+              <span>Copier</span>
+            </button>
+            <button
+              onClick={() => {
+                setRoleMode('trader');
+                if (!isTraderPage && pathname !== '/dashboard') router.push('/my-subscribers');
+              }}
+              className={`py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                roleMode === 'trader'
+                  ? 'bg-cyan/15 text-cyan font-extrabold shadow-sm'
+                  : 'text-theme-muted hover:text-theme-primary'
+              }`}
+            >
+              <Zap className="w-3 h-3" />
+              <span>Trader</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation (Starts immediately under Mode Switcher) */}
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           {links.map((link) => {
             const isActive = link.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(link.href);
 
