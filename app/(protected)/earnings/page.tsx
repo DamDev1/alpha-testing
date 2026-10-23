@@ -24,6 +24,12 @@ export default function EarningsPage() {
   const { user } = useAuth();
   const { subscriptions } = useTrading();
 
+  React.useEffect(() => {
+    if (user && user.role !== 'TRADER') {
+      router.replace('/dashboard');
+    }
+  }, [user, router]);
+
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const monthlyRevenue = activeSubs.length * 49;
   const availableBalance = monthlyRevenue * 0.85; // 85% payout to trader

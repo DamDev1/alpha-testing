@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Clock,
@@ -38,6 +39,7 @@ interface TradeHistoryItem {
 
 export default function TradeHistoryPage() {
   const router = useRouter();
+
   const [history, setHistory] = useState<TradeHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

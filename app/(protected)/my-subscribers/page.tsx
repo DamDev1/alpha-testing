@@ -25,6 +25,12 @@ export default function MySubscribersPage() {
   const { user } = useAuth();
   const { subscriptions } = useTrading();
 
+  React.useEffect(() => {
+    if (user && user.role !== 'TRADER') {
+      router.replace('/dashboard');
+    }
+  }, [user, router]);
+
   const isTrader = user?.role === 'TRADER';
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const totalMonthlyRevenue = activeSubs.length * 49;
@@ -147,7 +153,7 @@ export default function MySubscribersPage() {
                           {sub.lotSizingMode || 'PROPORTIONAL'} ({sub.lotMultiplier || 1.0}x)
                         </td>
                         <td className="py-3 text-theme-muted">
-                          {new Date(sub.subscribedAt).toLocaleDateString()}
+                          {sub.startDate ? new Date(sub.startDate).toLocaleDateString() : 'N/A'}
                         </td>
                         <td className="py-3 text-right">
                           <span className="badge-profit px-2 py-0.5 rounded-full text-[10px] font-bold uppercase inline-flex items-center gap-1">

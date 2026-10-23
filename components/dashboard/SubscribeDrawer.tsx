@@ -26,7 +26,7 @@ interface SubscribeDrawerProps {
   strategy: TraderStrategy | null;
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 const POPULAR_SERVERS = [
@@ -247,7 +247,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
         setPassword('');
         setErrorMsg('');
         onClose();
-        onSuccess();
+        onSuccess?.();
       }, 2400);
     } catch (err: unknown) {
       setLinking(false);

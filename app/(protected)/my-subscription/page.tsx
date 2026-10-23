@@ -15,20 +15,12 @@ import {
   Zap,
   CheckCircle2,
   Clock,
-  ArrowRight,
-  ShieldCheck,
   Sliders,
   X,
-  Lock,
   Percent,
-  Plus,
   RefreshCw,
-  AlertTriangle,
   ExternalLink,
-  ChevronRight,
   UserCheck,
-  Activity,
-  Trash2,
 } from 'lucide-react';
 
 export default function MySubscriptionPage() {
@@ -256,7 +248,7 @@ export default function MySubscriptionPage() {
                         <div className="flex items-center gap-4 text-theme-muted">
                           <span className="flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-theme-muted" />
-                            Subscribed: {new Date(sub.subscribedAt).toLocaleDateString()}
+                            Subscribed: {sub.startDate ? new Date(sub.startDate).toLocaleDateString() : 'N/A'}
                           </span>
                           <span className="flex items-center gap-1.5 font-mono-nums">
                             <Clock className="w-3.5 h-3.5 text-theme-muted" />
@@ -330,7 +322,7 @@ export default function MySubscriptionPage() {
                           {ps.mt5Server} • #{ps.mt5Login}
                         </td>
                         <td className="py-3 text-theme-muted">
-                          {new Date(ps.subscribedAt).toLocaleDateString()}
+                          {ps.startDate ? new Date(ps.startDate).toLocaleDateString() : 'N/A'}
                         </td>
                         <td className="py-3">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold surface-elevated text-theme-muted">
@@ -516,6 +508,9 @@ export default function MySubscriptionPage() {
           onClose={() => {
             setIsSubscribeDrawerOpen(false);
             setSelectedStrategyForSubscribe(null);
+          }}
+          onSuccess={() => {
+            refreshData();
           }}
         />
       )}

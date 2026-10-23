@@ -303,6 +303,9 @@ export default function BrowseTradersPage() {
             setIsSubscribeDrawerOpen(false);
             setSelectedStrategyForSubscribe(null);
           }}
+          onSuccess={() => {
+            router.push('/my-subscription');
+          }}
         />
       )}
     </div>

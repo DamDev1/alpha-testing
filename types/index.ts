@@ -58,6 +58,7 @@ export interface TraderStrategy {
   winRatePercent?: number;
   totalTrades?: number;
   subscribersCount: number;
+  activeCopiers?: number;
   lastTrade?: ClosedTrade;
   recentTrades?: ClosedTrade[];
   reviews?: CopierReview[];
@@ -84,6 +85,7 @@ export interface Subscription {
   traderPayout: number; // 80%
   status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
   startDate: string;
+  subscribedAt?: string;
   expiryDate: string;
   flutterwaveRef: string;
 }

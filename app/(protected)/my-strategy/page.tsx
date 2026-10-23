@@ -27,6 +27,12 @@ export default function MyStrategyPage() {
   const { user } = useAuth();
   const { strategies, registerStrategy } = useTrading();
 
+  React.useEffect(() => {
+    if (user && user.role !== 'TRADER') {
+      router.replace('/dashboard');
+    }
+  }, [user, router]);
+
   // Find user's strategy or first trader strategy
   const myStrategy = strategies.find(
     (s) => (s as any).userId === user?.id || s.traderName === user?.name
