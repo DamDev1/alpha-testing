@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy } from '@/types';
@@ -34,12 +34,10 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
     (s) => s.userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
   );
 
-  // Strategy Setup Form State
-  const [strategyTitle, setStrategyTitle] = useState(myStrategy?.strategyTitle || 'Gold & Indices Momentum');
-  const [description, setDescription] = useState(
-    myStrategy?.description || 'Disciplined trend scalping during London and New York overlaps with strict risk management.'
-  );
-  const [monthlyPrice, setMonthlyPrice] = useState<number>(myStrategy?.monthlyPrice || 50);
+  // Strategy Setup Form State - Empty defaults (no hardcoded templates)
+  const [strategyTitle, setStrategyTitle] = useState(myStrategy?.strategyTitle || '');
+  const [description, setDescription] = useState(myStrategy?.description || '');
+  const [monthlyPrice, setMonthlyPrice] = useState<number | ''>(myStrategy?.monthlyPrice || '');
   const [mt5Server, setMt5Server] = useState(myStrategy?.mt5Server || '');
   const [mt5Login, setMt5Login] = useState(myStrategy?.mt5Login || '');
   const [investorPassword, setInvestorPassword] = useState('');
@@ -50,35 +48,57 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Mock subscribers for display
-  const subscribersCount = myStrategy?.subscribersCount || 14;
-  const currentPrice = myStrategy?.monthlyPrice || monthlyPrice || 50;
+  // 1 Strategy Limit & 5-Copier Quota for Phase 1
+  const MAX_COPIER_QUOTA = 5;
+  const subscribersCount = myStrategy?.subscribersCount || 0;
+  const currentPrice = myStrategy?.monthlyPrice || (monthlyPrice ? Number(monthlyPrice) : 0);
   const monthlyRevenue = subscribersCount * currentPrice;
-  const traderShare = monthlyRevenue * 0.8; // 80%
+  const traderShare = monthlyRevenue * 0.9; // 90% to Trader (10% Platform fee)
+
+  // Sync state if an existing strategy is loaded from backend
+  useEffect(() => {
+    if (myStrategy) {
+      if (myStrategy.strategyTitle) setStrategyTitle(myStrategy.strategyTitle);
+      if (myStrategy.description) setDescription(myStrategy.description);
+      if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
+      if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
+      if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
+      if (myStrategy.payoutBank) setPayoutBank(myStrategy.payoutBank);
+      if (myStrategy.payoutAccount) setPayoutAccount(myStrategy.payoutAccount);
+    }
+  }, [myStrategy]);
 
   const handleSaveStrategy = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!strategyTitle.trim() || !mt5Server.trim() || !mt5Login.trim() || !monthlyPrice) {
-      setErrorMsg('Please provide your strategy title, MT5 server, MT5 login ID, and monthly subscription price.');
+    if (!strategyTitle.trim() || !mt5Server.trim() || !mt5Login.trim() || !investorPassword.trim() || !monthlyPrice) {
+      setErrorMsg('Please provide your Strategy Name, MT5 Server, Account Login ID, Read-Only Investor Password, and Monthly Price.');
       return;
     }
 
     setSaving(true);
-    await registerStrategy({
-      traderName: user?.name || 'Master Trader',
-      strategyTitle,
-      description,
-      mt5Server,
-      mt5Login,
-      monthlyPrice: Number(monthlyPrice),
-      payoutBank: payoutBank || 'Standard Bank',
-      payoutAccount: payoutAccount || '0000000000',
-    });
-    setSaving(false);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    try {
+      await registerStrategy({
+        traderName: user?.name || 'Master Trader',
+        strategyTitle,
+        description,
+        mt5Server,
+        mt5Login,
+        mt5InvestorPassword: investorPassword,
+        monthlyPrice: Number(monthlyPrice),
+        payoutBank: payoutBank || 'USDT TRC-20',
+        payoutAccount: payoutAccount || '0xWalletAddressOrBankDetails',
+      });
+      setSaving(false);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 4000);
+    } catch (err: unknown) {
+      setSaving(false);
+      setSaveSuccess(false);
+      const msg = err instanceof Error ? err.message : 'Failed to authenticate MT5 credentials on broker server.';
+      setErrorMsg(msg);
+    }
   };
 
   return (
@@ -114,9 +134,9 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
                 <Users className="w-4 h-4 text-cyan" />
               </div>
               <span className="text-2xl font-black font-mono-nums text-theme-primary">
-                {subscribersCount}
+                {subscribersCount} <span className="text-sm font-normal text-theme-muted">/ {MAX_COPIER_QUOTA}</span>
               </span>
-              <span className="text-[11px] text-theme-muted block mt-1">Copying your trades live</span>
+              <span className="text-[11px] text-theme-muted block mt-1">Phase 1 Testing Quota</span>
             </div>
 
             <div className="surface-card rounded-2xl p-5 border border-theme-subtle">
@@ -127,7 +147,7 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
               <span className="text-2xl font-black font-mono-nums text-profit">
                 ${traderShare.toLocaleString()}
               </span>
-              <span className="text-[11px] text-theme-muted block mt-1">80% payout share</span>
+              <span className="text-[11px] text-theme-muted block mt-1">90% payout share (10% fee)</span>
             </div>
 
             <div className="surface-card rounded-2xl p-5 border border-theme-subtle">
@@ -208,6 +228,46 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
             </p>
           </div>
 
+          {/* 1 Strategy Limit Policy & Live Status Banner */}
+          {myStrategy ? (
+            <div className="p-4 rounded-2xl bg-profit/10 border border-profit/30 flex items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-profit/20 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-profit" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs uppercase font-extrabold tracking-wider text-profit">
+                      1 Strategy Limit Active
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-profit/20 text-profit font-bold">
+                      LIVE
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-theme-primary mt-0.5">
+                    {myStrategy.strategyTitle}
+                  </p>
+                  <p className="text-xs text-theme-muted font-mono-nums">
+                    Server: {myStrategy.mt5Server} • Login: {myStrategy.mt5Login} • Fee: ${myStrategy.monthlyPrice}/mo
+                  </p>
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="text-[11px] text-theme-muted block">Copier Limit</span>
+                <span className="text-xs font-bold text-theme-primary font-mono-nums">
+                  {subscribersCount} / 5 Cap
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex items-center gap-2.5 text-xs text-theme-muted">
+              <ShieldCheck className="w-4 h-4 text-cyan shrink-0" />
+              <span>
+                <strong>Single Strategy Policy:</strong> Each verified trader account is limited to 1 master strategy and 1 connected MT5 account.
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-4 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -270,8 +330,9 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
                 />
               </div>
               <p className="text-[11px] text-theme-muted mt-1">
-                Copy traders will pay this amount every 30 days. You receive 80% ($
-                {((monthlyPrice || 0) * 0.8).toFixed(2)}/copier).
+                Copy traders pay this monthly fee. You receive 90% ($
+                {((monthlyPrice || 0) * 0.9).toFixed(2)}/copier). Platform fee is 10% ($
+                {((monthlyPrice || 0) * 0.1).toFixed(2)}/copier).
               </p>
             </div>
 
@@ -373,8 +434,15 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
               </div>
             </div>
 
-            {/* Save Button */}
-            <div className="pt-4">
+            {/* Zero-install Reassurance Note & Connect Button */}
+            <div className="pt-4 space-y-3">
+              <div className="p-3 rounded-xl bg-[var(--profit)]/10 border border-profit/25 text-[11px] text-profit flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-profit" />
+                <span>
+                  <strong>Zero-Installation Setup:</strong> You do not need to install any EA or file. Once connected, AlphaSync automatically mirrors your trades in the cloud while you trade on your regular MT5 terminal.
+                </span>
+              </div>
+
               <button
                 type="submit"
                 disabled={saving}
@@ -383,12 +451,14 @@ export default function RealTraderDashboard({ currentTab, onTabChange }: RealTra
                 {saving ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    Connecting & Verifying MT5...
+                    Connecting & Verifying Investor Credentials...
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    Save Strategy & Update Price
+                    {myStrategy
+                      ? 'Update Strategy & Pricing'
+                      : 'Connect & Publish Strategy (Zero Installation)'}
                   </>
                 )}
               </button>

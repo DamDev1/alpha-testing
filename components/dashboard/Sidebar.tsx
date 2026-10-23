@@ -16,37 +16,33 @@ import {
   DollarSign,
   Menu,
   X,
-  Repeat,
+  Server,
   Home,
 } from 'lucide-react';
 
-export type DashboardTab = 'overview' | 'browse' | 'subscriptions' | 'trades' | 'setup' | 'earnings' | 'subscribers';
+export type DashboardTab = 'overview' | 'copier-mt5' | 'browse' | 'subscriptions' | 'trades' | 'setup' | 'earnings' | 'subscribers';
 
 interface SidebarProps {
   currentTab: DashboardTab;
   setCurrentTab: (tab: DashboardTab) => void;
-  overrideRole?: UserRole;
-  onToggleRole?: () => void;
 }
 
 export default function DashboardSidebar({
   currentTab,
   setCurrentTab,
-  overrideRole,
-  onToggleRole,
 }: SidebarProps) {
   const { user, logout } = useAuth();
   const { subscriptions, openPositions } = useTrading();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const effectiveRole = overrideRole || user?.role || 'COPIER';
-  const isTrader = effectiveRole === 'TRADER';
+  const isTrader = user?.role === 'TRADER';
 
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
 
   const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
+    { tab: 'copier-mt5', label: 'My MT5 Account', icon: <Server className="w-4.5 h-4.5" /> },
     { tab: 'browse', label: 'Browse Traders', icon: <Users className="w-4.5 h-4.5" /> },
     { tab: 'subscriptions', label: 'My Subscriptions', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount },
     { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount },
@@ -133,19 +129,8 @@ export default function DashboardSidebar({
           ))}
         </nav>
 
-        {/* Bottom: User Profile & Role Switcher */}
-        <div className="p-3 border-t border-theme-subtle space-y-2.5">
-          {/* Role switcher preview toggle button */}
-          {onToggleRole && (
-            <button
-              onClick={onToggleRole}
-              className="w-full py-1.5 px-2.5 rounded-lg surface-elevated border border-theme-subtle hover:border-[var(--profit)] text-[11px] font-semibold text-theme-muted hover:text-theme-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Repeat className="w-3.5 h-3.5 text-profit" />
-              <span>Switch to {isTrader ? 'Copy Trader' : 'Real Trader'} View</span>
-            </button>
-          )}
-
+        {/* Bottom: User Profile */}
+        <div className="p-3 border-t border-theme-subtle">
           {/* User Profile Card with Sign Out button */}
           <div className="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">

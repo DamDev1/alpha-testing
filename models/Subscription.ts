@@ -10,7 +10,13 @@ export interface ISubscription extends Document {
   mt5Server: string;
   mt5Login: string;
   lotSize: number; // Copier custom fixed lot size
+  lotSizingMode?: 'PROPORTIONAL' | 'FIXED';
+  lotMultiplier?: number;
   emergencyStopEquity?: number;
+  maxOpenTrades?: number;
+  encryptedPassword?: string;
+  iv?: string;
+  tag?: string;
   monthlyPrice: number;
   platformFee: number; // 20%
   traderPayout: number; // 80%
@@ -68,8 +74,32 @@ const SubscriptionSchema = new Schema<ISubscription>(
       min: [0.01, 'Minimum lot size is 0.01'],
       default: 0.02,
     },
+    lotSizingMode: {
+      type: String,
+      enum: ['PROPORTIONAL', 'FIXED'],
+      default: 'PROPORTIONAL',
+    },
+    lotMultiplier: {
+      type: Number,
+      default: 1.0,
+      min: 0.1,
+      max: 5.0,
+    },
     emergencyStopEquity: {
       type: Number,
+    },
+    maxOpenTrades: {
+      type: Number,
+      default: 5,
+    },
+    encryptedPassword: {
+      type: String,
+    },
+    iv: {
+      type: String,
+    },
+    tag: {
+      type: String,
     },
     monthlyPrice: {
       type: Number,

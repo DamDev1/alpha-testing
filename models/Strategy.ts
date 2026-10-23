@@ -21,6 +21,34 @@ export interface IStrategy extends Document {
   winRatePercent?: number;
   totalTrades?: number;
   subscribersCount: number;
+  encryptedInvestorPassword?: string;
+  iv?: string;
+  tag?: string;
+  reviews?: Array<{
+    author: string;
+    verifiedDuration: string;
+    rating: number;
+    date: string;
+    comment: string;
+  }>;
+  lastTrade?: {
+    symbol: string;
+    type: 'BUY' | 'SELL';
+    lots: number;
+    openPrice: number;
+    closePrice: number;
+    profit: number;
+    closeTime: string;
+  };
+  recentTrades?: Array<{
+    symbol: string;
+    type: 'BUY' | 'SELL';
+    lots: number;
+    openPrice: number;
+    closePrice: number;
+    profit: number;
+    closeTime: string;
+  }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -94,6 +122,38 @@ const StrategySchema = new Schema<IStrategy>(
     winRatePercent: { type: Number, default: 0 },
     totalTrades: { type: Number, default: 0 },
     subscribersCount: { type: Number, default: 0 },
+    encryptedInvestorPassword: { type: String },
+    iv: { type: String },
+    tag: { type: String },
+    reviews: [
+      {
+        author: { type: String, required: true },
+        verifiedDuration: { type: String, default: 'Verified Copier' },
+        rating: { type: Number, required: true, min: 1, max: 5 },
+        date: { type: String, default: 'Recent' },
+        comment: { type: String, required: true },
+      },
+    ],
+    lastTrade: {
+      symbol: { type: String },
+      type: { type: String, enum: ['BUY', 'SELL'] },
+      lots: { type: Number },
+      openPrice: { type: Number },
+      closePrice: { type: Number },
+      profit: { type: Number },
+      closeTime: { type: String },
+    },
+    recentTrades: [
+      {
+        symbol: { type: String },
+        type: { type: String, enum: ['BUY', 'SELL'] },
+        lots: { type: Number },
+        openPrice: { type: Number },
+        closePrice: { type: Number },
+        profit: { type: Number },
+        closeTime: { type: String },
+      },
+    ],
   },
   {
     timestamps: true,

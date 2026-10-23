@@ -1,0 +1,6 @@
+MetaTrader5>=5.0.45
+pymongo[srv]>=4.6.0
+cryptography>=42.0.0
+python-dotenv>=1.0.0
+colorama>=0.4.6
+requests>=2.31.0

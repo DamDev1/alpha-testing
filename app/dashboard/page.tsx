@@ -8,6 +8,7 @@ import { TraderStrategy, UserRole } from '@/types';
 // Dashboard Components
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import CopierOverview from '@/components/dashboard/CopierOverview';
+import CopierMT5Setup from '@/components/dashboard/CopierMT5Setup';
 import BrowseTraders from '@/components/dashboard/BrowseTraders';
 import MySubscriptions from '@/components/dashboard/MySubscriptions';
 import MyTrades from '@/components/dashboard/MyTrades';
@@ -22,9 +23,6 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const { alert, clearAlert, notifications, simulateIncomingMasterTrade } = useTrading();
 
-  // Role override state (allows effortless switching between roles for testing/demo)
-  const [roleOverride, setRoleOverride] = useState<UserRole | null>(null);
-
   // Active tab state
   const [currentTab, setCurrentTab] = useState<DashboardTab>('overview');
 
@@ -35,16 +33,10 @@ export default function DashboardPage() {
   // Notification drawer state
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
-  const effectiveRole: UserRole = roleOverride || user?.role || 'COPIER';
-  const isTrader = effectiveRole === 'TRADER';
+  // Strictly bind role to authenticated user (default to COPIER if not logged in)
+  const isTrader = user?.role === 'TRADER';
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleToggleRole = () => {
-    const nextRole: UserRole = isTrader ? 'COPIER' : 'TRADER';
-    setRoleOverride(nextRole);
-    setCurrentTab('overview');
-  };
 
   const handleOpenSubscribe = (strat: TraderStrategy) => {
     setSelectedStrategy(strat);
@@ -57,8 +49,6 @@ export default function DashboardPage() {
       <DashboardSidebar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
-        overrideRole={effectiveRole}
-        onToggleRole={handleToggleRole}
       />
 
       {/* ── MAIN CONTENT AREA ── */}
@@ -81,18 +71,8 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Right: Quick Test Replication + Notification Bell */}
+          {/* Right: Engine Status + Notification Bell */}
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => simulateIncomingMasterTrade()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--cyan)]/15 hover:bg-[var(--cyan)]/25 text-cyan border border-cyan/30 transition-all cursor-pointer shadow-sm active:scale-95"
-              title="Trigger a simulated MT5 master order to see live replication in action"
-            >
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span className="hidden sm:inline">Test Live Replication</span>
-              <span className="sm:hidden">Test Trade</span>
-            </button>
-
             <button
               onClick={() => setIsNotificationOpen(true)}
               className="relative p-2 rounded-xl surface-card hover:surface-elevated text-theme-secondary hover:text-theme-primary border border-theme-subtle transition-colors cursor-pointer"
@@ -150,6 +130,8 @@ export default function DashboardPage() {
               {currentTab === 'overview' && (
                 <CopierOverview onNavigate={(tab) => setCurrentTab(tab as DashboardTab)} />
               )}
+
+              {currentTab === 'copier-mt5' && <CopierMT5Setup />}
 
               {currentTab === 'browse' && (
                 <BrowseTraders onSubscribe={handleOpenSubscribe} />

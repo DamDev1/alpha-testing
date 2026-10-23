@@ -1,0 +1,418 @@
+import time
+import sys
+import os
+import signal
+from datetime import datetime
+from pymongo import MongoClient
+import MetaTrader5 as mt5
+from colorama import init, Fore, Style
+
+import config
+from crypto_util import decrypt_password
+
+# Initialize Colorama for clean terminal output
+init(autoreset=True)
+
+RUNNING = True
+
+def signal_handler(sig, frame):
+    global RUNNING
+    print(f"\n{Fore.YELLOW}[Worker] Gracefully shutting down AlphaSync VPS Worker...{Style.RESET_ALL}")
+    RUNNING = False
+    mt5.shutdown()
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, signal_handler)
+
+def print_banner():
+    print(f"{Fore.CYAN}================================================================")
+    print(f"{Fore.GREEN}        ALPHASYNC CLOUD TRADE COPIER ENGINE (VPS WORKER)         ")
+    print(f"{Fore.CYAN}================================================================")
+    print(f"{Fore.WHITE}Status      : {Fore.GREEN}ACTIVE")
+    print(f"{Fore.WHITE}Database    : {Fore.YELLOW}{config.DATABASE_NAME}")
+    print(f"{Fore.WHITE}Poll Rate   : {Fore.YELLOW}{config.POLL_INTERVAL_SECONDS}s")
+    print(f"{Fore.WHITE}Terminal    : {Fore.YELLOW}{config.MT5_TERMINAL_PATH or 'Auto-detected terminal64.exe'}")
+    print(f"{Fore.CYAN}----------------------------------------------------------------{Style.RESET_ALL}")
+
+def init_mt5():
+    """Initializes MetaTrader 5 on the Windows VPS"""
+    if config.MT5_TERMINAL_PATH and os.path.exists(config.MT5_TERMINAL_PATH):
+        initialized = mt5.initialize(path=config.MT5_TERMINAL_PATH)
+    else:
+        # Standard locations check
+        std_path = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+        if os.path.exists(std_path):
+            initialized = mt5.initialize(path=std_path)
+        else:
+            initialized = mt5.initialize()
+
+    if not initialized:
+        print(f"{Fore.RED}[MT5 Error] Initialization failed: {mt5.last_error()}{Style.RESET_ALL}")
+        return False
+    
+    version = mt5.version()
+    print(f"{Fore.GREEN}[MT5 OK] Connected to local MT5 Terminal build {version[1]}{Style.RESET_ALL}")
+    return True
+
+def connect_db():
+    """Establishes connection to MongoDB Atlas database"""
+    try:
+        client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=5000)
+        client.admin.command('ping')
+        db = client[config.DATABASE_NAME]
+        print(f"{Fore.GREEN}[MongoDB OK] Successfully connected to database '{config.DATABASE_NAME}'{Style.RESET_ALL}")
+        return db
+    except Exception as e:
+        print(f"{Fore.RED}[MongoDB Error] Connection failed: {str(e)}{Style.RESET_ALL}")
+        return None
+
+def login_account(login_id, password, server):
+    """Logs into an MT5 account on the local terminal"""
+    try:
+        login_int = int(login_id)
+    except ValueError:
+        return False, f"Invalid login ID: {login_id}"
+
+    curr = mt5.account_info()
+    if curr and curr.login == login_int:
+        return True, "Already logged in"
+
+    res = mt5.login(login=login_int, password=str(password), server=str(server))
+    if not res:
+        err = mt5.last_error()
+        if err and len(err) > 0 and err[0] == -10001:
+            print(f"{Fore.YELLOW}[MT5 IPC Reconnect] IPC disconnected, reinitializing MT5 terminal...{Style.RESET_ALL}")
+            mt5.shutdown()
+            time.sleep(1)
+            if init_mt5():
+                res = mt5.login(login=login_int, password=str(password), server=str(server))
+                if res:
+                    time.sleep(0.3)
+                    return True, "Reconnected and logged in"
+        return False, f"Login failed for #{login_id} on {server}: {err}"
+    
+    time.sleep(0.3)
+    return True, "Success"
+
+def calculate_copier_volume(master_volume, master_balance, copier_balance, mode, multiplier, fixed_lot):
+    """Calculates order volume based on copier risk settings"""
+    if mode == 'FIXED':
+        return max(0.01, float(fixed_lot or 0.05))
+    
+    # Proportional Auto-Scale
+    ratio = (copier_balance / max(1.0, master_balance)) * float(multiplier or 1.0)
+    calculated = round(master_volume * ratio, 2)
+    # Safe floor and ceiling
+    return max(0.01, min(calculated, 20.0))
+
+def get_symbol_filling_mode(symbol):
+    """Determines the correct MT5 filling mode supported by broker for this symbol"""
+    mt5.symbol_select(symbol, True)
+    info = mt5.symbol_info(symbol)
+    if not info:
+        return mt5.ORDER_FILLING_FOK
+    filling = info.filling_mode
+    if filling & 1:
+        return mt5.ORDER_FILLING_FOK
+    elif filling & 2:
+        return mt5.ORDER_FILLING_IOC
+    else:
+        return mt5.ORDER_FILLING_RETURN
+
+def sync_trades_for_strategy(strategy, db):
+    """Synchronizes open master positions to all active copiers"""
+    strategy_id = strategy['_id']
+    trader_name = strategy.get('traderName', 'Master')
+    master_login = strategy.get('mt5Login')
+    master_server = strategy.get('mt5Server')
+
+    # Find all active subscriptions for this strategy
+    subs = list(db.subscriptions.find({
+        'strategyId': strategy_id,
+        'status': 'ACTIVE'
+    }))
+
+    if not subs:
+        return
+
+    # Deduplicate subscriptions by copier login
+    seen_logins = set()
+    unique_subs = []
+    for s in subs:
+        l = s.get('mt5Login')
+        if l and l != 'Pending MT5 setup' and l not in seen_logins:
+            seen_logins.add(l)
+            unique_subs.append(s)
+
+    if not unique_subs:
+        return
+
+    # Decrypt master investor password
+    master_pass = None
+    if strategy.get('encryptedInvestorPassword') and strategy.get('iv') and strategy.get('tag'):
+        try:
+            master_pass = decrypt_password(
+                strategy['encryptedInvestorPassword'],
+                strategy['iv'],
+                strategy['tag'],
+                config.AES_ENCRYPTION_KEY
+            )
+        except Exception as e:
+            print(f"{Fore.RED}[Master Decrypt Error] Strategy {strategy_id}: {e}{Style.RESET_ALL}")
+            return
+
+    if not master_pass:
+        return
+
+    # Login to Master Account (Read-Only)
+    ok, err = login_account(master_login, master_pass, master_server)
+    if not ok:
+        print(f"{Fore.YELLOW}[Master Login Warn] {err}{Style.RESET_ALL}")
+        return
+
+    master_account = mt5.account_info()
+    if not master_account:
+        return
+
+    master_balance = master_account.balance
+    master_equity = master_account.equity
+
+    # Fetch currently open master positions
+    master_positions = mt5.positions_get()
+    master_positions_map = {}
+    if master_positions:
+        for p in master_positions:
+            master_positions_map[p.ticket] = p
+
+    # Process each active subscriber
+    for sub in unique_subs:
+        copier_login = sub.get('mt5Login')
+        copier_server = sub.get('mt5Server')
+
+        if not copier_login or copier_login == 'Pending MT5 setup':
+            continue
+
+        if not sub.get('encryptedPassword') or not sub.get('iv') or not sub.get('tag'):
+            continue
+
+        try:
+            copier_pass = decrypt_password(
+                sub['encryptedPassword'],
+                sub['iv'],
+                sub['tag'],
+                config.AES_ENCRYPTION_KEY
+            )
+        except Exception as e:
+            print(f"{Fore.RED}[Copier Decrypt Error] Sub {sub['_id']}: {e}{Style.RESET_ALL}")
+            continue
+
+        # Switch to Copier Account
+        c_ok, c_err = login_account(copier_login, copier_pass, copier_server)
+        if not c_ok:
+            print(f"{Fore.YELLOW}[Copier Login Warn] {c_err}{Style.RESET_ALL}")
+            continue
+
+        copier_account = mt5.account_info()
+        if not copier_account:
+            continue
+
+        # 1. Emergency Stop Equity Floor Check
+        stop_equity = sub.get('emergencyStopEquity')
+        if stop_equity and copier_account.equity < float(stop_equity):
+            print(f"{Fore.RED}[EMERGENCY STOP TRIGGERED] Account #{copier_login} equity (${copier_account.equity}) fell below safety floor (${stop_equity})! Closing positions...{Style.RESET_ALL}")
+            c_open = mt5.positions_get()
+            if c_open:
+                for pos in c_open:
+                    close_request = {
+                        "action": mt5.TRADE_ACTION_DEAL,
+                        "position": pos.ticket,
+                        "symbol": pos.symbol,
+                        "volume": pos.volume,
+                        "type": mt5.ORDER_TYPE_SELL if pos.type == 0 else mt5.ORDER_TYPE_BUY,
+                        "price": mt5.symbol_info_tick(pos.symbol).bid if pos.type == 0 else mt5.symbol_info_tick(pos.symbol).ask,
+                        "deviation": 20,
+                        "magic": 999111,
+                        "comment": "EMERGENCY_STOP",
+                        "type_time": mt5.ORDER_TIME_GTC,
+                        "type_filling": get_symbol_filling_mode(pos.symbol),
+                    }
+                    mt5.order_send(close_request)
+            continue
+
+        # Get copier open positions
+        copier_positions = mt5.positions_get()
+        copied_master_tickets = set()
+        copier_pos_by_master_ticket = {}
+
+        if copier_positions:
+            for c_pos in copier_positions:
+                if c_pos.comment and "ASYNC_" in c_pos.comment:
+                    try:
+                        import re
+                        parts = c_pos.comment.split("ASYNC_")
+                        if len(parts) > 1:
+                            m_match = re.search(r'\d+', parts[1])
+                            if m_match:
+                                m_ticket = int(m_match.group(0))
+                                copied_master_tickets.add(m_ticket)
+                                copier_pos_by_master_ticket[m_ticket] = c_pos
+                    except Exception:
+                        pass
+
+        # 2. Check for Master Closes -> Close matching copier positions
+        for m_ticket, c_pos in copier_pos_by_master_ticket.items():
+            if m_ticket not in master_positions_map:
+                # Master position has closed! Close copier position
+                tick = mt5.symbol_info_tick(c_pos.symbol)
+                if tick:
+                    close_type = mt5.ORDER_TYPE_SELL if c_pos.type == 0 else mt5.ORDER_TYPE_BUY
+                    close_price = tick.bid if close_type == mt5.ORDER_TYPE_SELL else tick.ask
+                    close_request = {
+                        "action": mt5.TRADE_ACTION_DEAL,
+                        "position": c_pos.ticket,
+                        "symbol": c_pos.symbol,
+                        "volume": c_pos.volume,
+                        "type": close_type,
+                        "price": close_price,
+                        "deviation": 20,
+                        "magic": 999111,
+                        "comment": f"CLOSED_M{m_ticket}",
+                        "type_time": mt5.ORDER_TIME_GTC,
+                        "type_filling": get_symbol_filling_mode(c_pos.symbol),
+                    }
+                    res = mt5.order_send(close_request)
+                    if not res or res.retcode != mt5.TRADE_RETCODE_DONE:
+                        time.sleep(0.3)
+                        tick = mt5.symbol_info_tick(c_pos.symbol)
+                        if tick:
+                            close_request["price"] = tick.bid if close_type == mt5.ORDER_TYPE_SELL else tick.ask
+                            res = mt5.order_send(close_request)
+
+                    if res and res.retcode == mt5.TRADE_RETCODE_DONE:
+                        print(f"{Fore.MAGENTA}[Copier Closed] Master #{m_ticket} closed -> Copier #{c_pos.ticket} ({c_pos.symbol}) closed successfully.{Style.RESET_ALL}")
+                        try:
+                            db.tradelogs.update_one(
+                                {"masterTicket": int(m_ticket), "copierUserId": sub.get('copierUserId'), "status": 'OPEN'},
+                                {"$set": {"status": 'CLOSED', "closePrice": float(close_price), "closeTime": datetime.now(), "updatedAt": datetime.now()}}
+                            )
+                        except:
+                            pass
+
+        # 3. Check for New Master Positions -> Mirror to copier
+        max_trades = sub.get('maxOpenTrades', 5)
+        current_copier_trades = len(copier_positions) if copier_positions else 0
+
+        for m_ticket, m_pos in master_positions_map.items():
+            if m_ticket not in copied_master_tickets:
+                if current_copier_trades >= max_trades:
+                    print(f"{Fore.YELLOW}[Copier Max Trades] Account #{copier_login} reached max trades ({max_trades}). Skipping ticket #{m_ticket}.{Style.RESET_ALL}")
+                    continue
+
+                # Calculate lot size
+                lot = calculate_copier_volume(
+                    master_volume=m_pos.volume,
+                    master_balance=master_balance,
+                    copier_balance=copier_account.balance,
+                    mode=sub.get('lotSizingMode', 'PROPORTIONAL'),
+                    multiplier=sub.get('lotMultiplier', 1.0),
+                    fixed_lot=sub.get('lotSize', 0.05)
+                )
+
+                tick = mt5.symbol_info_tick(m_pos.symbol)
+                if not tick:
+                    # Select symbol in Market Watch if not visible
+                    mt5.symbol_select(m_pos.symbol, True)
+                    tick = mt5.symbol_info_tick(m_pos.symbol)
+
+                if tick:
+                    order_type = mt5.ORDER_TYPE_BUY if m_pos.type == 0 else mt5.ORDER_TYPE_SELL
+                    price = tick.ask if order_type == mt5.ORDER_TYPE_BUY else tick.bid
+
+                    order_request = {
+                        "action": mt5.TRADE_ACTION_DEAL,
+                        "symbol": m_pos.symbol,
+                        "volume": float(lot),
+                        "type": order_type,
+                        "price": price,
+                        "sl": float(m_pos.sl) if m_pos.sl else 0.0,
+                        "tp": float(m_pos.tp) if m_pos.tp else 0.0,
+                        "deviation": 20,
+                        "magic": 999111,
+                        "comment": f"ASYNC_{m_ticket}",
+                        "type_time": mt5.ORDER_TIME_GTC,
+                        "type_filling": get_symbol_filling_mode(m_pos.symbol),
+                    }
+
+                    res = mt5.order_send(order_request)
+                    if not res or res.retcode != mt5.TRADE_RETCODE_DONE:
+                        time.sleep(0.3)
+                        tick = mt5.symbol_info_tick(m_pos.symbol)
+                        if tick:
+                            order_request["price"] = tick.ask if order_type == mt5.ORDER_TYPE_BUY else tick.bid
+                            res = mt5.order_send(order_request)
+
+                    if res and res.retcode == mt5.TRADE_RETCODE_DONE:
+                        current_copier_trades += 1
+                        copier_ticket = getattr(res, 'order', getattr(res, 'deal', 0))
+                        print(f"{Fore.GREEN}[Trade Mirrored] Master #{m_ticket} ({m_pos.symbol} {'BUY' if m_pos.type == 0 else 'SELL'}) -> Copier #{copier_login} executed {lot} lots at {price}{Style.RESET_ALL}")
+                        try:
+                            db.tradelogs.insert_one({
+                                "subscriptionId": sub['_id'],
+                                "strategyId": strategy_id,
+                                "copierUserId": sub.get('copierUserId'),
+                                "symbol": m_pos.symbol,
+                                "type": 'BUY' if m_pos.type == 0 else 'SELL',
+                                "lots": float(lot),
+                                "openPrice": float(price),
+                                "masterTicket": int(m_ticket),
+                                "copierTicket": int(copier_ticket or 0),
+                                "openTime": datetime.now(),
+                                "stopLoss": float(m_pos.sl) if m_pos.sl else None,
+                                "takeProfit": float(m_pos.tp) if m_pos.tp else None,
+                                "status": 'OPEN',
+                                "createdAt": datetime.now(),
+                                "updatedAt": datetime.now(),
+                            })
+                        except Exception as log_err:
+                            pass
+                    else:
+                        print(f"{Fore.RED}[Mirror Failed] Order for #{copier_login} failed: {res.comment if res else mt5.last_error()}{Style.RESET_ALL}")
+
+def run_worker():
+    print_banner()
+
+    if not init_mt5():
+        print(f"{Fore.RED}[Fatal] Cannot start worker without active MT5 terminal.{Style.RESET_ALL}")
+        return
+
+    db = connect_db()
+    if db is None:
+        print(f"{Fore.RED}[Fatal] Cannot start worker without database connection.{Style.RESET_ALL}")
+        return
+
+    print(f"\n{Fore.CYAN}[Worker Ready] Starting multi-master polling loop... Press Ctrl+C to stop.{Style.RESET_ALL}\n")
+
+    loop_count = 0
+
+    while RUNNING:
+        try:
+            loop_count += 1
+            # Fetch all active verified strategies
+            strategies = list(db.strategies.find({'verifiedStatus': 'VERIFIED'}))
+
+            if loop_count % 30 == 1:
+                total_active_subs = db.subscriptions.count_documents({'status': 'ACTIVE'})
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                print(f"{Fore.BLUE}[Heartbeat {now_str}] Strategies Monitored: {len(strategies)} | Active Copier Subs: {total_active_subs}{Style.RESET_ALL}")
+
+            for strategy in strategies:
+                sync_trades_for_strategy(strategy, db)
+
+            time.sleep(config.POLL_INTERVAL_SECONDS)
+
+        except Exception as e:
+            print(f"{Fore.RED}[Worker Exception] Unexpected error in polling loop: {str(e)}{Style.RESET_ALL}")
+            time.sleep(config.POLL_INTERVAL_SECONDS * 2)
+
+if __name__ == '__main__':
+    run_worker()
