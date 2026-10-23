@@ -121,7 +121,7 @@ def login_account(login_id, password, server):
     res = mt5.login(login=login_int, password=str(password), server=str(server))
     if not res:
         err = mt5.last_error()
-        if err and len(err) > 0 and err[0] in (-10001, -10005):
+        if err and len(err) > 0 and err[0] in (-10001, -10004, -10005):
             print(f"{Fore.YELLOW}[MT5 Reconnect] Terminal disconnected, re-initializing MT5 with credentials...{Style.RESET_ALL}")
             mt5.shutdown()
             time.sleep(1)
@@ -413,13 +413,61 @@ def sync_trades_for_strategy(strategy, db):
 
                     if res and res.retcode == mt5.TRADE_RETCODE_DONE:
                         print(f"{Fore.MAGENTA}[Copier Closed] Master #{m_ticket} closed -> Copier #{c_pos.ticket} ({c_pos.symbol}) closed successfully.{Style.RESET_ALL}")
+                        time.sleep(0.3)
+                        deals = mt5.history_deals_get(position=c_pos.ticket)
+                        real_close_price = getattr(res, 'price', close_price)
+                        real_profit = 0.0
+                        if deals:
+                            for d in deals:
+                                if d.entry == 1:
+                                    real_close_price = d.price
+                                    real_profit = d.profit
+                                    break
                         try:
                             db.tradelogs.update_one(
                                 {"masterTicket": int(m_ticket), "copierUserId": sub.get('copierUserId'), "status": 'OPEN'},
-                                {"$set": {"status": 'CLOSED', "closePrice": float(close_price), "closeTime": datetime.now(), "updatedAt": datetime.now()}}
+                                {"$set": {
+                                    "status": 'CLOSED',
+                                    "openPrice": float(c_pos.price_open),
+                                    "closePrice": float(real_close_price),
+                                    "profit": round(float(real_profit), 2),
+                                    "realizedProfit": round(float(real_profit), 2),
+                                    "closeTime": datetime.now(),
+                                    "updatedAt": datetime.now()
+                                }}
                             )
-                        except:
+                        except Exception as log_err:
                             pass
+
+        # 2.5. Reconcile any open DB logs that closed on broker (e.g. via TP, SL, or manual close)
+        try:
+            copier_live_tickets = {p.ticket for p in copier_positions} if copier_positions else set()
+            open_db_logs = list(db.tradelogs.find({
+                "copierUserId": sub.get('copierUserId'),
+                "status": 'OPEN'
+            }))
+            for o_log in open_db_logs:
+                c_t = o_log.get('copierTicket')
+                if c_t and c_t not in copier_live_tickets:
+                    deals = mt5.history_deals_get(position=c_t)
+                    if deals:
+                        close_deal = next((d for d in deals if d.entry == 1), None)
+                        open_deal = next((d for d in deals if d.entry == 0), None)
+                        if close_deal:
+                            up_fields = {
+                                "status": 'CLOSED',
+                                "closePrice": float(close_deal.price),
+                                "profit": round(float(close_deal.profit), 2),
+                                "realizedProfit": round(float(close_deal.profit), 2),
+                                "closeTime": datetime.fromtimestamp(close_deal.time) if close_deal.time else datetime.now(),
+                                "updatedAt": datetime.now()
+                            }
+                            if open_deal and (not o_log.get('openPrice') or o_log.get('openPrice') == 0):
+                                up_fields["openPrice"] = float(open_deal.price)
+                            db.tradelogs.update_one({"_id": o_log['_id']}, {"$set": up_fields})
+                            print(f"{Fore.CYAN}[Trade Reconciled] Position #{c_t} closed on broker -> Synced profit: ${close_deal.profit:.2f}, closePrice: {close_deal.price}{Style.RESET_ALL}")
+        except Exception:
+            pass
 
         # 3. Check for New Master Positions -> Mirror to copier
         max_trades = sub.get('maxOpenTrades', 5)
@@ -477,7 +525,13 @@ def sync_trades_for_strategy(strategy, db):
                     if res and res.retcode == mt5.TRADE_RETCODE_DONE:
                         current_copier_trades += 1
                         copier_ticket = getattr(res, 'order', getattr(res, 'deal', 0))
-                        print(f"{Fore.GREEN}[Trade Mirrored] Master #{m_ticket} ({m_pos.symbol} {'BUY' if m_pos.type == 0 else 'SELL'}) -> Copier #{copier_login} executed {lot} lots at {price}{Style.RESET_ALL}")
+                        exec_price = float(price)
+                        time.sleep(0.2)
+                        p_check = mt5.positions_get(ticket=copier_ticket)
+                        if p_check and len(p_check) > 0 and p_check[0].price_open > 0:
+                            exec_price = float(p_check[0].price_open)
+
+                        print(f"{Fore.GREEN}[Trade Mirrored] Master #{m_ticket} ({m_pos.symbol} {'BUY' if m_pos.type == 0 else 'SELL'}) -> Copier #{copier_login} executed {lot} lots at {exec_price}{Style.RESET_ALL}")
                         try:
                             db.tradelogs.insert_one({
                                 "subscriptionId": sub['_id'],
@@ -486,7 +540,7 @@ def sync_trades_for_strategy(strategy, db):
                                 "symbol": m_pos.symbol,
                                 "type": 'BUY' if m_pos.type == 0 else 'SELL',
                                 "lots": float(lot),
-                                "openPrice": float(price),
+                                "openPrice": float(exec_price),
                                 "masterTicket": int(m_ticket),
                                 "copierTicket": int(copier_ticket or 0),
                                 "openTime": datetime.now(),

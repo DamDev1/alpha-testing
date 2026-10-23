@@ -11,6 +11,7 @@ export interface ITradeLog extends Document {
   closePrice?: number;
   floatingProfit?: number;
   realizedProfit?: number;
+  profit?: number;
   masterTicket: number;
   copierTicket: number;
   openTime: Date;
@@ -68,6 +69,9 @@ const TradeLogSchema = new Schema<ITradeLog>(
       default: 0,
     },
     realizedProfit: {
+      type: Number,
+    },
+    profit: {
       type: Number,
     },
     masterTicket: {

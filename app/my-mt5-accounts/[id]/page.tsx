@@ -351,9 +351,6 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           <div>
             <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
               <span>Live Account Positions</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
-                {displayedPositions.length}
-              </span>
             </h3>
             <p className="text-xs text-theme-muted mt-0.5">
               Live positions running on MT5 Account #{account.login}.

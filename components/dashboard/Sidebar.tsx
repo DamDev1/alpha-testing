@@ -18,6 +18,7 @@ import {
   X,
   Server,
   Home,
+  Clock,
 } from 'lucide-react';
 
 import { usePathname, useRouter } from 'next/navigation';
@@ -44,32 +45,26 @@ export default function DashboardSidebar({
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
 
-  const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href?: string }[] = [
-    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
+  const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
+    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" />, href: '/dashboard' },
     { tab: 'copier-mt5', label: 'My MT5 Accounts', icon: <Server className="w-4.5 h-4.5" />, href: '/my-mt5-accounts' },
-    { tab: 'browse', label: 'Browse Traders', icon: <Users className="w-4.5 h-4.5" /> },
-    { tab: 'subscriptions', label: 'My Subscriptions', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount },
-    { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount },
+    { tab: 'browse', label: 'Browse Traders', icon: <Users className="w-4.5 h-4.5" />, href: '/browse-traders' },
+    { tab: 'subscriptions', label: 'My Subscriptions', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount, href: '/my-subscription' },
+    { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount, href: '/live-trades' },
+    { tab: 'trades', label: 'Trade History', icon: <Clock className="w-4.5 h-4.5" />, href: '/trade-history' },
   ];
 
-  const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; href?: string }[] = [
-    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
-    { tab: 'setup', label: 'My Strategy & MT5', icon: <Settings className="w-4.5 h-4.5" /> },
-    { tab: 'subscribers', label: 'My Subscribers', icon: <Users className="w-4.5 h-4.5" /> },
-    { tab: 'earnings', label: 'Earnings', icon: <DollarSign className="w-4.5 h-4.5" /> },
+  const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; href: string }[] = [
+    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" />, href: '/dashboard' },
+    { tab: 'setup', label: 'My Strategy & MT5', icon: <Settings className="w-4.5 h-4.5" />, href: '/my-strategy' },
+    { tab: 'subscribers', label: 'My Subscribers', icon: <Users className="w-4.5 h-4.5" />, href: '/my-subscribers' },
+    { tab: 'earnings', label: 'Earnings', icon: <DollarSign className="w-4.5 h-4.5" />, href: '/earnings' },
   ];
 
   const links = isTrader ? traderLinks : copierLinks;
 
-  const handleNav = (link: { tab: DashboardTab; href?: string }) => {
-    if (link.href) {
-      router.push(link.href);
-      setMobileOpen(false);
-      return;
-    }
-    if (pathname !== '/dashboard') {
-      router.push('/dashboard');
-    }
+  const handleNav = (link: { tab: DashboardTab; href: string }) => {
+    router.push(link.href);
     setCurrentTab(link.tab);
     setMobileOpen(false);
   };
@@ -125,13 +120,11 @@ export default function DashboardSidebar({
         {/* Navigation (Starts immediately under Logo) */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {links.map((link) => {
-            const isActive = link.href
-              ? pathname.startsWith(link.href)
-              : pathname === '/dashboard' && currentTab === link.tab;
+            const isActive = link.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(link.href);
 
             return (
               <button
-                key={link.tab}
+                key={link.href}
                 onClick={() => handleNav(link)}
                 className={`sidebar-link w-full cursor-pointer ${isActive ? 'active' : ''}`}
               >
@@ -147,11 +140,10 @@ export default function DashboardSidebar({
           })}
         </nav>
 
-        {/* Bottom: User Profile */}
+        {/* Bottom: User Profile & Quick Settings */}
         <div className="p-3 border-t border-theme-subtle">
-          {/* User Profile Card with Sign Out button */}
           <div className="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <Link href="/settings" className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-xs text-black shrink-0 shadow-sm">
                 {user?.name?.slice(0, 2).toUpperCase() || (isTrader ? 'RT' : 'CT')}
               </div>
@@ -167,15 +159,24 @@ export default function DashboardSidebar({
                   {isTrader ? 'Real Trader' : 'Copy Trader'}
                 </span>
               </div>
-            </div>
+            </Link>
 
-            <button
-              onClick={logout}
-              title="Sign Out"
-              className="p-1.5 rounded-lg text-theme-muted hover:text-loss hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <Link
+                href="/settings"
+                title="Settings"
+                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+              >
+                <Settings className="w-4 h-4" />
+              </Link>
+              <button
+                onClick={logout}
+                title="Sign Out"
+                className="p-1.5 rounded-lg text-theme-muted hover:text-loss hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>

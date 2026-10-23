@@ -1,0 +1,171 @@
+'use client';
+
+import React, { useState, Suspense } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useTrading } from '@/context/TradingContext';
+import { useAuth } from '@/context/AuthContext';
+import DashboardSidebar from '@/components/dashboard/Sidebar';
+import {
+  Users,
+  DollarSign,
+  TrendingUp,
+  Server,
+  Activity,
+  CheckCircle2,
+  Calendar,
+  Layers,
+  ArrowRight,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react';
+
+export default function MySubscribersPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { subscriptions } = useTrading();
+
+  const isTrader = user?.role === 'TRADER';
+  const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
+  const totalMonthlyRevenue = activeSubs.length * 49;
+
+  return (
+    <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
+      {/* ── SIDEBAR NAVIGATION ── */}
+      <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
+        <DashboardSidebar
+          currentTab="subscribers"
+          setCurrentTab={() => {}}
+        />
+      </Suspense>
+
+      {/* ── MAIN CONTENT ── */}
+      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        {/* Top Header */}
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/dashboard"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+            >
+              Dashboard
+            </Link>
+            <span className="text-theme-muted text-xs">/</span>
+            <span className="text-xs font-bold text-theme-primary">My Subscribers</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/earnings"
+              className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-profit border border-profit/30 flex items-center gap-1.5 transition-colors"
+            >
+              <DollarSign className="w-3.5 h-3.5" />
+              <span>Earnings Overview</span>
+            </Link>
+          </div>
+        </header>
+
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+          {/* ── HERO BANNER ── */}
+          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+                    My Copy Subscribers
+                  </h1>
+                  <p className="text-xs text-theme-muted mt-0.5">
+                    Accounts actively mirroring your live trades via the AlphaSync high-speed copier engine.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
+                <span className="text-[10px] uppercase font-bold text-theme-muted block">Active Subscribers</span>
+                <span className="text-base font-black font-mono-nums text-profit block mt-0.5">
+                  {activeSubs.length} Traders
+                </span>
+              </div>
+              <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
+                <span className="text-[10px] uppercase font-bold text-theme-muted block">Monthly MRR</span>
+                <span className="text-base font-black font-mono-nums text-theme-primary block mt-0.5">
+                  ${totalMonthlyRevenue.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* ── SUBSCRIBERS TABLE ── */}
+          <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+              <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
+                <span>Active Copier List</span>
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
+                  {activeSubs.length}
+                </span>
+              </h3>
+            </div>
+
+            {activeSubs.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead>
+                    <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
+                      <th className="py-2.5 font-bold">Subscriber</th>
+                      <th className="py-2.5 font-bold">Strategy</th>
+                      <th className="py-2.5 font-bold">MT5 Broker Account</th>
+                      <th className="py-2.5 font-bold">Sizing Mode</th>
+                      <th className="py-2.5 font-bold">Subscribed Date</th>
+                      <th className="py-2.5 font-bold text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-theme-subtle font-mono-nums">
+                    {activeSubs.map((sub, idx) => (
+                      <tr key={sub.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
+                        <td className="py-3 font-bold text-theme-primary font-sans flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center font-bold text-xs">
+                            C{idx + 1}
+                          </div>
+                          <span>Copier #{sub.copierUserId?.slice(-6) || '200218'}</span>
+                        </td>
+                        <td className="py-3 text-theme-secondary font-sans">{sub.strategyTitle}</td>
+                        <td className="py-3 text-theme-muted">
+                          {sub.mt5Server} • #{sub.mt5Login}
+                        </td>
+                        <td className="py-3 text-cyan font-bold">
+                          {sub.lotSizingMode || 'PROPORTIONAL'} ({sub.lotMultiplier || 1.0}x)
+                        </td>
+                        <td className="py-3 text-theme-muted">
+                          {new Date(sub.subscribedAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 text-right">
+                          <span className="badge-profit px-2 py-0.5 rounded-full text-[10px] font-bold uppercase inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-profit animate-pulse" />
+                            Replicating
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-2">
+                <Users className="w-8 h-8 text-theme-muted mx-auto mb-1" />
+                <p className="font-bold text-sm text-theme-primary">No Active Subscribers Yet</p>
+                <p className="text-xs text-theme-muted max-w-sm mx-auto">
+                  As copy traders discover and subscribe to your strategy on the leaderboard, they will appear here.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

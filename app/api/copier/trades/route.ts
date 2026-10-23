@@ -105,6 +105,38 @@ export async function GET(req: NextRequest) {
       .populate('strategyId', 'traderName strategyTitle')
       .lean();
 
+    // Helper to accurately extract broker profit or compute safe fallback
+    const computeTradeProfit = (log: any): number => {
+      if (log.profit !== undefined && log.profit !== null && !isNaN(Number(log.profit))) {
+        return Number(Number(log.profit).toFixed(2));
+      }
+      if (log.realizedProfit !== undefined && log.realizedProfit !== null && !isNaN(Number(log.realizedProfit))) {
+        return Number(Number(log.realizedProfit).toFixed(2));
+      }
+      const openP = Number(log.openPrice);
+      const closeP = Number(log.closePrice);
+      const lots = Number(log.lots) || 0;
+      // If openPrice or closePrice is 0 or invalid, NEVER subtract 0 from closePrice!
+      if (!openP || openP <= 0 || !closeP || closeP <= 0 || !lots || lots <= 0) {
+        return 0.0;
+      }
+      const dir = log.type === 'BUY' ? 1 : -1;
+      const sym = String(log.symbol || '').toUpperCase();
+      // Crypto (BTC, ETH, etc.): 1 lot = 1 coin
+      if (sym.includes('BTC') || sym.includes('ETH') || sym.includes('SOL') || sym.includes('USDT') || sym.includes('CRYPTO')) {
+        return Number(((closeP - openP) * dir * lots).toFixed(2));
+      }
+      // Standard Forex (EURUSD, GBPUSD, etc.): 1 lot = 100,000 units
+      if (sym.includes('EUR') || sym.includes('GBP') || sym.includes('AUD') || sym.includes('NZD') || sym.includes('USD') || sym.includes('JPY') || sym.includes('CAD') || sym.includes('CHF')) {
+        return Number(((closeP - openP) * dir * lots * 100000).toFixed(2));
+      }
+      // Gold / Metals (XAUUSD): 1 lot = 100 oz
+      if (sym.includes('XAU') || sym.includes('GOLD')) {
+        return Number(((closeP - openP) * dir * lots * 100).toFixed(2));
+      }
+      return Number(((closeP - openP) * dir * lots).toFixed(2));
+    };
+
     const history = closedLogs.map((log: any) => ({
       id: String(log._id),
       ticket: log.copierTicket || 0,
@@ -115,7 +147,7 @@ export async function GET(req: NextRequest) {
       lots: log.lots,
       openPrice: log.openPrice,
       closePrice: log.closePrice || log.openPrice,
-      profit: log.profit !== undefined ? log.profit : Number(((log.closePrice - log.openPrice) * (log.type === 'BUY' ? 1 : -1) * (log.lots * 100)).toFixed(2)),
+      profit: computeTradeProfit(log),
       openTime: log.openTime ? new Date(log.openTime).toISOString().replace('T', ' ').slice(0, 19) : '',
       closeTime: log.closeTime ? new Date(log.closeTime).toISOString().replace('T', ' ').slice(0, 19) : '',
       isAlphaSync: true,
