@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { usePolling } from '@/lib/usePolling';
 import { OpenTradePosition, TradeHistoryItem } from '@/types';
 import {
   Server,
@@ -116,16 +117,7 @@ export default function CopierMT5Setup() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchAccountAndTrades();
-
-    // Continuous 4-second refresh cycle for real-time trade copying & balance sync
-    const interval = setInterval(() => {
-      fetchAccountAndTrades();
-    }, 4000);
-
-    return () => clearInterval(interval);
-  }, [fetchAccountAndTrades]);
+  usePolling(fetchAccountAndTrades, 15000);
 
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault();

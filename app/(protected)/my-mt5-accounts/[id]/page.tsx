@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { usePolling } from '@/lib/usePolling';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   Server,
@@ -78,13 +79,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
     }
   }, [accountId]);
 
-  useEffect(() => {
-    fetchDetails();
-    const interval = setInterval(() => {
-      fetchDetails();
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [fetchDetails]);
+  usePolling(fetchDetails, 15000);
 
   const handleUpdateAccount = async (e: React.FormEvent) => {
     e.preventDefault();

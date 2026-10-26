@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { usePolling } from '@/lib/usePolling';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   Server,
@@ -81,13 +82,7 @@ export default function MyMT5AccountsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchAccounts();
-    const interval = setInterval(() => {
-      fetchAccounts();
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [fetchAccounts]);
+  usePolling(fetchAccounts, 20000);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { usePolling } from '@/lib/usePolling';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Clock,
@@ -62,15 +63,8 @@ export default function TradeHistoryPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [fetchHistory]);
+  usePolling(fetchHistory, 30000);
 
-  // Unique symbols for filter dropdown
   const uniqueSymbols = ['ALL', ...Array.from(new Set(history.map((h) => h.symbol).filter(Boolean)))];
 
   const filtered = history.filter((item) => {

@@ -1,7 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { TraderStrategy, Subscription, OpenTradePosition, VerificationStatus, CopyNotification } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { usePolling } from '@/lib/usePolling';
+
+// Polling cadence (ms)
+const POSITIONS_POLL_MS = 15000; // background sync of open positions
+const POSITIONS_LIVE_POLL_MS = 3000; // while a live-trades screen is mounted
+const CATALOG_POLL_MS = 30000; // strategies + subscriptions change rarely
 
 interface TradingContextType {
   strategies: TraderStrategy[];
@@ -73,6 +80,10 @@ interface TradingContextType {
   alert: { type: 'success' | 'error' | 'warning' | 'info'; message: string } | null;
   clearAlert: () => void;
   refreshData: () => Promise<void>;
+  refreshPositions: () => Promise<void>;
+
+  // Live mode: screens showing real-time P/L call this to speed up position polling while mounted
+  setLivePositions: (on: boolean) => void;
 }
 
 const TradingContext = createContext<TradingContextType | undefined>(undefined);
@@ -82,6 +93,9 @@ const SUBS_KEY = 'alphasync_subscriptions_v2';
 const POSITIONS_KEY = 'alphasync_positions_v2';
 
 export function TradingProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const isLoggedIn = Boolean(user);
+
   const [strategies, setStrategies] = useState<TraderStrategy[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [openPositions, setOpenPositions] = useState<OpenTradePosition[]>([]);
@@ -103,51 +117,78 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     setNotifications([]);
   };
 
-  // Load from MongoDB backend or fallback to localStorage
-  const refreshData = useCallback(async () => {
+  // Last-applied payload per resource. Polls that return identical data are dropped,
+  // so consumers don't re-render and localStorage isn't rewritten on every tick.
+  const lastJson = useRef<{ strategies: string; subs: string; positions: string }>({
+    strategies: '',
+    subs: '',
+    positions: '',
+  });
+
+  const fetchStrategies = useCallback(async () => {
     try {
       const res = await fetch('/api/strategies?status=all');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.strategies && Array.isArray(data.strategies)) {
-          setStrategies(data.strategies);
-          localStorage.setItem(STRATEGIES_KEY, JSON.stringify(data.strategies));
-        }
-      }
-    } catch {
-      // offline/dev fallback
-    }
-
-    try {
-      const subRes = await fetch('/api/subscriptions');
-      if (subRes.ok) {
-        const subData = await subRes.json();
-        if (subData.subscriptions && Array.isArray(subData.subscriptions)) {
-          setSubscriptions(subData.subscriptions);
-          localStorage.setItem(SUBS_KEY, JSON.stringify(subData.subscriptions));
-        }
-      }
-    } catch {
-      // offline/dev fallback
-    }
-
-    // Fetch real open positions for copier
-    try {
-      const tradesRes = await fetch('/api/copier/trades');
-      if (tradesRes.ok) {
-        const tradesData = await tradesRes.json();
-        if (tradesData.positions && Array.isArray(tradesData.positions)) {
-          setOpenPositions(tradesData.positions);
-          localStorage.setItem(POSITIONS_KEY, JSON.stringify(tradesData.positions));
-        }
-      }
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.strategies)) return;
+      const json = JSON.stringify(data.strategies);
+      if (json === lastJson.current.strategies) return;
+      lastJson.current.strategies = json;
+      setStrategies(data.strategies);
+      localStorage.setItem(STRATEGIES_KEY, json);
     } catch {
       // offline/dev fallback
     }
   }, []);
 
+  const fetchSubscriptions = useCallback(async () => {
+    try {
+      const subRes = await fetch('/api/subscriptions');
+      if (!subRes.ok) return;
+      const data = await subRes.json();
+      if (!Array.isArray(data.subscriptions)) return;
+      const json = JSON.stringify(data.subscriptions);
+      if (json === lastJson.current.subs) return;
+      lastJson.current.subs = json;
+      setSubscriptions(data.subscriptions);
+      localStorage.setItem(SUBS_KEY, json);
+    } catch {
+      // offline/dev fallback
+    }
+  }, []);
+
+  const refreshPositions = useCallback(async () => {
+    try {
+      const tradesRes = await fetch('/api/copier/trades');
+      if (!tradesRes.ok) return;
+      const data = await tradesRes.json();
+      if (!Array.isArray(data.positions)) return;
+      const json = JSON.stringify(data.positions);
+      if (json === lastJson.current.positions) return;
+      lastJson.current.positions = json;
+      setOpenPositions(data.positions);
+      localStorage.setItem(POSITIONS_KEY, json);
+    } catch {
+      // offline/dev fallback
+    }
+  }, []);
+
+  // Full refresh (used after user actions like subscribe / connect / close)
+  const refreshData = useCallback(async () => {
+    await Promise.all([
+      fetchStrategies(),
+      ...(isLoggedIn ? [fetchSubscriptions(), refreshPositions()] : []),
+    ]);
+  }, [fetchStrategies, fetchSubscriptions, refreshPositions, isLoggedIn]);
+
+  // Live mode ref-count: >0 while any real-time screen is mounted
+  const [liveCount, setLiveCount] = useState(0);
+  const setLivePositions = useCallback((on: boolean) => {
+    setLiveCount((c) => Math.max(0, c + (on ? 1 : -1)));
+  }, []);
+
+  // Hydrate from localStorage once for instant first paint
   useEffect(() => {
-    // Load local storage first for instant render
     try {
       const storedStrategies = localStorage.getItem(STRATEGIES_KEY);
       if (storedStrategies) setStrategies(JSON.parse(storedStrategies));
@@ -165,29 +206,48 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error('Failed to load local trading state', e);
     }
+  }, []);
 
-    // Then sync with MongoDB backend
-    refreshData();
+  // Clear private data on logout
+  useEffect(() => {
+    if (!isLoggedIn) {
+      lastJson.current.subs = '';
+      lastJson.current.positions = '';
+      setSubscriptions([]);
+      setOpenPositions([]);
+    }
+  }, [isLoggedIn]);
 
-    // Continuous poll every 4 seconds for real-time trade copying updates
-    const interval = setInterval(() => {
-      refreshData();
-    }, 4000);
+  // Public strategy catalog: fetch once for everyone, keep polling only when signed in
+  useEffect(() => {
+    if (!isLoggedIn) fetchStrategies();
+  }, [isLoggedIn, fetchStrategies]);
 
-    return () => clearInterval(interval);
-  }, [refreshData]);
+  usePolling(
+    async () => {
+      await Promise.all([fetchStrategies(), fetchSubscriptions()]);
+    },
+    CATALOG_POLL_MS,
+    isLoggedIn
+  );
 
+  usePolling(refreshPositions, liveCount > 0 ? POSITIONS_LIVE_POLL_MS : POSITIONS_POLL_MS, isLoggedIn);
+
+  // Local optimistic writes invalidate the dedupe cache so the next server poll always applies
   const saveStrategies = (newStrategies: TraderStrategy[]) => {
+    lastJson.current.strategies = '';
     setStrategies(newStrategies);
     localStorage.setItem(STRATEGIES_KEY, JSON.stringify(newStrategies));
   };
 
   const saveSubscriptions = (newSubs: Subscription[]) => {
+    lastJson.current.subs = '';
     setSubscriptions(newSubs);
     localStorage.setItem(SUBS_KEY, JSON.stringify(newSubs));
   };
 
   const savePositions = (newPos: OpenTradePosition[]) => {
+    lastJson.current.positions = '';
     setOpenPositions(newPos);
     localStorage.setItem(POSITIONS_KEY, JSON.stringify(newPos));
   };
@@ -608,6 +668,8 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         alert,
         clearAlert,
         refreshData,
+        refreshPositions,
+        setLivePositions,
       }}
     >
       {children}

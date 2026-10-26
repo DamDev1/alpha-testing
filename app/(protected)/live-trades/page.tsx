@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
+import { usePolling } from '@/lib/usePolling';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Activity,
@@ -53,6 +54,7 @@ export default function LiveTradesPage() {
   // Emergency Panic modal
   const [showPanicModal, setShowPanicModal] = useState(false);
   const [closingTicket, setClosingTicket] = useState<number | null>(null);
+  const lastPosJson = useRef('');
 
   const fetchLiveTrades = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -60,7 +62,12 @@ export default function LiveTradesPage() {
       const res = await fetch('/api/copier/trades');
       if (res.ok) {
         const data = await res.json();
-        setPositions(data.positions || []);
+        const nextList = data.positions || [];
+        const json = JSON.stringify(nextList);
+        if (json !== lastPosJson.current) {
+          lastPosJson.current = json;
+          setPositions(nextList);
+        }
       }
     } catch (e) {
       console.error('Failed to fetch live trades', e);
@@ -70,13 +77,7 @@ export default function LiveTradesPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchLiveTrades();
-    const interval = setInterval(() => {
-      fetchLiveTrades();
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [fetchLiveTrades]);
+  usePolling(fetchLiveTrades, 4000);
 
   const [simulating, setSimulating] = useState(false);
 
