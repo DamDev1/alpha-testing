@@ -50,6 +50,9 @@ export async function GET(req: NextRequest) {
       winRatePercent: s.winRatePercent || 0,
       totalTrades: s.totalTrades || 0,
       subscribersCount: s.subscribersCount || 0,
+      lastTrade: s.lastTrade || null,
+      recentTrades: s.recentTrades || [],
+      reviews: s.reviews || [],
     }));
 
     return NextResponse.json({ strategies: formatted });

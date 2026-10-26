@@ -250,11 +250,24 @@ export default function TradeHistoryPage() {
                   </thead>
                   <tbody className="divide-y divide-theme-subtle font-mono-nums">
                     {filtered.map((h) => {
-                      const isProfit = h.profit >= 0;
+                      const isProfit = (h.profit ?? 0) >= 0;
+                      const displayTicket = h.ticket && h.ticket > 0 ? `#${h.ticket}` : `#${h.id ? h.id.slice(-6) : 'DEAL'}`;
+                      let formattedCloseTime = 'Closed';
+                      if (h.closeTime) {
+                        try {
+                          const d = new Date(h.closeTime);
+                          formattedCloseTime = !isNaN(d.getTime())
+                            ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                            : h.closeTime.slice(5, 16);
+                        } catch {
+                          formattedCloseTime = h.closeTime.slice(5, 16);
+                        }
+                      }
+
                       return (
                         <tr key={h.id || h.ticket} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                          <td className="py-3 text-theme-muted">#{h.ticket}</td>
-                          <td className="py-3 font-bold text-theme-primary font-sans">{h.traderName}</td>
+                          <td className="py-3 text-theme-muted font-mono">{displayTicket}</td>
+                          <td className="py-3 font-bold text-theme-primary font-sans">{h.traderName || 'Master Trader'}</td>
                           <td className="py-3 font-extrabold text-theme-primary">{h.symbol}</td>
                           <td className="py-3">
                             <span
@@ -269,10 +282,10 @@ export default function TradeHistoryPage() {
                           <td className="py-3 text-theme-muted">{h.openPrice}</td>
                           <td className="py-3 text-theme-primary">{h.closePrice}</td>
                           <td className={`py-3 text-right font-extrabold ${isProfit ? 'text-profit' : 'text-loss'}`}>
-                            {isProfit ? `+$${h.profit.toFixed(2)}` : `-$${Math.abs(h.profit).toFixed(2)}`}
+                            {isProfit ? `+$${(h.profit ?? 0).toFixed(2)}` : `-$${Math.abs(h.profit ?? 0).toFixed(2)}`}
                           </td>
                           <td className="py-3 text-right text-theme-muted text-[11px] font-sans">
-                            {h.closeTime ? h.closeTime.slice(5, 16) : 'Closed'}
+                            {formattedCloseTime}
                           </td>
                         </tr>
                       );
@@ -280,12 +293,35 @@ export default function TradeHistoryPage() {
                   </tbody>
                 </table>
               </div>
+            ) : history.length === 0 ? (
+              <div className="text-center py-14 surface-elevated rounded-2xl text-xs text-theme-muted space-y-3">
+                <Clock className="w-10 h-10 text-theme-muted mx-auto opacity-40" />
+                <h4 className="font-bold text-sm text-theme-primary">No Completed Deals Yet</h4>
+                <p className="text-xs text-theme-muted max-w-sm mx-auto leading-relaxed">
+                  No completed trades recorded yet on your account. When copied positions hit Take Profit, Stop Loss, or are closed, their audited execution details and net P/L will appear here in real time.
+                </p>
+                <div className="pt-2 flex items-center justify-center gap-2">
+                  <Link
+                    href="/live-trades"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-cta text-xs font-bold"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>View Live Open Trades</span>
+                  </Link>
+                  <Link
+                    href="/browse-traders"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl surface-card border border-theme-subtle text-xs font-bold text-theme-primary hover:text-profit transition-colors"
+                  >
+                    <span>Browse Traders</span>
+                  </Link>
+                </div>
+              </div>
             ) : (
               <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-2">
-                <Clock className="w-8 h-8 text-theme-muted mx-auto mb-1" />
+                <Search className="w-8 h-8 text-theme-muted mx-auto opacity-40" />
                 <p className="font-bold text-sm text-theme-primary">No Matching History</p>
                 <p className="text-xs text-theme-muted max-w-sm mx-auto">
-                  No completed trades match your filter criteria. As mirrored trades hit target or stop, they will record here automatically.
+                  No completed trades match your search query or symbol filter. Try clearing your filters.
                 </p>
               </div>
             )}

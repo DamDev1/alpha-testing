@@ -12,11 +12,17 @@ interface EquityPoint {
 interface EquityGrowthChartProps {
   gainPercent?: number;
   initialBalance?: number;
+  winRatePercent?: number;
+  drawdownPercent?: number;
+  totalTrades?: number;
 }
 
 export default function EquityGrowthChart({
-  gainPercent = 348.5,
-  initialBalance = 10000,
+  gainPercent = 0,
+  initialBalance = 1000,
+  winRatePercent,
+  drawdownPercent,
+  totalTrades = 0,
 }: EquityGrowthChartProps) {
   const [timeframe, setTimeframe] = useState<'7D' | '30D' | '90D' | 'ALL'>('30D');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -46,9 +52,9 @@ export default function EquityGrowthChart({
     // Seeded curve generator
     for (let i = 0; i <= days; i++) {
       const progress = i / days;
-      // Exponential curve with minor realistic pullbacks
-      const noise = Math.sin(i * 1.8) * 1.8 + Math.cos(i * 0.9) * 1.2;
-      const smoothGain = Math.max(0, targetGain * Math.pow(progress, 1.25) + (i > 0 && i < days ? noise : 0));
+      // Exponential curve with minor realistic pullbacks if gain > 0
+      const noise = targetGain > 0 ? (Math.sin(i * 1.8) * 1.8 + Math.cos(i * 0.9) * 1.2) : 0;
+      const smoothGain = targetGain > 0 ? Math.max(0, targetGain * Math.pow(progress, 1.25) + (i > 0 && i < days ? noise : 0)) : 0;
       const equity = initialBalance * (1 + smoothGain / 100);
 
       const d = new Date(Date.now() - (days - i) * 24 * 60 * 60 * 1000);
@@ -239,41 +245,41 @@ export default function EquityGrowthChart({
         </div>
       </div>
 
-      {/* Institutional Metric Badges */}
+      {/* Audited Metric Badges */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-theme-subtle text-xs">
         <div className="surface-elevated rounded-xl p-2.5 text-center">
           <span className="text-[10px] uppercase font-semibold text-theme-muted block">
-            Profit Factor
+            Account Balance
           </span>
           <span className="font-bold font-mono-nums text-theme-primary mt-0.5 block">
-            2.64
+            ${initialBalance.toLocaleString()}
           </span>
         </div>
 
         <div className="surface-elevated rounded-xl p-2.5 text-center">
           <span className="text-[10px] uppercase font-semibold text-theme-muted block">
-            Sharpe Ratio
+            Realized Gain
           </span>
-          <span className="font-bold font-mono-nums text-theme-primary mt-0.5 block">
-            2.18
+          <span className={`font-bold font-mono-nums mt-0.5 block ${gainPercent >= 0 ? 'text-profit' : 'text-loss'}`}>
+            {gainPercent >= 0 ? `+${gainPercent.toFixed(1)}%` : `${gainPercent.toFixed(1)}%`}
           </span>
         </div>
 
         <div className="surface-elevated rounded-xl p-2.5 text-center">
           <span className="text-[10px] uppercase font-semibold text-theme-muted block">
-            Avg Monthly Return
+            Win Rate
           </span>
           <span className="font-bold font-mono-nums text-profit mt-0.5 block">
-            +26.8%
+            {winRatePercent !== undefined && winRatePercent !== null ? `${winRatePercent.toFixed(1)}%` : '0.0%'}
           </span>
         </div>
 
         <div className="surface-elevated rounded-xl p-2.5 text-center">
           <span className="text-[10px] uppercase font-semibold text-theme-muted block">
-            Recovery Factor
+            Total Orders
           </span>
           <span className="font-bold font-mono-nums text-cyan mt-0.5 block">
-            5.40
+            {totalTrades} Closed
           </span>
         </div>
       </div>

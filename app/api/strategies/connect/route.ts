@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     const lastTrade = liveBrokerData.lastTrade;
     const recentTrades = liveBrokerData.recentTrades || [];
     const gainPercent = Math.max(0, Math.round(((equity - balance) / (balance || 1)) * 100));
-    const drawdownPercent = 4.8; // Baseline risk floor
+    const drawdownPercent = 4.8;
 
     let newStrategy;
 

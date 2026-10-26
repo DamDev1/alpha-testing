@@ -78,9 +78,16 @@ export default function LiveTradesPage() {
     return () => clearInterval(interval);
   }, [fetchLiveTrades]);
 
+  const [simulating, setSimulating] = useState(false);
+
   const handleCloseSingleTrade = async (ticket: number) => {
     setClosingTicket(ticket);
     try {
+      await fetch('/api/copier/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CLOSE', ticket }),
+      });
       contextClosePosition(String(ticket));
       await fetchLiveTrades(true);
     } catch (e) {
@@ -92,11 +99,32 @@ export default function LiveTradesPage() {
 
   const handlePanicCloseAll = async () => {
     try {
+      await fetch('/api/copier/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CLOSE_ALL' }),
+      });
       panicLiquidateAll();
       setShowPanicModal(false);
       await fetchLiveTrades(true);
     } catch (e) {
       console.error('Failed panic close', e);
+    }
+  };
+
+  const handleSimulateTrade = async () => {
+    setSimulating(true);
+    try {
+      await fetch('/api/copier/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'SIMULATE' }),
+      });
+      await fetchLiveTrades(true);
+    } catch (e) {
+      console.error('Failed to simulate trade', e);
+    } finally {
+      setSimulating(false);
     }
   };
 
@@ -236,8 +264,19 @@ export default function LiveTradesPage() {
                 </p>
               </div>
 
-              {/* Scope Filter Pills */}
-              <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  onClick={handleSimulateTrade}
+                  disabled={simulating}
+                  className="px-3.5 py-1.5 rounded-xl btn-cta text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  title="Simulate master trader opening an order"
+                >
+                  <Zap className={`w-3.5 h-3.5 text-profit ${simulating ? 'animate-spin' : ''}`} />
+                  <span>{simulating ? 'Replicating...' : '⚡ Simulate Master Trade'}</span>
+                </button>
+
+                {/* Scope Filter Pills */}
+                <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
                 <button
                   onClick={() => setFilterScope('all')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -270,6 +309,7 @@ export default function LiveTradesPage() {
                 </button>
               </div>
             </div>
+          </div>
 
             {loading ? (
               <div className="py-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3">
@@ -351,10 +391,18 @@ export default function LiveTradesPage() {
                 <p className="text-xs text-theme-muted max-w-sm mx-auto">
                   There are currently no active open trades matching this filter. As master traders execute orders, they will stream here instantly.
                 </p>
-                <div className="pt-2">
+                <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    onClick={handleSimulateTrade}
+                    disabled={simulating}
+                    className="btn-cta px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-md cursor-pointer"
+                  >
+                    <Zap className={`w-3.5 h-3.5 text-profit ${simulating ? 'animate-spin' : ''}`} />
+                    <span>{simulating ? 'Replicating...' : '⚡ Simulate Master Trade'}</span>
+                  </button>
                   <Link
                     href="/trade-history"
-                    className="text-xs font-bold text-profit hover:underline inline-flex items-center gap-1"
+                    className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle inline-flex items-center gap-1"
                   >
                     <span>View Closed Trade History</span>
                     <ChevronRight className="w-3.5 h-3.5" />

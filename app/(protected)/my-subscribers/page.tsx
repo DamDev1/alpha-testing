@@ -147,7 +147,7 @@ export default function MySubscribersPage() {
                         </td>
                         <td className="py-3 text-theme-secondary font-sans">{sub.strategyTitle}</td>
                         <td className="py-3 text-theme-muted">
-                          {sub.mt5Server} • #{sub.mt5Login}
+                          {sub.mt5Server}
                         </td>
                         <td className="py-3 text-cyan font-bold">
                           {sub.lotSizingMode || 'PROPORTIONAL'} ({sub.lotMultiplier || 1.0}x)

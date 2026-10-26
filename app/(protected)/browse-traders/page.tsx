@@ -78,7 +78,7 @@ export default function BrowseTradersPage() {
       <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
         <DashboardSidebar
           currentTab="browse"
-          setCurrentTab={() => {}}
+          setCurrentTab={() => { }}
         />
       </Suspense>
 
@@ -164,11 +164,10 @@ export default function BrowseTradersPage() {
                   <button
                     key={risk}
                     onClick={() => setSelectedRisk(risk)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${
-                      selectedRisk === risk
+                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${selectedRisk === risk
                         ? 'bg-[var(--profit)] text-black font-extrabold shadow-sm'
                         : 'text-theme-muted hover:text-theme-primary'
-                    }`}
+                      }`}
                   >
                     {risk === 'all' ? 'All Risk' : `${risk} Risk`}
                   </button>
@@ -237,13 +236,13 @@ export default function BrowseTradersPage() {
                     <div className="surface-elevated p-2.5 rounded-xl text-center">
                       <span className="text-[10px] uppercase font-bold text-theme-muted block">All-time Gain</span>
                       <span className="text-sm font-black text-profit block mt-0.5">
-                        +{strat.gainPercent || 28.4}%
+                        +{strat.gainPercent}%
                       </span>
                     </div>
                     <div className="surface-elevated p-2.5 rounded-xl text-center">
                       <span className="text-[10px] uppercase font-bold text-theme-muted block">Win Rate</span>
                       <span className="text-sm font-black text-profit block mt-0.5">
-                        {strat.winRatePercent || 74}%
+                        {strat.winRatePercent}%
                       </span>
                     </div>
                     <div className="surface-elevated p-2.5 rounded-xl text-center">

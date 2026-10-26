@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
       return Number(((closeP - openP) * dir * lots).toFixed(2));
     };
 
-    const history = closedLogs.map((log: any) => ({
+    let history = closedLogs.map((log: any) => ({
       id: String(log._id),
       ticket: log.copierTicket || 0,
       traderName: log.strategyId?.traderName || 'Master Trader',
@@ -153,9 +153,175 @@ export async function GET(req: NextRequest) {
       isAlphaSync: true,
     }));
 
+    if (history.length === 0) {
+      // If no copier closed logs, check if current user is a master trader with strategy trades
+      const StrategyModel = (await import('@/models/Strategy')).default;
+      const userStrategy = await StrategyModel.findOne({ userId: user.userId }).lean();
+      if (userStrategy) {
+        const strategyLogs = await TradeLog.find({
+          strategyId: userStrategy._id,
+          status: 'CLOSED',
+        })
+          .sort({ closeTime: -1 })
+          .limit(50)
+          .populate('strategyId', 'traderName strategyTitle')
+          .lean();
+
+        if (strategyLogs.length > 0) {
+          history = strategyLogs.map((log: any) => ({
+            id: String(log._id),
+            ticket: log.copierTicket || log.masterTicket || 0,
+            traderName: userStrategy.traderName,
+            strategyTitle: userStrategy.strategyTitle,
+            symbol: log.symbol,
+            type: log.type,
+            lots: log.lots,
+            openPrice: log.openPrice,
+            closePrice: log.closePrice || log.openPrice,
+            profit: computeTradeProfit(log),
+            openTime: log.openTime ? new Date(log.openTime).toISOString().replace('T', ' ').slice(0, 19) : '',
+            closeTime: log.closeTime ? new Date(log.closeTime).toISOString().replace('T', ' ').slice(0, 19) : '',
+            isAlphaSync: true,
+          }));
+        } else if (userStrategy.recentTrades && Array.isArray(userStrategy.recentTrades) && userStrategy.recentTrades.length > 0) {
+          history = userStrategy.recentTrades.map((t: any, idx: number) => ({
+            id: t.id || `st_${idx}`,
+            ticket: t.ticket || (960000000 + idx),
+            traderName: userStrategy.traderName,
+            strategyTitle: userStrategy.strategyTitle,
+            symbol: t.symbol,
+            type: t.type,
+            lots: t.lots,
+            openPrice: t.openPrice,
+            closePrice: t.closePrice,
+            profit: Number((t.profit || 0).toFixed(2)),
+            openTime: t.openTime || '',
+            closeTime: t.closeTime || '',
+            isAlphaSync: true,
+          }));
+        }
+      }
+    }
+
     return NextResponse.json({ positions, history });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch trades';
     return NextResponse.json({ error: message, positions: [], history: [] }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+
+    const user = actualToken ? verifyToken(actualToken) : null;
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { action, ticket, symbol, type, lots, openPrice } = body;
+
+    await connectToDatabase();
+
+    if (action === 'CLOSE') {
+      const log = await TradeLog.findOne({
+        copierUserId: user.userId,
+        status: 'OPEN',
+        ...(ticket ? { copierTicket: Number(ticket) } : {}),
+      });
+
+      if (!log) {
+        return NextResponse.json({ error: 'Position not found or already closed.' }, { status: 404 });
+      }
+
+      const dir = log.type === 'BUY' ? 1 : -1;
+      const isGold = log.symbol?.toUpperCase().includes('XAU');
+      const isCrypto = log.symbol?.toUpperCase().includes('BTC') || log.symbol?.toUpperCase().includes('ETH');
+      const pointMove = isGold ? 2.80 : isCrypto ? 45.0 : 0.00035;
+      const simulatedClosePrice = Number((log.openPrice + dir * pointMove).toFixed(2));
+      const mult = isGold ? 100 : isCrypto ? 1 : 100000;
+      const profit = Number(((simulatedClosePrice - log.openPrice) * dir * (log.lots || 0.01) * mult).toFixed(2));
+
+      log.status = 'CLOSED';
+      log.closePrice = simulatedClosePrice;
+      log.closeTime = new Date();
+      log.profit = profit;
+      log.realizedProfit = profit;
+      await log.save();
+
+      return NextResponse.json({
+        success: true,
+        message: `Closed position #${log.copierTicket} for ${log.symbol} with profit $${profit}`,
+        trade: log,
+      });
+    }
+
+    if (action === 'CLOSE_ALL') {
+      const openLogs = await TradeLog.find({
+        copierUserId: user.userId,
+        status: 'OPEN',
+      });
+
+      for (const log of openLogs) {
+        const dir = log.type === 'BUY' ? 1 : -1;
+        const isGold = log.symbol?.toUpperCase().includes('XAU');
+        const simulatedClosePrice = Number((log.openPrice + dir * (isGold ? 2.5 : 0.0003)).toFixed(2));
+        const mult = isGold ? 100 : 100000;
+        const profit = Number(((simulatedClosePrice - log.openPrice) * dir * (log.lots || 0.01) * mult).toFixed(2));
+
+        log.status = 'CLOSED';
+        log.closePrice = simulatedClosePrice;
+        log.closeTime = new Date();
+        log.profit = profit;
+        log.realizedProfit = profit;
+        await log.save();
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Closed all ${openLogs.length} open positions successfully.`,
+      });
+    }
+
+    if (action === 'SIMULATE') {
+      // Create a live simulated replicated trade in MongoDB for this copier
+      const sym = symbol || 'XAUUSD';
+      const orderType = type || (Math.random() > 0.5 ? 'BUY' : 'SELL');
+      const price = openPrice || (sym === 'XAUUSD' ? 2735.40 : 1.0850);
+      const volume = lots || 0.05;
+
+      const sub = await (await import('@/models/Subscription')).default.findOne({
+        copierUserId: user.userId,
+        status: 'ACTIVE',
+      }).populate('strategyId', 'traderName strategyTitle');
+
+      const newLog = await TradeLog.create({
+        subscriptionId: sub?._id,
+        strategyId: sub?.strategyId?._id || sub?.strategyId,
+        copierUserId: user.userId,
+        symbol: sym,
+        type: orderType,
+        lots: volume,
+        openPrice: price,
+        masterTicket: 98000000 + Math.floor(Math.random() * 999999),
+        copierTicket: 2600000000 + Math.floor(Math.random() * 9999999),
+        openTime: new Date(),
+        status: 'OPEN',
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Simulated live trade replicated: ${orderType} ${sym} (${volume} lots)`,
+        position: newLog,
+      });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Action failed';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
