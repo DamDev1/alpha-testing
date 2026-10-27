@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
+import { useStrategy, useSubmitReview } from '@/lib/queries';
 import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import { TraderStrategy, ClosedTrade, CopierReview } from '@/types';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
@@ -38,38 +39,16 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   const resolvedParams = use(paramsPromise);
   const traderId = resolvedParams.id;
 
-  const { strategies, refreshData } = useTrading();
+  const { strategies } = useTrading();
   const { user } = useAuth();
 
-  // Find trader from loaded strategies context or benchmark dataset
+  // 1. Fetch real audited strategy from TanStack Query
+  const { data: directTrader, isLoading: loadingDirect } = useStrategy(traderId);
+
+  // 2. Fallback to loaded context or benchmark strategy if needed
   const dbTrader = strategies.find((s) => s.id === traderId);
   const benchmarkTrader = BENCHMARK_STRATEGIES.find((s) => s.id === traderId);
-
-  const [directTrader, setDirectTrader] = useState<TraderStrategy | null>(null);
-  const [loadingDirect, setLoadingDirect] = useState(false);
-
-  useEffect(() => {
-    // If not found in context yet, fetch directly from MongoDB backend API
-    if (!dbTrader && !benchmarkTrader) {
-      setLoadingDirect(true);
-      fetch(`/api/strategies/${traderId}`)
-        .then((res) => {
-          if (res.ok) return res.json();
-          throw new Error('Strategy not found');
-        })
-        .then((data) => {
-          if (data.strategy) {
-            setDirectTrader(data.strategy);
-          }
-        })
-        .catch(() => {
-          // Trader not found
-        })
-        .finally(() => setLoadingDirect(false));
-    }
-  }, [traderId, dbTrader, benchmarkTrader]);
-
-  const trader: TraderStrategy | undefined = dbTrader || directTrader || benchmarkTrader;
+  const trader: TraderStrategy | undefined = directTrader || dbTrader || benchmarkTrader;
 
   const [activeTab, setActiveTab] = useState<'overview' | 'trades' | 'reviews'>('overview');
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
@@ -78,7 +57,6 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [reviewsList, setReviewsList] = useState<CopierReview[]>([]);
 
   useEffect(() => {
@@ -88,6 +66,9 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
       setReviewsList([]);
     }
   }, [trader]);
+
+  // Review mutation via TanStack Query
+  const submitReviewMutation = useSubmitReview(trader?.id || '');
 
   // Real trade history from MT5 audited ledger
   const tradesList: ClosedTrade[] = trader?.recentTrades || [];
@@ -107,7 +88,6 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
     e.preventDefault();
     if (!reviewComment.trim() || !trader) return;
 
-    setIsSubmittingReview(true);
     const newRev: CopierReview = {
       id: `rev_${Date.now()}`,
       author: user?.name || 'Verified Copier',
@@ -123,24 +103,14 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
     setIsReviewModalOpen(false);
 
     try {
-      const res = await fetch(`/api/strategies/${trader.id}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          author: user?.name || 'Verified Copier',
-          rating: reviewRating,
-          comment: newRev.comment,
-          verifiedDuration: 'Active Copier',
-        }),
+      await submitReviewMutation.mutateAsync({
+        author: newRev.author,
+        rating: reviewRating,
+        comment: newRev.comment,
+        verifiedDuration: 'Active Copier',
       });
-
-      if (res.ok) {
-        refreshData();
-      }
     } catch (err) {
       console.error('Failed to save review to database:', err);
-    } finally {
-      setIsSubmittingReview(false);
     }
   };
 
@@ -789,7 +759,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  disabled={isSubmittingReview}
+                  disabled={submitReviewMutation.isPending}
                   onClick={() => setIsReviewModalOpen(false)}
                   className="px-4 py-2 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary cursor-pointer font-semibold"
                 >
@@ -797,10 +767,10 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingReview}
+                  disabled={submitReviewMutation.isPending}
                   className="px-5 py-2 rounded-xl btn-cta text-xs font-bold cursor-pointer shadow-md disabled:opacity-50"
                 >
-                  {isSubmittingReview ? 'Posting...' : 'Post Review'}
+                  {submitReviewMutation.isPending ? 'Posting...' : 'Post Review'}
                 </button>
               </div>
             </form>

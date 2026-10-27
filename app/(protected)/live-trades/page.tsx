@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
-import { usePolling } from '@/lib/usePolling';
+import {
+  useOpenPositions,
+  useCloseTrade,
+  useCloseAllTrades,
+  useSimulateMasterTrade,
+} from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Activity,
@@ -44,53 +49,27 @@ interface LivePosition {
 export default function LiveTradesPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { panicLiquidateAll, closePosition: contextClosePosition } = useTrading();
 
-  const [positions, setPositions] = useState<LivePosition[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  // ⚡ Live Positions via TanStack Query (auto-polls every 3s, pauses in background tab)
+  const { data: rawPositions = [], isLoading: loading, isFetching: refreshing, refetch } = useOpenPositions({
+    refetchInterval: 3000,
+  });
+  const positions = rawPositions as LivePosition[];
+
   const [filterScope, setFilterScope] = useState<'all' | 'alphasync' | 'manual'>('all');
-
-  // Emergency Panic modal
   const [showPanicModal, setShowPanicModal] = useState(false);
   const [closingTicket, setClosingTicket] = useState<number | null>(null);
-  const lastPosJson = useRef('');
 
-  const fetchLiveTrades = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetch('/api/copier/trades');
-      if (res.ok) {
-        const data = await res.json();
-        const nextList = data.positions || [];
-        const json = JSON.stringify(nextList);
-        if (json !== lastPosJson.current) {
-          lastPosJson.current = json;
-          setPositions(nextList);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to fetch live trades', e);
-    } finally {
-      setLoading(false);
-      if (isManual) setRefreshing(false);
-    }
-  }, []);
-
-  usePolling(fetchLiveTrades, 4000);
-
-  const [simulating, setSimulating] = useState(false);
+  // Mutations with built-in optimistic updates and cache invalidation
+  const closeTradeMutation = useCloseTrade();
+  const closeAllMutation = useCloseAllTrades();
+  const simulateMutation = useSimulateMasterTrade();
+  const simulating = simulateMutation.isPending;
 
   const handleCloseSingleTrade = async (ticket: number) => {
     setClosingTicket(ticket);
     try {
-      await fetch('/api/copier/trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CLOSE', ticket }),
-      });
-      contextClosePosition(String(ticket));
-      await fetchLiveTrades(true);
+      await closeTradeMutation.mutateAsync(ticket);
     } catch (e) {
       console.error('Failed to close position', e);
     } finally {
@@ -100,32 +79,18 @@ export default function LiveTradesPage() {
 
   const handlePanicCloseAll = async () => {
     try {
-      await fetch('/api/copier/trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CLOSE_ALL' }),
-      });
-      panicLiquidateAll();
+      await closeAllMutation.mutateAsync();
       setShowPanicModal(false);
-      await fetchLiveTrades(true);
     } catch (e) {
       console.error('Failed panic close', e);
     }
   };
 
   const handleSimulateTrade = async () => {
-    setSimulating(true);
     try {
-      await fetch('/api/copier/trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'SIMULATE' }),
-      });
-      await fetchLiveTrades(true);
+      await simulateMutation.mutateAsync();
     } catch (e) {
       console.error('Failed to simulate trade', e);
-    } finally {
-      setSimulating(false);
     }
   };
 
@@ -169,7 +134,7 @@ export default function LiveTradesPage() {
 
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => fetchLiveTrades(true)}
+              onClick={() => refetch()}
               disabled={refreshing}
               className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer"
             >

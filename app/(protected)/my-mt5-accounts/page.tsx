@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { usePolling } from '@/lib/usePolling';
+import { useCopierAccounts, queryKeys } from '@/lib/queries';
+import { useQueryClient } from '@tanstack/react-query';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   Server,
@@ -33,24 +34,31 @@ interface CopierAccountItem {
   login: string;
   balance: number;
   equity: number;
-  marginFree: number;
-  currency: string;
-  leverage: number;
-  connectedTraderName: string | null;
-  connectedStrategyTitle: string | null;
-  status: string;
+  marginFree?: number;
+  currency?: string;
+  leverage?: number;
+  connectedTraderName?: string | null;
+  connectedStrategyTitle?: string | null;
+  status?: string;
   openPositionsCount: number;
-  alphaSyncPositionsCount: number;
+  alphaSyncPositionsCount?: number;
 }
 
 export default function MyMT5AccountsPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [accounts, setAccounts] = useState<CopierAccountItem[]>([]);
-  const [maxAllowed, setMaxAllowed] = useState(3);
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading: loading, refetch } = useCopierAccounts();
+  const accounts = (data?.accounts || []) as CopierAccountItem[];
+  const maxAllowed = data?.maxAllowed || 3;
   const [refreshing, setRefreshing] = useState(false);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   // Add new account modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -64,25 +72,6 @@ export default function MyMT5AccountsPage() {
 
   // Upgrade modal state
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-  const fetchAccounts = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetch(`/api/copier/accounts${isManual ? '?refresh=true' : ''}`);
-      if (res.ok) {
-        const data = await res.json();
-        setAccounts(data.accounts || []);
-        if (data.maxAllowed) setMaxAllowed(data.maxAllowed);
-      }
-    } catch (e) {
-      console.error('Failed to load accounts', e);
-    } finally {
-      setLoading(false);
-      if (isManual) setRefreshing(false);
-    }
-  }, []);
-
-  usePolling(fetchAccounts, 20000);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,14 +108,14 @@ export default function MyMT5AccountsPage() {
       }
 
       setFormSuccess(data.message || 'Account connected successfully!');
-      setTimeout(() => {
+      setTimeout(async () => {
         setShowAddModal(false);
         setNewServer('');
         setNewLogin('');
         setNewPassword('');
         setNewName('');
         setFormSuccess('');
-        fetchAccounts(true);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
       }, 1000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Network error.';
@@ -169,7 +158,7 @@ export default function MyMT5AccountsPage() {
 
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => fetchAccounts(true)}
+              onClick={handleManualRefresh}
               disabled={refreshing}
               className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer"
             >

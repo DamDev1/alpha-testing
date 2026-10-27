@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, use, Suspense } from 'react';
+import React, { useState, useEffect, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { usePolling } from '@/lib/usePolling';
+import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   Server,
@@ -37,10 +37,13 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
   const resolvedParams = use(paramsPromise);
   const accountId = resolvedParams.id;
 
-  const [account, setAccount] = useState<any>(null);
-  const [positions, setPositions] = useState<any[]>([]);
-  const [history, setHistory] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading: loading, refetch } = useCopierAccount(accountId);
+  const account = data?.account;
+  const positions = data?.positions || [];
+  const history = data?.history || [];
+
+  const updateMutation = useUpdateCopierAccount(accountId);
+
   const [refreshing, setRefreshing] = useState(false);
 
   // Toggle between 'alphasync' vs 'all' trades
@@ -52,76 +55,50 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
   const [editLogin, setEditLogin] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [editName, setEditName] = useState('');
-  const [editSubmitting, setEditSubmitting] = useState(false);
+  const editSubmitting = updateMutation.isPending;
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
-  const fetchDetails = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetch(`/api/copier/accounts/${accountId}${isManual ? '?refresh=true' : ''}`);
-      if (res.ok) {
-        const data = await res.json();
-        setAccount(data.account);
-        setPositions(data.positions || []);
-        setHistory(data.history || []);
-        if (data.account) {
-          setEditServer(data.account.server);
-          setEditLogin(data.account.login);
-          setEditName(data.account.accountName);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load account details', e);
-    } finally {
-      setLoading(false);
-      if (isManual) setRefreshing(false);
+  useEffect(() => {
+    if (account) {
+      setEditServer(account.server || '');
+      setEditLogin(account.login || '');
+      setEditName(account.accountName || '');
     }
-  }, [accountId]);
+  }, [account]);
 
-  usePolling(fetchDetails, 15000);
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   const handleUpdateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setEditError('');
     setEditSuccess('');
-    setEditSubmitting(true);
 
     try {
-      const res = await fetch(`/api/copier/accounts/${accountId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          accountName: editName.trim(),
-          mt5Server: editServer.trim(),
-          mt5Login: editLogin.trim(),
-          mt5MasterPassword: editPassword.trim() || undefined,
-        }),
+      await updateMutation.mutateAsync({
+        accountName: editName.trim(),
+        mt5Server: editServer.trim(),
+        mt5Login: editLogin.trim(),
+        mt5MasterPassword: editPassword.trim() || undefined,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setEditError(data.error || 'Failed to update credentials.');
-        setEditSubmitting(false);
-        return;
-      }
 
       setEditSuccess('Account credentials updated successfully!');
       setTimeout(() => {
         setIsEditing(false);
         setEditPassword('');
         setEditSuccess('');
-        fetchDetails(true);
       }, 1000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Network error.';
       setEditError(msg);
-    } finally {
-      setEditSubmitting(false);
     }
   };
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="surface-card rounded-2xl p-16 border border-theme-subtle text-center text-xs text-theme-muted flex items-center justify-center gap-3">
         <RefreshCw className="w-5 h-5 animate-spin text-profit" />
@@ -178,7 +155,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
 
         <div className="flex items-center gap-2.5 shrink-0">
           <button
-            onClick={() => fetchDetails(true)}
+            onClick={handleManualRefresh}
             disabled={refreshing}
             className="px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >

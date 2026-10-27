@@ -1,0 +1,174 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from './keys';
+
+export interface CopierAccountItem {
+  id: string;
+  accountName: string;
+  server: string;
+  login: string;
+  accountType?: 'INVESTOR' | 'MASTER';
+  balance: number;
+  equity: number;
+  freeMargin?: number;
+  marginFree?: number;
+  margin?: number;
+  currency?: string;
+  leverage?: number;
+  openPositionsCount: number;
+  alphaSyncPositionsCount?: number;
+  totalCopiedProfit?: number;
+  connectedTrader?: any;
+  connectedTraderName?: string | null;
+  connectedStrategyTitle?: string | null;
+  status?: string;
+  connectedAt?: string;
+  isSimulated?: boolean;
+}
+
+export interface CopierAccountDetailResponse {
+  account: CopierAccountItem;
+  positions: any[];
+  history: any[];
+}
+
+// ── GET ALL CONNECTED COPIER ACCOUNTS ──
+export function useCopierAccounts() {
+  return useQuery({
+    queryKey: queryKeys.accounts.list(),
+    queryFn: async () => {
+      const res = await fetch('/api/copier/accounts');
+      if (!res.ok) {
+        throw new Error('Failed to fetch copier accounts');
+      }
+      const data = await res.json();
+      return {
+        accounts: (data.accounts || []) as CopierAccountItem[],
+        maxAllowed: (data.maxAllowed || 3) as number,
+      };
+    },
+    staleTime: 15 * 1000,
+  });
+}
+
+// ── GET SINGLE COPIER ACCOUNT DETAIL ──
+export function useCopierAccount(accountId: string | undefined | null) {
+  return useQuery({
+    queryKey: queryKeys.accounts.detail(accountId || ''),
+    queryFn: async () => {
+      if (!accountId) return null;
+      const res = await fetch(`/api/copier/accounts/${encodeURIComponent(accountId)}`);
+      if (!res.ok) {
+        throw new Error('Failed to fetch copier account detail');
+      }
+      return (await res.json()) as CopierAccountDetailResponse;
+    },
+    enabled: Boolean(accountId),
+    staleTime: 10 * 1000,
+    refetchInterval: 15 * 1000,
+  });
+}
+
+// ── GET CONNECTED MT5 STATUS ──
+export function useConnectedMT5Status() {
+  return useQuery({
+    queryKey: queryKeys.accounts.connected(),
+    queryFn: async () => {
+      const res = await fetch('/api/copier/connect-mt5');
+      if (!res.ok) return { isConnected: false, account: null };
+      return res.json();
+    },
+    staleTime: 15 * 1000,
+  });
+}
+
+// ── CONNECT / VERIFY MT5 ACCOUNT ──
+export function useConnectMT5Account() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: {
+      mt5Server: string;
+      mt5Login: string;
+      mt5MasterPassword: string;
+    }) => {
+      const res = await fetch('/api/copier/connect-mt5', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to authenticate on MT5 broker server');
+      }
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trades.all });
+    },
+  });
+}
+
+// ── CREATE NEW COPIER ACCOUNT ──
+export function useCreateCopierAccount() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: {
+      server: string;
+      login: string;
+      password?: string;
+      accountName?: string;
+      accountType?: 'INVESTOR' | 'MASTER';
+    }) => {
+      const res = await fetch('/api/copier/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to connect MT5 account');
+      }
+
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+    },
+  });
+}
+
+// ── UPDATE COPIER ACCOUNT CREDENTIALS ──
+export function useUpdateCopierAccount(accountId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: {
+      accountName?: string;
+      mt5Server?: string;
+      mt5Login?: string;
+      mt5MasterPassword?: string;
+    }) => {
+      const res = await fetch(`/api/copier/accounts/${encodeURIComponent(accountId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update credentials.');
+      }
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.detail(accountId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.list() });
+    },
+  });
+}

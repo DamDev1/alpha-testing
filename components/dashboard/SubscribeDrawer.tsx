@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, LotSizingMode } from '@/types';
+import { useCopierAccounts } from '@/lib/queries';
 import {
   X,
   Lock,
@@ -64,7 +65,10 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   const [linking, setLinking] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [savedAccounts, setSavedAccounts] = useState<any[]>([]);
+
+  // Auto-cached copier accounts via TanStack Query
+  const { data: accountsData } = useCopierAccounts();
+  const savedAccounts = accountsData?.accounts || [];
   const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
 
   // Dynamic Flutterwave v3 checkout script injection
@@ -81,28 +85,14 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
     }
   }, []);
 
-  // Fetch copier MT5 accounts if already connected
+  // Pre-fill copier MT5 accounts if available
   useEffect(() => {
-    async function fetchCopierAccounts() {
-      try {
-        const res = await fetch('/api/copier/accounts');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.accounts && Array.isArray(data.accounts) && data.accounts.length > 0) {
-            setSavedAccounts(data.accounts);
-            setSelectedAccountId(data.accounts[0].id);
-            setServer(data.accounts[0].server || '');
-            setLogin(data.accounts[0].login || '');
-          }
-        }
-      } catch {
-        // Continue with manual inputs
-      }
+    if (isOpen && savedAccounts.length > 0 && selectedAccountId === 'new') {
+      setSelectedAccountId(savedAccounts[0].id);
+      setServer(savedAccounts[0].server || '');
+      setLogin(savedAccounts[0].login || '');
     }
-    if (isOpen) {
-      fetchCopierAccounts();
-    }
-  }, [isOpen]);
+  }, [isOpen, savedAccounts, selectedAccountId]);
 
   if (!isOpen || !strategy) return null;
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { usePolling } from '@/lib/usePolling';
+import { useTradeHistory } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Clock,
@@ -41,29 +41,12 @@ interface TradeHistoryItem {
 export default function TradeHistoryPage() {
   const router = useRouter();
 
-  const [history, setHistory] = useState<TradeHistoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  // ⚡ Trade history via TanStack Query (auto-polls every 30s)
+  const { data: rawHistory = [], isLoading: loading, isFetching: refreshing, refetch } = useTradeHistory();
+  const history = rawHistory as TradeHistoryItem[];
+
   const [searchQuery, setSearchQuery] = useState('');
   const [symbolFilter, setSymbolFilter] = useState('ALL');
-
-  const fetchHistory = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetch('/api/copier/trades');
-      if (res.ok) {
-        const data = await res.json();
-        setHistory(data.history || []);
-      }
-    } catch (e) {
-      console.error('Failed to load trade history', e);
-    } finally {
-      setLoading(false);
-      if (isManual) setRefreshing(false);
-    }
-  }, []);
-
-  usePolling(fetchHistory, 30000);
 
   const uniqueSymbols = ['ALL', ...Array.from(new Set(history.map((h) => h.symbol).filter(Boolean)))];
 
@@ -111,7 +94,7 @@ export default function TradeHistoryPage() {
 
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => fetchHistory(true)}
+              onClick={() => refetch()}
               disabled={refreshing}
               className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer"
             >

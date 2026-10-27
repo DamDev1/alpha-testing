@@ -1,8 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { usePolling } from '@/lib/usePolling';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  queryKeys,
+  useConnectedMT5Status,
+  useConnectMT5Account,
+  useOpenPositions,
+  useTradeHistory,
+} from '@/lib/queries';
 import { OpenTradePosition, TradeHistoryItem } from '@/types';
 import {
   Server,
@@ -64,60 +71,53 @@ interface ConnectedAccount {
 
 export default function CopierMT5Setup() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  // Connected Account & Metrics
-  const [connectedAccount, setConnectedAccount] = useState<ConnectedAccount | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState(true);
+  // Queries via TanStack Query (auto-cached, deduplicated, pauses in background)
+  const {
+    data: connectedData,
+    isLoading: loadingAccount,
+    refetch: refetchAccount,
+  } = useConnectedMT5Status();
+  const {
+    data: positions = [],
+    isLoading: loadingPositions,
+    refetch: refetchPositions,
+  } = useOpenPositions({ refetchInterval: 10000 });
+  const {
+    data: history = [],
+    isLoading: loadingHistory,
+    refetch: refetchHistory,
+  } = useTradeHistory();
+
+  const connectMutation = useConnectMT5Account();
+  const connecting = connectMutation.isPending;
+
+  // Connected Account
+  const connectedAccount = (connectedData?.account as ConnectedAccount | null) || null;
+  const loadingInitial = loadingAccount && !connectedData;
   const [refreshing, setRefreshing] = useState(false);
 
   // Form states for re-connecting
   const [server, setServer] = useState('');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
-  const [connecting, setConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isEditing, setIsEditing] = useState(false);
 
-  // Positions & History
-  const [positions, setPositions] = useState<OpenTradePosition[]>([]);
-  const [history, setHistory] = useState<TradeHistoryItem[]>([]);
-  
   // Filter toggle: 'alphasync' vs 'all' (Requested by user)
   const [filterScope, setFilterScope] = useState<'alphasync' | 'all'>('alphasync');
 
-  const fetchAccountAndTrades = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) setRefreshing(true);
-    try {
-      // 1. Fetch Account Status & Live Balance
-      const accRes = await fetch('/api/copier/connect-mt5');
-      if (accRes.ok) {
-        const accData = await accRes.json();
-        if (accData.isConnected && accData.account) {
-          setConnectedAccount(accData.account);
-        }
-      }
-
-      // 2. Fetch Live Positions (AlphaSync + Manual) and History
-      const tradesRes = await fetch('/api/copier/trades');
-      if (tradesRes.ok) {
-        const tradesData = await tradesRes.json();
-        if (tradesData.positions && Array.isArray(tradesData.positions)) {
-          setPositions(tradesData.positions);
-        }
-        if (tradesData.history && Array.isArray(tradesData.history)) {
-          setHistory(tradesData.history);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to sync copier account data', e);
-    } finally {
-      setLoadingInitial(false);
-      if (isManualRefresh) setRefreshing(false);
-    }
-  }, []);
-
-  usePolling(fetchAccountAndTrades, 15000);
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      refetchAccount(),
+      refetchPositions(),
+      refetchHistory(),
+    ]);
+    setRefreshing(false);
+  };
 
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,38 +129,18 @@ export default function CopierMT5Setup() {
       return;
     }
 
-    setConnecting(true);
-
     try {
-      const res = await fetch('/api/copier/connect-mt5', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mt5Server: server.trim(),
-          mt5Login: login.trim(),
-          mt5MasterPassword: password.trim(),
-        }),
+      const data = await connectMutation.mutateAsync({
+        mt5Server: server.trim(),
+        mt5Login: login.trim(),
+        mt5MasterPassword: password.trim(),
       });
 
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        setErrorMsg(
-          data.error ||
-            `Failed to authenticate on broker server '${server}'. Please check your Login ID and Master Password.`
-        );
-        setConnecting(false);
-        return;
-      }
-
-      setConnectedAccount(data.account);
       setSuccessMsg(data.message || 'Connected and verified successfully!');
       setPassword('');
       setIsEditing(false);
-      setConnecting(false);
-      fetchAccountAndTrades(true);
+      handleManualRefresh();
     } catch (err: unknown) {
-      setConnecting(false);
       const msg = err instanceof Error ? err.message : 'Connection failed. Please check your network.';
       setErrorMsg(msg);
     }
@@ -212,7 +192,7 @@ export default function CopierMT5Setup() {
         {connectedAccount && (
           <div className="flex items-center gap-2.5 shrink-0">
             <button
-              onClick={() => fetchAccountAndTrades(true)}
+              onClick={handleManualRefresh}
               disabled={refreshing}
               className="px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
             >
