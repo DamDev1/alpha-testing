@@ -31,6 +31,12 @@ export default function DashboardPage() {
   useEffect(() => {
     if (currentTab === 'copier-mt5') {
       router.push('/my-mt5-accounts');
+    } else if (currentTab === 'setup') {
+      router.push('/my-strategy');
+    } else if (currentTab === 'subscribers') {
+      router.push('/my-subscribers');
+    } else if (currentTab === 'earnings') {
+      router.push('/earnings');
     }
   }, [currentTab, router]);
 
@@ -71,10 +77,10 @@ export default function DashboardPage() {
             </span>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-theme-primary hidden sm:inline">
-                MT5 Replication Engine:
+                {isTrader ? 'Master Broadcast Engine:' : 'MT5 Replication Engine:'}
               </span>
               <span className="text-[11px] font-mono-nums font-bold text-profit px-2 py-0.5 rounded-full bg-[var(--profit)]/10 border border-profit/20">
-                Live (14ms)
+                {isTrader ? 'Broadcasting (Live)' : 'Live (14ms)'}
               </span>
             </div>
           </div>

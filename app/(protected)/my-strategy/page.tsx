@@ -33,22 +33,31 @@ export default function MyStrategyPage() {
     }
   }, [user, router]);
 
-  // Find user's strategy or first trader strategy
+  // Find user's strategy (do not fallback to another trader's strategy)
   const myStrategy = strategies.find(
-    (s) => (s as any).userId === user?.id || s.traderName === user?.name
-  ) || strategies[0];
-
-  const [strategyTitle, setStrategyTitle] = useState(myStrategy?.strategyTitle || 'Alpha Momentum Growth');
-  const [description, setDescription] = useState(
-    myStrategy?.description ||
-      'Systematic momentum trading strategy capitalizing on high-liquidity crypto & forex breakouts with strict stop losses.'
+    (s) => (s as any).userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
   );
-  const [monthlyPrice, setMonthlyPrice] = useState(myStrategy?.monthlyPrice || 49);
-  const [mt5Server, setMt5Server] = useState(myStrategy?.mt5Server || 'MetaQuotes-Demo');
-  const [mt5Login, setMt5Login] = useState(myStrategy?.mt5Login || '1200488067');
+
+  const [strategyTitle, setStrategyTitle] = useState(myStrategy?.strategyTitle || '');
+  const [description, setDescription] = useState(myStrategy?.description || '');
+  const [monthlyPrice, setMonthlyPrice] = useState<number | ''>(myStrategy?.monthlyPrice || 49);
+  const [mt5Server, setMt5Server] = useState(myStrategy?.mt5Server || '');
+  const [mt5Login, setMt5Login] = useState(myStrategy?.mt5Login || '');
   const [password, setPassword] = useState('');
-  const [payoutBank, setPayoutBank] = useState(myStrategy?.payoutBank || 'First Bank');
-  const [payoutAccount, setPayoutAccount] = useState(myStrategy?.payoutAccount || '3049182941');
+  const [payoutBank, setPayoutBank] = useState(myStrategy?.payoutBank || '');
+  const [payoutAccount, setPayoutAccount] = useState(myStrategy?.payoutAccount || '');
+
+  React.useEffect(() => {
+    if (myStrategy) {
+      if (myStrategy.strategyTitle) setStrategyTitle(myStrategy.strategyTitle);
+      if (myStrategy.description) setDescription(myStrategy.description);
+      if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
+      if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
+      if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
+      if (myStrategy.payoutBank) setPayoutBank(myStrategy.payoutBank);
+      if (myStrategy.payoutAccount) setPayoutAccount(myStrategy.payoutAccount);
+    }
+  }, [myStrategy]);
 
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
