@@ -21,22 +21,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Helper to bypass ngrok free warning and avoid hung requests
+  const apiHeaders = {
+    'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
+  };
+
   // Sync user session on mount from /api/auth/me
   useEffect(() => {
     async function initSession() {
       try {
-        const res = await fetch('/api/auth/me');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => {
+          try { controller.abort(); } catch {}
+        }, 25000);
+
+        const res = await fetch('/api/auth/me', {
+          headers: { 'ngrok-skip-browser-warning': 'true' },
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
         if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            setUser(data.user);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
-            setIsLoading(false);
-            return;
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const data = await res.json();
+            if (data.user) {
+              setUser(data.user);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
+              setIsLoading(false);
+              return;
+            }
           }
         }
-      } catch {
-        // network or server error
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+          console.warn('[Auth] Session check failed:', e);
+        }
       }
 
       // Check stored session
@@ -66,9 +87,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password?: string;
   }): Promise<{ success: boolean; error?: string }> => {
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        try { controller.abort(); } catch {}
+      }, 30000);
+
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim().toLowerCase(),
@@ -76,6 +103,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           role,
         }),
       });
+      clearTimeout(timeoutId);
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        const text = await res.text();
+        if (text.includes('ngrok') || text.includes('ERR_NGROK')) {
+          return {
+            success: false,
+            error: 'Ngrok blocked the request. Please visit your ngrok link directly and click "Visit Site" first.',
+          };
+        }
+        return { success: false, error: 'Server returned unexpected response.' };
+      }
 
       const data = await res.json();
 
@@ -94,10 +134,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(newUser);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
       return { success: true };
-    } catch {
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.error('[Auth Signup Error]:', err);
+      if (errorMsg.includes('abort') || errorMsg.includes('timeout')) {
+        return {
+          success: false,
+          error: 'Connection timed out. Check that your local dev server and ngrok tunnel are running.',
+        };
+      }
       return {
         success: false,
-        error: 'Database connection failed. Please ensure MONGODB_URI is configured.',
+        error: `Connection error: ${errorMsg}. Verify your server and database connection.`,
       };
     }
   };
@@ -107,14 +155,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password?: string
   ): Promise<{ success: boolean; error?: string }> => {
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        try { controller.abort(); } catch {}
+      }, 30000);
+
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password: password,
         }),
       });
+      clearTimeout(timeoutId);
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        const text = await res.text();
+        if (text.includes('ngrok') || text.includes('ERR_NGROK')) {
+          return {
+            success: false,
+            error: 'Ngrok blocked the API request with its warning page. Please click "Visit Site" on ngrok first.',
+          };
+        }
+        return { success: false, error: 'Server returned unexpected response.' };
+      }
 
       const data = await res.json();
 
@@ -143,17 +210,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         success: false,
         error: 'Authentication failed. Please verify credentials.',
       };
-    } catch {
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.error('[Auth Login Error]:', err);
+      if (errorMsg.includes('abort') || errorMsg.includes('timeout')) {
+        return {
+          success: false,
+          error: 'Connection timed out. Check that your local dev server and ngrok tunnel are active.',
+        };
+      }
       return {
         success: false,
-        error: 'Cannot connect to database. Please verify your MONGODB_URI connection.',
+        error: `Connection error: ${errorMsg}. Verify your MONGODB_URI connection.`,
       };
     }
   };
 
   const logout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', { method: 'POST', headers: apiHeaders });
     } catch {
       // ignore
     }

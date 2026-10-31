@@ -164,6 +164,15 @@ def get_symbol_filling_mode(symbol):
     else:
         return mt5.ORDER_FILLING_RETURN
 
+def get_strategy_magic(strategy_id):
+    """Generates a deterministic 7-digit integer magic number from strategy ID"""
+    try:
+        import hashlib
+        h = int(hashlib.md5(str(strategy_id).encode()).hexdigest()[:6], 16)
+        return 9000000 + (h % 999999)
+    except Exception:
+        return 999111
+
 def sync_trades_for_strategy(strategy, db):
     """Synchronizes open master positions to all active copiers"""
     strategy_id = strategy['_id']
@@ -222,12 +231,14 @@ def sync_trades_for_strategy(strategy, db):
     master_balance = master_account.balance
     master_equity = master_account.equity
 
-    # Fetch currently open master positions
+    # Fetch currently open master positions with connection guard
     master_positions = mt5.positions_get()
-    master_positions_map = {}
-    if master_positions:
-        for p in master_positions:
-            master_positions_map[p.ticket] = p
+    if master_positions is None:
+        err = mt5.last_error()
+        print(f"{Fore.YELLOW}[Master Position Error] Failed to read master #{master_login} positions: {err}. Skipping to avoid false closes.{Style.RESET_ALL}")
+        return
+
+    master_positions_map = {p.ticket: p for p in master_positions}
 
     # Process each active subscriber
     for sub in unique_subs:
@@ -306,8 +317,12 @@ def sync_trades_for_strategy(strategy, db):
                     mt5.order_send(close_request)
             continue
 
-        # Get copier open positions
+        # Get copier open positions with connection guard
         copier_positions = mt5.positions_get()
+        if copier_positions is None:
+            err = mt5.last_error()
+            print(f"{Fore.YELLOW}[Copier Position Error] Failed to read #{copier_login} positions: {err}. Skipping sub.{Style.RESET_ALL}")
+            continue
 
         # Save live snapshot distinguishing AlphaSync vs Manual trades
         try:
@@ -315,7 +330,7 @@ def sync_trades_for_strategy(strategy, db):
                 pos_docs = []
                 if copier_positions:
                     for cp in copier_positions:
-                        is_async = bool(cp.comment and "ASYNC_" in cp.comment)
+                        is_async = bool(cp.comment and ("ASYNC_" in cp.comment or "AS_" in cp.comment))
                         pos_docs.append({
                             "ticket": int(cp.ticket),
                             "symbol": str(cp.symbol),
@@ -364,28 +379,71 @@ def sync_trades_for_strategy(strategy, db):
         except Exception:
             pass
 
-        copied_master_tickets = set()
-        copier_pos_by_master_ticket = {}
+        strat_magic = get_strategy_magic(strategy_id)
+        strat_tag = str(strategy_id)[-4:]
 
+        # Query open tradelogs for THIS specific strategy and copier
+        strategy_open_logs = list(db.tradelogs.find({
+            "strategyId": strategy_id,
+            "copierUserId": copier_user_id,
+            "status": 'OPEN'
+        }))
+
+        copier_live_positions_by_ticket = {p.ticket: p for p in copier_positions} if copier_positions else {}
+
+        copied_master_tickets = set()
+        strategy_copier_pos_by_master_ticket = {}
+
+        # 1. Match from live database logs for this strategy
+        for log in strategy_open_logs:
+            m_t = log.get('masterTicket')
+            c_t = log.get('copierTicket')
+            if m_t and c_t and c_t in copier_live_positions_by_ticket:
+                copied_master_tickets.add(int(m_t))
+                strategy_copier_pos_by_master_ticket[int(m_t)] = copier_live_positions_by_ticket[c_t]
+
+        # 2. Match from position comments & magic numbers (for unlogged live positions or recovery)
         if copier_positions:
             for c_pos in copier_positions:
-                if c_pos.comment and "ASYNC_" in c_pos.comment:
-                    try:
-                        import re
-                        parts = c_pos.comment.split("ASYNC_")
-                        if len(parts) > 1:
-                            m_match = re.search(r'\d+', parts[1])
+                is_our_strategy = False
+                m_ticket = None
+
+                # Check unique strategy magic number
+                if c_pos.magic == strat_magic:
+                    is_our_strategy = True
+
+                # Check comment tag (e.g. AS_c63b_527438097)
+                if c_pos.comment:
+                    if f"AS_{strat_tag}_" in c_pos.comment:
+                        is_our_strategy = True
+                        try:
+                            import re
+                            m_match = re.search(r'\d+', c_pos.comment.split(f"AS_{strat_tag}_")[1])
                             if m_match:
                                 m_ticket = int(m_match.group(0))
-                                copied_master_tickets.add(m_ticket)
-                                copier_pos_by_master_ticket[m_ticket] = c_pos
-                    except Exception:
-                        pass
+                        except Exception:
+                            pass
+                    elif "ASYNC_" in c_pos.comment:
+                        # Legacy format: only claim if this ticket is in master positions or strategy logs
+                        try:
+                            import re
+                            m_match = re.search(r'\d+', c_pos.comment.split("ASYNC_")[1])
+                            if m_match:
+                                cand_m_ticket = int(m_match.group(0))
+                                if cand_m_ticket in {l.get('masterTicket') for l in strategy_open_logs} or cand_m_ticket in master_positions_map:
+                                    is_our_strategy = True
+                                    m_ticket = cand_m_ticket
+                        except Exception:
+                            pass
 
-        # 2. Check for Master Closes -> Close matching copier positions
-        for m_ticket, c_pos in copier_pos_by_master_ticket.items():
+                if is_our_strategy and m_ticket:
+                    copied_master_tickets.add(m_ticket)
+                    strategy_copier_pos_by_master_ticket[m_ticket] = c_pos
+
+        # 2. Check for Master Closes -> Close matching copier positions ONLY for this strategy
+        for m_ticket, c_pos in strategy_copier_pos_by_master_ticket.items():
             if m_ticket not in master_positions_map:
-                # Master position has closed! Close copier position
+                # Master position has closed for THIS strategy! Close copier position
                 tick = mt5.symbol_info_tick(c_pos.symbol)
                 if tick:
                     close_type = mt5.ORDER_TYPE_SELL if c_pos.type == 0 else mt5.ORDER_TYPE_BUY
@@ -398,8 +456,8 @@ def sync_trades_for_strategy(strategy, db):
                         "type": close_type,
                         "price": close_price,
                         "deviation": 20,
-                        "magic": 999111,
-                        "comment": f"CLOSED_M{m_ticket}",
+                        "magic": strat_magic,
+                        "comment": f"CL_{strat_tag}_{m_ticket}",
                         "type_time": mt5.ORDER_TIME_GTC,
                         "type_filling": get_symbol_filling_mode(c_pos.symbol),
                     }
@@ -412,7 +470,7 @@ def sync_trades_for_strategy(strategy, db):
                             res = mt5.order_send(close_request)
 
                     if res and res.retcode == mt5.TRADE_RETCODE_DONE:
-                        print(f"{Fore.MAGENTA}[Copier Closed] Master #{m_ticket} closed -> Copier #{c_pos.ticket} ({c_pos.symbol}) closed successfully.{Style.RESET_ALL}")
+                        print(f"{Fore.MAGENTA}[Copier Closed] Strategy {trader_name} (#{strategy_id}) Master #{m_ticket} closed -> Copier #{c_pos.ticket} ({c_pos.symbol}) closed successfully.{Style.RESET_ALL}")
                         time.sleep(0.3)
                         deals = mt5.history_deals_get(position=c_pos.ticket)
                         real_close_price = getattr(res, 'price', close_price)
@@ -425,7 +483,12 @@ def sync_trades_for_strategy(strategy, db):
                                     break
                         try:
                             db.tradelogs.update_one(
-                                {"masterTicket": int(m_ticket), "copierUserId": sub.get('copierUserId'), "status": 'OPEN'},
+                                {
+                                    "masterTicket": int(m_ticket), 
+                                    "strategyId": strategy_id, 
+                                    "copierUserId": sub.get('copierUserId'), 
+                                    "status": 'OPEN'
+                                },
                                 {"$set": {
                                     "status": 'CLOSED',
                                     "openPrice": float(c_pos.price_open),
@@ -439,10 +502,11 @@ def sync_trades_for_strategy(strategy, db):
                         except Exception as log_err:
                             pass
 
-        # 2.5. Reconcile any open DB logs that closed on broker (e.g. via TP, SL, or manual close)
+        # 2.5. Reconcile any open DB logs for THIS strategy that closed on broker (e.g. via TP, SL, or manual close)
         try:
             copier_live_tickets = {p.ticket for p in copier_positions} if copier_positions else set()
             open_db_logs = list(db.tradelogs.find({
+                "strategyId": strategy_id,
                 "copierUserId": sub.get('copierUserId'),
                 "status": 'OPEN'
             }))
@@ -508,8 +572,8 @@ def sync_trades_for_strategy(strategy, db):
                         "sl": float(m_pos.sl) if m_pos.sl else 0.0,
                         "tp": float(m_pos.tp) if m_pos.tp else 0.0,
                         "deviation": 20,
-                        "magic": 999111,
-                        "comment": f"ASYNC_{m_ticket}",
+                        "magic": strat_magic,
+                        "comment": f"AS_{strat_tag}_{m_ticket}",
                         "type_time": mt5.ORDER_TIME_GTC,
                         "type_filling": get_symbol_filling_mode(m_pos.symbol),
                     }
@@ -530,6 +594,15 @@ def sync_trades_for_strategy(strategy, db):
                         p_check = mt5.positions_get(ticket=copier_ticket)
                         if p_check and len(p_check) > 0 and p_check[0].price_open > 0:
                             exec_price = float(p_check[0].price_open)
+                            copier_ticket = p_check[0].ticket
+                        else:
+                            live_c_pos = mt5.positions_get(symbol=m_pos.symbol)
+                            if live_c_pos:
+                                for lp in live_c_pos:
+                                    if lp.magic == strat_magic:
+                                        copier_ticket = lp.ticket
+                                        exec_price = float(lp.price_open)
+                                        break
 
                         print(f"{Fore.GREEN}[Trade Mirrored] Master #{m_ticket} ({m_pos.symbol} {'BUY' if m_pos.type == 0 else 'SELL'}) -> Copier #{copier_login} executed {lot} lots at {exec_price}{Style.RESET_ALL}")
                         try:

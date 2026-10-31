@@ -72,7 +72,7 @@ function SignupForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form action="javascript:void(0);" onSubmit={handleSubmit} method="post" className="space-y-5">
         {/* Account Role Selector */}
         <div>
           <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-2">
@@ -204,6 +204,24 @@ function SignupForm() {
 }
 
 export default function SignupPage() {
+  const router = useRouter();
+  const { user, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace('/dashboard');
+    }
+  }, [user, isLoading, router]);
+
+  // If loading session or already authenticated, display loader while redirecting
+  if (isLoading || user) {
+    return (
+      <div className="min-h-screen surface-base flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--profit)] animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen surface-base text-theme-primary flex flex-col justify-between p-4 sm:p-8 font-sans">
       {/* Top Header */}

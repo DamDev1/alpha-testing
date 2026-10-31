@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 import {
   Zap,
   TrendingUp,
@@ -16,6 +17,9 @@ import {
 } from 'lucide-react';
 
 export default function LandingPage() {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const isLoggedIn = !isLoading && (isAuthenticated || !!user);
+
   return (
     <div className="min-h-screen flex flex-col surface-base text-theme-primary font-sans">
       
@@ -32,18 +36,30 @@ export default function LandingPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="px-4 py-2 text-sm font-semibold text-theme-secondary hover:text-theme-primary transition-colors"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/signup"
-              className="px-5 py-2.5 rounded-xl btn-cta text-sm font-bold shadow-md"
-            >
-              Get Started
-            </Link>
+            {isLoggedIn ? (
+              <Link
+                href="/dashboard"
+                className="px-5 py-2.5 rounded-xl btn-cta text-sm font-bold shadow-md flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              >
+                <span>Go to Dashboard</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="px-4 py-2 text-sm font-semibold text-theme-secondary hover:text-theme-primary transition-colors"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/signup"
+                  className="px-5 py-2.5 rounded-xl btn-cta text-sm font-bold shadow-md"
+                >
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -69,21 +85,33 @@ export default function LandingPage() {
 
           {/* Dual CTA */}
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/signup?role=COPIER"
-              className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
-            >
-              <Copy className="w-4.5 h-4.5" />
-              I Want to Copy Trades
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/signup?role=TRADER"
-              className="w-full sm:w-auto px-8 py-4 rounded-2xl surface-card text-sm font-bold text-theme-primary shadow-lg flex items-center justify-center gap-2 hover:border-[var(--profit)] transition-all"
-            >
-              <TrendingUp className="w-4.5 h-4.5 text-profit" />
-              I'm a Trader — Earn Money
-            </Link>
+            {isLoggedIn ? (
+              <Link
+                href="/dashboard"
+                className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+              >
+                Go to Dashboard
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/signup?role=COPIER"
+                  className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+                >
+                  <Copy className="w-4.5 h-4.5" />
+                  I Want to Copy Trades
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/signup?role=TRADER"
+                  className="w-full sm:w-auto px-8 py-4 rounded-2xl surface-card text-sm font-bold text-theme-primary shadow-lg flex items-center justify-center gap-2 hover:border-[var(--profit)] transition-all"
+                >
+                  <TrendingUp className="w-4.5 h-4.5 text-profit" />
+                  I'm a Trader — Earn Money
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -227,13 +255,23 @@ export default function LandingPage() {
             Join AlphaSync today. Whether you want to copy trades or earn from your skills — we've got you covered.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/signup"
-              className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
-            >
-              Create Free Account
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            {isLoggedIn ? (
+              <Link
+                href="/dashboard"
+                className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+              >
+                Go to Dashboard
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <Link
+                href="/signup"
+                className="w-full sm:w-auto px-8 py-4 rounded-2xl btn-cta text-sm font-bold shadow-xl flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+              >
+                Create Free Account
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
           </div>
         </div>
       </section>

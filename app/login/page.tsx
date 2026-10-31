@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -8,12 +8,18 @@ import { ArrowLeft, Activity, AlertCircle, Lock, Mail } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, user, isLoading } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace('/dashboard');
+    }
+  }, [user, isLoading, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +40,15 @@ export default function LoginPage() {
 
     router.push('/dashboard');
   };
+
+  // If loading session or already authenticated, display loader while redirecting
+  if (isLoading || user) {
+    return (
+      <div className="min-h-screen surface-base flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--profit)] animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen surface-base text-theme-primary flex flex-col justify-between p-4 sm:p-8 font-sans">
@@ -87,7 +102,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form action="javascript:void(0);" onSubmit={handleSubmit} method="post" className="space-y-4">
             <div>
               <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1">
                 Email Address
