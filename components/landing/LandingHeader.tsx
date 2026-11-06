@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { Activity, Sun, Moon, ArrowRight } from 'lucide-react';
 
+import { Button } from '@/components/ui';
+
 interface LandingHeaderProps {
   theme: 'dark' | 'light';
   toggleTheme: () => void;
@@ -32,7 +34,6 @@ export default function LandingHeader({ theme, toggleTheme }: LandingHeaderProps
           </div>
         </Link>
 
-        {/* Section Links */}
         <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-theme-secondary">
           <a href="#how-it-works" className="hover:text-theme-primary transition-colors">
             How It Works
@@ -67,27 +68,32 @@ export default function LandingHeader({ theme, toggleTheme }: LandingHeaderProps
           </button>
 
           {isAuthenticated && user ? (
-            <Link
-              href="/terminal"
-              className="px-4 py-2 rounded-xl btn-cta text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
-            >
-              Open Terminal
-              <ArrowRight className="w-3.5 h-3.5" />
+            <Link href="/dashboard">
+              <Button
+                variant="primary"
+                size="sm"
+                iconPosition="right"
+                icon={<ArrowRight className="w-3.5 h-3.5" />}
+              >
+                Go to Dashboard
+              </Button>
             </Link>
           ) : (
             <div className="flex items-center gap-2">
-              <Link
-                href="/login"
-                className="px-3.5 py-2 text-xs font-semibold text-theme-secondary hover:text-theme-primary transition-colors"
-              >
-                Sign In
+              <Link href="/login">
+                <Button variant="ghost" size="sm">
+                  Sign In
+                </Button>
               </Link>
-              <Link
-                href="/terminal"
-                className="px-4 py-2 rounded-xl btn-cta text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
-              >
-                Launch App
-                <ArrowRight className="w-3.5 h-3.5" />
+              <Link href="/dashboard">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  iconPosition="right"
+                  icon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  Launch App
+                </Button>
               </Link>
             </div>
           )}

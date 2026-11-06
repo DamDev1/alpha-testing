@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTrading } from '@/context/TradingContext';
 import { CopyNotification } from '@/types';
+import { Badge, Button } from '@/components/ui';
 import {
   X,
   Bell,
@@ -125,9 +126,9 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-theme-primary">Replication Feed</h3>
                 {unreadCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--profit)] text-black font-mono-nums">
+                  <Badge variant="profit" size="xs">
                     {unreadCount} new
-                  </span>
+                  </Badge>
                 )}
               </div>
               <p className="text-[11px] text-theme-muted">Real-time MT5 bridge execution logs</p>
@@ -165,8 +166,9 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
         {/* ── STATUS & TEST ACTION BAR ── */}
         <div className="px-5 py-3 border-b border-theme-subtle bg-black/20 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[11px] text-theme-secondary font-mono-nums">
-            <span className="w-2 h-2 rounded-full bg-[var(--profit)] animate-pulse" />
-            <span className="text-profit font-semibold">MT5 Engine Live</span>
+            <Badge variant="profit" pulse size="xs">
+              MT5 Engine Live
+            </Badge>
             <span className="text-theme-muted">· 14ms latency</span>
           </div>
 
@@ -209,13 +211,15 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
                   Live trade replications from your subscribed traders will stream here automatically.
                 </p>
               </div>
-              <button
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => simulateIncomingMasterTrade()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold btn-primary cursor-pointer mt-2"
+                icon={<Zap className="w-3.5 h-3.5 fill-black" />}
+                className="mt-2"
               >
-                <Zap className="w-3.5 h-3.5 fill-black" />
-                <span>Simulate Master Trade</span>
-              </button>
+                Simulate Master Trade
+              </Button>
             </div>
           ) : (
             filteredNotifications.map((notif) => {
@@ -296,12 +300,13 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
             <Server className="w-3.5 h-3.5 text-cyan" />
             <span>Bridge EA v4.8 Active</span>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={onClose}
-            className="px-3 py-1 rounded-lg surface-elevated hover:text-theme-primary text-theme-secondary cursor-pointer"
           >
             Close Feed
-          </button>
+          </Button>
         </div>
       </div>
     </div>

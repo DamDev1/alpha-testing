@@ -11,6 +11,7 @@ import {
   Server,
   Layers
 } from 'lucide-react';
+import { Button, Badge } from '@/components/ui';
 
 export default function HeroSection() {
   return (
@@ -18,9 +19,10 @@ export default function HeroSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         
         {/* Top Tag */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono-nums font-bold badge-profit mb-6">
-          <Activity className="w-3.5 h-3.5" />
-          <span>MT5 MULTI-BROKER CLOUD ENGINE • SETTLED VIA FLUTTERWAVE</span>
+        <div className="mb-6">
+          <Badge variant="profit" pulse size="sm">
+            MT5 MULTI-BROKER CLOUD ENGINE • SETTLED VIA FLUTTERWAVE
+          </Badge>
         </div>
 
         {/* Hero Title & Pitch */}
@@ -38,20 +40,25 @@ export default function HeroSection() {
 
           {/* Action CTAs */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-3">
-            <Link
-              href="/terminal"
-              className="px-6 py-3.5 rounded-xl btn-cta text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2"
-            >
-              <Zap className="w-4 h-4 fill-current" />
-              Explore Signal Marketplace
+            <Link href="/browse-traders">
+              <Button
+                variant="primary"
+                size="lg"
+                icon={<Zap className="w-4 h-4 fill-current" />}
+              >
+                Explore Signal Marketplace
+              </Button>
             </Link>
 
-            <Link
-              href="/signup"
-              className="px-6 py-3.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:border-[var(--border-focus)] transition-all flex items-center justify-center gap-2"
-            >
-              Start Earning as Master Trader (80% Payout)
-              <ArrowRight className="w-4 h-4" />
+            <Link href="/signup">
+              <Button
+                variant="secondary"
+                size="lg"
+                iconPosition="right"
+                icon={<ArrowRight className="w-4 h-4" />}
+              >
+                Start Earning as Master Trader (80% Payout)
+              </Button>
             </Link>
           </div>
         </div>

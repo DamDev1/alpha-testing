@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { Card, Badge } from '@/components/ui';
 import {
   Zap,
   TrendingUp,
@@ -68,9 +69,10 @@ export default function LandingPage() {
       <section className="pt-32 sm:pt-40 pb-20 sm:pb-28 px-4 sm:px-6 max-w-6xl mx-auto w-full">
         <div className="text-center max-w-3xl mx-auto animate-fade-in-up">
           {/* Status badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full surface-glass text-xs font-semibold text-theme-secondary mb-8">
-            <span className="w-2 h-2 rounded-full bg-[var(--profit)] animate-pulse" />
-            MT5 Copy Trading Platform
+          <div className="mb-8 flex justify-center">
+            <Badge variant="profit" pulse size="md">
+              MT5 Copy Trading Platform
+            </Badge>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.1] text-theme-primary">
@@ -151,10 +153,9 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16">
             {/* Copy Trader Side */}
             <div className="space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl badge-profit text-xs font-bold">
-                <Copy className="w-3.5 h-3.5" />
+              <Badge variant="profit" icon={<Copy className="w-3.5 h-3.5" />}>
                 FOR COPY TRADERS
-              </div>
+              </Badge>
 
               <div className="space-y-4">
                 <StepCard
@@ -180,10 +181,9 @@ export default function LandingPage() {
 
             {/* Real Trader Side */}
             <div className="space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl badge-cyan text-xs font-bold">
-                <TrendingUp className="w-3.5 h-3.5" />
+              <Badge variant="cyan" icon={<TrendingUp className="w-3.5 h-3.5" />}>
                 FOR REAL TRADERS
-              </div>
+              </Badge>
 
               <div className="space-y-4">
                 <StepCard
@@ -310,7 +310,7 @@ function StepCard({
   variant?: 'green' | 'cyan';
 }) {
   return (
-    <div className="flex items-start gap-4 p-5 rounded-2xl surface-card hover:border-[var(--border-focus)] transition-all group">
+    <Card hoverable padding="sm" className="flex items-start gap-4 group">
       <div
         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
           variant === 'cyan' ? 'badge-cyan' : 'badge-profit'
@@ -325,7 +325,7 @@ function StepCard({
         </div>
         <p className="text-xs text-theme-muted leading-relaxed">{description}</p>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -340,12 +340,12 @@ function SecurityCard({
   description: string;
 }) {
   return (
-    <div className="p-6 rounded-2xl surface-card text-center hover:border-[var(--border-focus)] transition-all">
+    <Card hoverable padding="md" className="text-center">
       <div className="w-12 h-12 rounded-2xl badge-profit flex items-center justify-center mx-auto mb-4">
         {icon}
       </div>
       <h3 className="text-sm font-bold text-theme-primary mb-2">{title}</h3>
       <p className="text-xs text-theme-muted leading-relaxed">{description}</p>
-    </div>
+    </Card>
   );
 }

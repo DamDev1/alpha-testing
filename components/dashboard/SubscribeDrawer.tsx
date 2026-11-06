@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, LotSizingMode } from '@/types';
 import { useCopierAccounts } from '@/lib/queries';
+import { Button, Input, Card, Badge } from '@/components/ui';
 import {
   X,
   Lock,
@@ -405,25 +406,18 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
                 {/* Flutterwave Payment Button */}
                 <div className="pt-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={handleFlutterwaveCheckout}
                     disabled={paying || isFullCapacity}
-                    className="w-full py-4 rounded-xl btn-cta text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                    isLoading={paying}
+                    icon={!paying ? <Lock className="w-4 h-4" /> : undefined}
+                    className="w-full"
                   >
-                    {paying ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        Authorizing Flutterwave Checkout...
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        Pay ${strategy.monthlyPrice} with Flutterwave
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
+                    Pay ${strategy.monthlyPrice} with Flutterwave
+                  </Button>
                 </div>
               </div>
             )}
@@ -680,36 +674,31 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
                 {/* Step 2 Actions */}
                 <div className="pt-2 flex items-center justify-between gap-3">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setErrorMsg('');
                       setStep(1);
                     }}
-                    className="py-2.5 px-3 rounded-xl surface-elevated text-xs font-semibold text-theme-muted hover:text-theme-primary flex items-center gap-1 cursor-pointer"
+                    icon={<ChevronLeft className="w-4 h-4" />}
                   >
-                    <ChevronLeft className="w-4 h-4" />
                     Back
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="md"
                     onClick={handleCompleteSubscription}
                     disabled={linking || !server.trim() || !login.trim() || !password.trim()}
-                    className="flex-1 py-3 px-5 rounded-xl btn-cta text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                    isLoading={linking}
+                    icon={!linking ? <Zap className="w-3.5 h-3.5" /> : undefined}
+                    className="flex-1"
                   >
-                    {linking ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        Verifying MT5 Execution...
-                      </>
-                    ) : (
-                      <>
-                        <Zap className="w-3.5 h-3.5" />
-                        Complete Link & Start Copying
-                      </>
-                    )}
-                  </button>
+                    Complete Link & Start Copying
+                  </Button>
                 </div>
 
               </div>

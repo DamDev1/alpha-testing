@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTradeHistory } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { Button, Card, Badge, Spinner } from '@/components/ui';
 import {
   Clock,
   TrendingUp,
@@ -93,14 +94,15 @@ export default function TradeHistoryPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={() => refetch()}
-              disabled={refreshing}
-              className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer"
+              isLoading={refreshing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-profit' : ''}`} />
-              <span className="hidden sm:inline">{refreshing ? 'Syncing...' : 'Refresh'}</span>
-            </button>
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
             <Link
               href="/live-trades"
               className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-profit border border-profit/30 flex items-center gap-1.5 transition-colors"
@@ -113,7 +115,7 @@ export default function TradeHistoryPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER & TOTAL METRICS ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
@@ -159,7 +161,7 @@ export default function TradeHistoryPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* ── SEARCH & FILTER CONTROLS ── */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -191,13 +193,13 @@ export default function TradeHistoryPage() {
           </div>
 
           {/* ── HISTORY TABLE ── */}
-          <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
+          <Card className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
               <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
                 <span>Completed Deals</span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
+                <Badge variant="profit" size="xs">
                   {filtered.length}
-                </span>
+                </Badge>
               </h3>
               <p className="text-xs text-theme-muted">
                 Showing {filtered.length} of {history.length} total closed orders
@@ -206,7 +208,7 @@ export default function TradeHistoryPage() {
 
             {loading ? (
               <div className="py-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3">
-                <RefreshCw className="w-5 h-5 animate-spin text-profit" />
+                <Spinner variant="profit" size="md" />
                 <span>Loading trade history...</span>
               </div>
             ) : filtered.length > 0 ? (
@@ -247,13 +249,12 @@ export default function TradeHistoryPage() {
                           <td className="py-3 font-bold text-theme-primary font-sans">{h.traderName || 'Master Trader'}</td>
                           <td className="py-3 font-extrabold text-theme-primary">{h.symbol}</td>
                           <td className="py-3">
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                h.type === 'BUY' ? 'badge-profit' : 'badge-loss'
-                              }`}
+                            <Badge
+                              variant={h.type === 'BUY' ? 'profit' : 'loss'}
+                              size="xs"
                             >
                               {h.type}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="py-3 text-theme-primary">{h.lots}</td>
                           <td className="py-3 text-theme-muted">{h.openPrice}</td>
@@ -271,7 +272,7 @@ export default function TradeHistoryPage() {
                 </table>
               </div>
             ) : history.length === 0 ? (
-              <div className="text-center py-14 surface-elevated rounded-2xl text-xs text-theme-muted space-y-3">
+              <Card className="text-center py-14 space-y-3">
                 <Clock className="w-10 h-10 text-theme-muted mx-auto opacity-40" />
                 <h4 className="font-bold text-sm text-theme-primary">No Completed Deals Yet</h4>
                 <p className="text-xs text-theme-muted max-w-sm mx-auto leading-relaxed">
@@ -292,17 +293,17 @@ export default function TradeHistoryPage() {
                     <span>Browse Traders</span>
                   </Link>
                 </div>
-              </div>
+              </Card>
             ) : (
-              <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-2">
+              <Card className="text-center py-12 space-y-2">
                 <Search className="w-8 h-8 text-theme-muted mx-auto opacity-40" />
                 <p className="font-bold text-sm text-theme-primary">No Matching History</p>
                 <p className="text-xs text-theme-muted max-w-sm mx-auto">
                   No completed trades match your search query or symbol filter. Try clearing your filters.
                 </p>
-              </div>
+              </Card>
             )}
-          </div>
+          </Card>
         </div>
       </main>
     </div>

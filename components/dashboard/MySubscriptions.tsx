@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useTrading } from '@/context/TradingContext';
 import { Subscription, LotSizingMode } from '@/types';
+import { Button, Card, Badge, Modal, ModalFooter, Input } from '@/components/ui';
 import {
   DollarSign,
   Calendar,
@@ -69,22 +70,22 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
             Manage your active copy trading subscriptions, risk controls, and linked MT5 terminals.
           </p>
         </div>
-        <button
+        <Button
           onClick={onBrowseTraders}
-          className="px-4 py-2.5 rounded-xl btn-cta text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md shrink-0"
+          leftIcon={<Zap className="w-4 h-4" />}
+          className="shrink-0"
         >
-          <Zap className="w-4 h-4" />
           Browse More Traders
-        </button>
+        </Button>
       </div>
 
       {/* Active Subscriptions List */}
       <div className="space-y-4">
         <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
           <span>Active Subscriptions</span>
-          <span className="px-2 py-0.5 rounded-full text-xs font-bold font-mono-nums badge-profit">
+          <Badge variant="profit" size="xs">
             {activeSubs.length}
-          </span>
+          </Badge>
         </h2>
 
         {activeSubs.length > 0 ? (
@@ -92,9 +93,10 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
             {activeSubs.map((sub) => {
               const isProportional = sub.lotSizingMode !== 'FIXED';
               return (
-                <div
+                <Card
                   key={sub.id}
-                  className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--border-focus)] transition-all"
+                  hoverable
+                  padding="md"
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-theme-subtle">
                     {/* Trader Info */}
@@ -107,9 +109,9 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
                           <span className="text-base font-bold text-theme-primary">
                             {sub.traderName}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-nums badge-profit">
+                          <Badge variant="profit" size="xs">
                             ACTIVE
-                          </span>
+                          </Badge>
                         </div>
                         <span className="text-xs text-theme-muted block mt-0.5">
                           {sub.strategyTitle}
@@ -203,7 +205,7 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
                       </button>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -261,162 +263,134 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
       )}
 
       {/* ── ADJUST RISK SETTINGS MODAL ── */}
-      {editingSub && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--bg-overlay)] backdrop-blur-md animate-fade-in">
-          <div className="surface-card rounded-3xl w-full max-w-md p-6 border border-theme-subtle shadow-2xl space-y-5 animate-fade-in-up text-xs">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
-              <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-profit" />
-                <h3 className="text-sm font-bold text-theme-primary">
-                  Adjust Risk & Lot Sizing
-                </h3>
+      <Modal
+        isOpen={!!editingSub}
+        onClose={() => setEditingSub(null)}
+        title="Adjust Risk & Lot Sizing"
+        description={editingSub ? `Updating risk parameters for ${editingSub.traderName}. Changes take effect on next replicated order.` : undefined}
+      >
+        <div className="space-y-4 py-2 text-xs">
+          {/* Mode Switcher */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setEditMode('PROPORTIONAL')}
+              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                editMode === 'PROPORTIONAL'
+                  ? 'badge-profit border-profit font-bold'
+                  : 'surface-elevated border-theme-subtle text-theme-muted'
+              }`}
+            >
+              <span className="block font-bold text-theme-primary">Proportional Auto-Scale</span>
+              <span className="text-[10px] text-theme-muted">Scale by balance</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEditMode('FIXED')}
+              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                editMode === 'FIXED'
+                  ? 'badge-profit border-profit font-bold'
+                  : 'surface-elevated border-theme-subtle text-theme-muted'
+              }`}
+            >
+              <span className="block font-bold text-theme-primary">Fixed Lot</span>
+              <span className="text-[10px] text-theme-muted">Same lot per trade</span>
+            </button>
+          </div>
+
+          {/* Parameters */}
+          {editMode === 'PROPORTIONAL' ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-theme-muted">Multiplier:</span>
+                <span className="font-bold font-mono-nums text-theme-primary">{editMultiplier}x</span>
               </div>
-              <button
-                onClick={() => setEditingSub(null)}
-                className="p-1 rounded-lg surface-elevated text-theme-muted hover:text-theme-primary cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-theme-muted">
-              Updating risk parameters for <strong className="text-theme-primary">{editingSub.traderName}</strong>. Changes take effect on next replicated order.
-            </p>
-
-            {/* Mode Switcher */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setEditMode('PROPORTIONAL')}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  editMode === 'PROPORTIONAL'
-                    ? 'badge-profit border-profit font-bold'
-                    : 'surface-elevated border-theme-subtle text-theme-muted'
-                }`}
-              >
-                <span className="block font-bold text-theme-primary">Proportional Auto-Scale</span>
-                <span className="text-[10px] text-theme-muted">Scale by balance</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setEditMode('FIXED')}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  editMode === 'FIXED'
-                    ? 'badge-profit border-profit font-bold'
-                    : 'surface-elevated border-theme-subtle text-theme-muted'
-                }`}
-              >
-                <span className="block font-bold text-theme-primary">Fixed Lot</span>
-                <span className="text-[10px] text-theme-muted">Same lot per trade</span>
-              </button>
-            </div>
-
-            {/* Parameters */}
-            {editMode === 'PROPORTIONAL' ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-theme-muted">Multiplier:</span>
-                  <span className="font-bold font-mono-nums text-theme-primary">{editMultiplier}x</span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {[0.5, 1.0, 1.5, 2.0].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setEditMultiplier(m)}
-                      className={`py-1.5 rounded-lg border font-mono-nums font-bold text-center cursor-pointer ${
-                        editMultiplier === m
-                          ? 'border-profit badge-profit'
-                          : 'surface-elevated border-theme-subtle text-theme-muted'
-                      }`}
-                    >
-                      {m}x
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-theme-muted">Fixed Lot:</span>
-                  <span className="font-bold font-mono-nums text-theme-primary">{editFixedLot} Lots</span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {[0.01, 0.05, 0.10, 0.25].map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => setEditFixedLot(l)}
-                      className={`py-1.5 rounded-lg border font-mono-nums font-bold text-center cursor-pointer ${
-                        editFixedLot === l
-                          ? 'border-profit badge-profit'
-                          : 'surface-elevated border-theme-subtle text-theme-muted'
-                      }`}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Equity Stop */}
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block">
-                Emergency Equity Stop Floor (USD)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-theme-muted font-bold">$</span>
-                <input
-                  type="number"
-                  value={editEquityStop}
-                  onChange={(e) => setEditEquityStop(Number(e.target.value))}
-                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] font-mono-nums text-theme-primary font-bold focus:outline-none focus:border-[var(--border-focus)]"
-                />
+              <div className="grid grid-cols-4 gap-2">
+                {[0.5, 1.0, 1.5, 2.0].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setEditMultiplier(m)}
+                    className={`py-1.5 rounded-lg border font-mono-nums font-bold text-center cursor-pointer ${
+                      editMultiplier === m
+                        ? 'border-profit badge-profit'
+                        : 'surface-elevated border-theme-subtle text-theme-muted'
+                    }`}
+                  >
+                    {m}x
+                  </button>
+                ))}
               </div>
             </div>
-
-            {/* Max Concurrent Trades */}
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block">
-                Max Concurrent Open Trades
-              </label>
-              <select
-                value={editMaxTrades}
-                onChange={(e) => setEditMaxTrades(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-theme-primary focus:outline-none focus:border-[var(--border-focus)] cursor-pointer"
-              >
-                <option value={1}>1 Trade Max</option>
-                <option value={2}>2 Trades Max</option>
-                <option value={3}>3 Trades (Recommended)</option>
-                <option value={5}>5 Trades</option>
-                <option value={99}>Unlimited</option>
-              </select>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-theme-muted">Fixed Lot:</span>
+                <span className="font-bold font-mono-nums text-theme-primary">{editFixedLot} Lots</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[0.01, 0.05, 0.10, 0.25].map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setEditFixedLot(l)}
+                    className={`py-1.5 rounded-lg border font-mono-nums font-bold text-center cursor-pointer ${
+                      editFixedLot === l
+                        ? 'border-profit badge-profit'
+                        : 'surface-elevated border-theme-subtle text-theme-muted'
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
             </div>
+          )}
 
-            {/* Actions */}
-            <div className="pt-3 flex gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setEditingSub(null)}
-                className="px-4 py-2 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary cursor-pointer font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveRiskSettings}
-                className="px-5 py-2 rounded-xl btn-cta text-xs font-bold cursor-pointer shadow-md"
-              >
-                Save Settings
-              </button>
-            </div>
+          {/* Equity Stop */}
+          <Input
+            label="Emergency Equity Stop Floor (USD)"
+            type="number"
+            value={editEquityStop}
+            onChange={(e) => setEditEquityStop(Number(e.target.value))}
+          />
 
+          {/* Max Concurrent Trades */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block">
+              Max Concurrent Open Trades
+            </label>
+            <select
+              value={editMaxTrades}
+              onChange={(e) => setEditMaxTrades(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-theme-primary focus:outline-none focus:border-[var(--border-focus)] cursor-pointer"
+            >
+              <option value={1}>1 Trade Max</option>
+              <option value={2}>2 Trades Max</option>
+              <option value={3}>3 Trades (Recommended)</option>
+              <option value={5}>5 Trades</option>
+              <option value={99}>Unlimited</option>
+            </select>
           </div>
         </div>
-      )}
+
+        <ModalFooter>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setEditingSub(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleSaveRiskSettings}
+          >
+            Save Settings
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

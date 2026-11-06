@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
+import { Card, Badge } from '@/components/ui';
 import {
   TrendingUp,
   DollarSign,
@@ -51,75 +52,71 @@ export default function RealTraderDashboard({ currentTab = 'overview', onTabChan
 
       {/* Quick Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link
-          href="/my-strategy"
-          className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--profit)]/40 transition-colors block group cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-theme-muted mb-2">
-            <span className="text-xs uppercase font-semibold">Monthly Price</span>
-            <DollarSign className="w-4 h-4 text-profit" />
-          </div>
-          <span className="text-2xl font-black font-mono-nums text-theme-primary">
-            ${currentPrice}
-          </span>
-          <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-profit transition-colors">
-            Per subscriber/month &rarr;
-          </span>
+        <Link href="/my-strategy" className="block group cursor-pointer">
+          <Card hoverable padding="md">
+            <div className="flex items-center justify-between text-theme-muted mb-2">
+              <span className="text-xs uppercase font-semibold">Monthly Price</span>
+              <DollarSign className="w-4 h-4 text-profit" />
+            </div>
+            <span className="text-2xl font-black font-mono-nums text-theme-primary">
+              ${currentPrice}
+            </span>
+            <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-profit transition-colors">
+              Per subscriber/month &rarr;
+            </span>
+          </Card>
         </Link>
 
-        <Link
-          href="/my-subscribers"
-          className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--cyan)]/40 transition-colors block group cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-theme-muted mb-2">
-            <span className="text-xs uppercase font-semibold">Active Copiers</span>
-            <Users className="w-4 h-4 text-cyan" />
-          </div>
-          <span className="text-2xl font-black font-mono-nums text-theme-primary">
-            {subscribersCount} <span className="text-sm font-normal text-theme-muted">/ {MAX_COPIER_QUOTA}</span>
-          </span>
-          <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-cyan transition-colors">
-            View subscribers &rarr;
-          </span>
+        <Link href="/my-subscribers" className="block group cursor-pointer">
+          <Card hoverable padding="md">
+            <div className="flex items-center justify-between text-theme-muted mb-2">
+              <span className="text-xs uppercase font-semibold">Active Copiers</span>
+              <Users className="w-4 h-4 text-cyan" />
+            </div>
+            <span className="text-2xl font-black font-mono-nums text-theme-primary">
+              {subscribersCount} <span className="text-sm font-normal text-theme-muted">/ {MAX_COPIER_QUOTA}</span>
+            </span>
+            <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-cyan transition-colors">
+              View subscribers &rarr;
+            </span>
+          </Card>
         </Link>
 
-        <Link
-          href="/earnings"
-          className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--profit)]/40 transition-colors block group cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-theme-muted mb-2">
-            <span className="text-xs uppercase font-semibold">Monthly Earnings</span>
-            <TrendingUp className="w-4 h-4 text-profit" />
-          </div>
-          <span className="text-2xl font-black font-mono-nums text-profit">
-            ${traderShare.toLocaleString()}
-          </span>
-          <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-profit transition-colors">
-            90% payout share &rarr;
-          </span>
+        <Link href="/earnings" className="block group cursor-pointer">
+          <Card hoverable padding="md">
+            <div className="flex items-center justify-between text-theme-muted mb-2">
+              <span className="text-xs uppercase font-semibold">Monthly Earnings</span>
+              <TrendingUp className="w-4 h-4 text-profit" />
+            </div>
+            <span className="text-2xl font-black font-mono-nums text-profit">
+              ${traderShare.toLocaleString()}
+            </span>
+            <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-profit transition-colors">
+              90% payout share &rarr;
+            </span>
+          </Card>
         </Link>
 
-        <Link
-          href="/my-strategy"
-          className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--warning)]/40 transition-colors block group cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-theme-muted mb-2">
-            <span className="text-xs uppercase font-semibold">MT5 Broadcast</span>
-            <Server className="w-4 h-4 text-warning" />
-          </div>
-          <span className="text-base font-bold text-profit flex items-center gap-1.5 mt-1">
-            <span className="w-2 h-2 rounded-full bg-[var(--profit)] animate-pulse" />
-            {myStrategy ? 'Connected' : 'Setup Required'}
-          </span>
-          <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-theme-primary transition-colors">
-            {myStrategy?.mt5Server || 'Configure account &rarr;'}
-          </span>
+        <Link href="/my-strategy" className="block group cursor-pointer">
+          <Card hoverable padding="md">
+            <div className="flex items-center justify-between text-theme-muted mb-2">
+              <span className="text-xs uppercase font-semibold">MT5 Broadcast</span>
+              <Server className="w-4 h-4 text-warning" />
+            </div>
+            <span className="text-base font-bold text-profit flex items-center gap-1.5 mt-1">
+              <span className="w-2 h-2 rounded-full bg-[var(--profit)] animate-pulse" />
+              {myStrategy ? 'Connected' : 'Setup Required'}
+            </span>
+            <span className="text-[11px] text-theme-muted block mt-1 group-hover:text-theme-primary transition-colors">
+              {myStrategy?.mt5Server || 'Configure account &rarr;'}
+            </span>
+          </Card>
         </Link>
       </div>
 
       {/* Active Strategy Card if configured */}
       {myStrategy ? (
-        <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black shrink-0">
               <CheckCircle2 className="w-6 h-6" />
@@ -129,9 +126,9 @@ export default function RealTraderDashboard({ currentTab = 'overview', onTabChan
                 <span className="text-xs uppercase font-extrabold tracking-wider text-profit">
                   Live Master Strategy
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-profit/20 text-profit font-bold">
+                <Badge variant="profit" pulse size="xs">
                   BROADCASTING
-                </span>
+                </Badge>
               </div>
               <h2 className="text-base font-bold text-theme-primary mt-0.5">
                 {myStrategy.strategyTitle}
@@ -151,11 +148,11 @@ export default function RealTraderDashboard({ currentTab = 'overview', onTabChan
               <span>Edit Strategy & Pricing</span>
             </Link>
           </div>
-        </div>
+        </Card>
       ) : null}
 
       {/* How It Works Banner for Real Traders */}
-      <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-gradient-to-r from-[var(--bg-elevated)] to-[var(--bg-surface)]">
+      <Card padding="lg" className="bg-gradient-to-r from-[var(--bg-elevated)] to-[var(--bg-surface)]">
         <h2 className="text-base font-bold text-theme-primary flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-profit" />
           How Master Trading Works on AlphaSync
@@ -201,7 +198,7 @@ export default function RealTraderDashboard({ currentTab = 'overview', onTabChan
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

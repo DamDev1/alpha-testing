@@ -4,18 +4,15 @@ import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { Button, Input, Card, Badge } from '@/components/ui';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Settings,
   User,
   Bell,
-  Shield,
-  Key,
   Save,
   CheckCircle2,
-  Lock,
   Mail,
-  Sliders,
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -62,7 +59,7 @@ export default function SettingsPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex items-center gap-3.5">
+          <Card variant="default" padding="md" className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
               <Settings className="w-5 h-5" />
             </div>
@@ -74,7 +71,7 @@ export default function SettingsPage() {
                 Manage your user profile, copier notifications, and security settings.
               </p>
             </div>
-          </div>
+          </Card>
 
           {saved && (
             <div className="p-4 rounded-xl border border-profit/30 bg-profit/10 text-profit text-xs font-bold flex items-center gap-2">
@@ -84,82 +81,81 @@ export default function SettingsPage() {
           )}
 
           {/* ── FORM ── */}
-          <form onSubmit={handleSave} className="surface-card rounded-2xl p-6 border border-theme-subtle space-y-6">
-            <div className="space-y-4">
-              <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <User className="w-4 h-4 text-profit" />
-                <span>Profile Information</span>
-              </h2>
+          <Card variant="default" padding="lg">
+            <form onSubmit={handleSave} className="space-y-6">
+              <div className="space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <User className="w-4 h-4 text-profit" />
+                  <span>Profile Information</span>
+                </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Full Name</label>
-                  <input
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="Full Name"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)]"
+                    leftIcon={<User className="w-4 h-4" />}
                   />
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Email Address</label>
-                  <input
+                  <Input
+                    label="Email Address"
                     type="email"
                     value={email}
                     disabled
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)]/50 text-xs text-theme-muted cursor-not-allowed"
+                    leftIcon={<Mail className="w-4 h-4" />}
+                    helperText="Email cannot be changed once verified."
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Notification Toggles */}
-            <div className="pt-4 border-t border-theme-subtle space-y-4">
-              <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <Bell className="w-4 h-4 text-cyan" />
-                <span>Notification Preferences</span>
-              </h2>
+              {/* Notification Toggles */}
+              <div className="pt-4 border-t border-theme-subtle space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-cyan" />
+                  <span>Notification Preferences</span>
+                </h2>
 
-              <div className="space-y-3">
-                <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer">
-                  <div>
-                    <span className="text-xs font-bold text-theme-primary block">Real-time Trade Toasts</span>
-                    <span className="text-[11px] text-theme-muted">Display floating toast when a trade is mirrored</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={tradeExecutionToasts}
-                    onChange={(e) => setTradeExecutionToasts(e.target.checked)}
-                    className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
-                  />
-                </label>
+                <div className="space-y-3">
+                  <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
+                    <div>
+                      <span className="text-xs font-bold text-theme-primary block">Real-time Trade Toasts</span>
+                      <span className="text-[11px] text-theme-muted">Display floating toast when a trade is mirrored</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={tradeExecutionToasts}
+                      onChange={(e) => setTradeExecutionToasts(e.target.checked)}
+                      className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
+                    />
+                  </label>
 
-                <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer">
-                  <div>
-                    <span className="text-xs font-bold text-theme-primary block">Email Subscription Alerts</span>
-                    <span className="text-[11px] text-theme-muted">Receive email notification when your subscription renews</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={emailNotifications}
-                    onChange={(e) => setEmailNotifications(e.target.checked)}
-                    className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
-                  />
-                </label>
+                  <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
+                    <div>
+                      <span className="text-xs font-bold text-theme-primary block">Email Subscription Alerts</span>
+                      <span className="text-[11px] text-theme-muted">Receive email notification when your subscription renews</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={emailNotifications}
+                      onChange={(e) => setEmailNotifications(e.target.checked)}
+                      className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
 
-            <div className="pt-4 border-t border-theme-subtle flex items-center justify-end">
-              <button
-                type="submit"
-                className="btn-cta px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                <span>Save Changes</span>
-              </button>
-            </div>
-          </form>
+              <div className="pt-4 border-t border-theme-subtle flex items-center justify-end">
+                <Button
+                  type="submit"
+                  size="md"
+                  leftIcon={<Save className="w-4 h-4" />}
+                >
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          </Card>
         </div>
       </main>
     </div>

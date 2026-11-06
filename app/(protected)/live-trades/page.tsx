@@ -12,6 +12,7 @@ import {
   useSimulateMasterTrade,
 } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { Button, Card, Badge, Modal, ModalFooter, Spinner } from '@/components/ui';
 import {
   Activity,
   ArrowUpRight,
@@ -133,30 +134,32 @@ export default function LiveTradesPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={() => refetch()}
-              disabled={refreshing}
-              className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer"
+              isLoading={refreshing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-profit' : ''}`} />
-              <span className="hidden sm:inline">{refreshing ? 'Updating...' : 'Live Refresh'}</span>
-            </button>
+              <span className="hidden sm:inline">Live Refresh</span>
+            </Button>
 
             {positions.length > 0 && (
-              <button
+              <Button
+                variant="danger"
+                size="xs"
                 onClick={() => setShowPanicModal(true)}
-                className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-loss hover:bg-loss/10 border border-loss/30 transition-colors flex items-center gap-1.5 cursor-pointer"
+                leftIcon={<AlertOctagon className="w-3.5 h-3.5" />}
               >
-                <AlertOctagon className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Close All Positions</span>
-              </button>
+              </Button>
             )}
           </div>
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER & REAL-TIME FLOATING PNL ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
@@ -167,10 +170,9 @@ export default function LiveTradesPage() {
                     <h1 className="text-2xl font-black tracking-tight text-theme-primary">
                       Live Open Trades
                     </h1>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-profit/15 text-profit border border-profit/30 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-profit animate-pulse" />
+                    <Badge variant="profit" pulse size="xs">
                       Live Stream
-                    </span>
+                    </Badge>
                   </div>
                   <p className="text-xs text-theme-muted mt-0.5">
                     Real-time floating trades actively running on your MetaTrader 5 copier accounts.
@@ -213,17 +215,17 @@ export default function LiveTradesPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* ── LIVE TRADES CARD WITH TOGGLE ── */}
-          <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
+          <Card className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-theme-subtle">
               <div>
                 <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
                   <span>Open Positions</span>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
+                  <Badge variant="profit" size="xs">
                     {displayedPositions.length}
-                  </span>
+                  </Badge>
                 </h3>
                 <p className="text-xs text-theme-muted mt-0.5">
                   Positions currently active in the market across all connected copier accounts.
@@ -231,15 +233,15 @@ export default function LiveTradesPage() {
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap">
-                <button
+                <Button
+                  size="sm"
                   onClick={handleSimulateTrade}
-                  disabled={simulating}
-                  className="px-3.5 py-1.5 rounded-xl btn-cta text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  isLoading={simulating}
+                  leftIcon={<Zap className="w-3.5 h-3.5 text-profit" />}
                   title="Simulate master trader opening an order"
                 >
-                  <Zap className={`w-3.5 h-3.5 text-profit ${simulating ? 'animate-spin' : ''}`} />
-                  <span>{simulating ? 'Replicating...' : '⚡ Simulate Master Trade'}</span>
-                </button>
+                  ⚡ Simulate Master Trade
+                </Button>
 
                 {/* Scope Filter Pills */}
                 <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
@@ -279,7 +281,7 @@ export default function LiveTradesPage() {
 
             {loading ? (
               <div className="py-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3">
-                <RefreshCw className="w-5 h-5 animate-spin text-profit" />
+                <Spinner variant="profit" size="md" />
                 <span>Streaming live open positions from MT5...</span>
               </div>
             ) : displayedPositions.length > 0 ? (
@@ -319,13 +321,12 @@ export default function LiveTradesPage() {
                           </td>
                           <td className="py-3 font-extrabold text-theme-primary">{pos.symbol}</td>
                           <td className="py-3">
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                pos.type === 'BUY' ? 'badge-profit' : 'badge-loss'
-                              }`}
+                            <Badge
+                              variant={pos.type === 'BUY' ? 'profit' : 'loss'}
+                              size="xs"
                             >
                               {pos.type}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="py-3 text-theme-primary">{pos.lots}</td>
                           <td className="py-3 text-theme-muted">{pos.openPrice}</td>
@@ -336,13 +337,14 @@ export default function LiveTradesPage() {
                               : `-$${Math.abs(pos.floatingProfit).toFixed(2)}`}
                           </td>
                           <td className="py-3 text-right">
-                            <button
+                            <Button
+                              variant="danger"
+                              size="xs"
                               onClick={() => handleCloseSingleTrade(pos.ticket)}
-                              disabled={closingTicket === pos.ticket}
-                              className="px-2.5 py-1 rounded-lg surface-elevated text-[11px] font-bold text-loss hover:bg-loss/10 border border-loss/20 transition-colors cursor-pointer"
+                              isLoading={closingTicket === pos.ticket}
                             >
-                              {closingTicket === pos.ticket ? 'Closing...' : 'Close'}
-                            </button>
+                              Close
+                            </Button>
                           </td>
                         </tr>
                       );
@@ -376,38 +378,41 @@ export default function LiveTradesPage() {
                 </div>
               </div>
             )}
-          </div>
+          </Card>
         </div>
       </main>
 
       {/* ── PANIC CLOSE MODAL ── */}
-      {showPanicModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="surface-card rounded-2xl border border-loss/40 w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 text-loss">
-              <AlertOctagon className="w-6 h-6 shrink-0" />
-              <h3 className="text-base font-black">Emergency Panic Close All</h3>
-            </div>
-            <p className="text-xs text-theme-secondary leading-relaxed">
-              Are you sure you want to market-close all <strong className="text-theme-primary">{positions.length} open positions</strong> right now? This will send immediate market exit orders to your MT5 terminal.
-            </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                onClick={() => setShowPanicModal(false)}
-                className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handlePanicCloseAll}
-                className="px-4 py-2 rounded-xl bg-loss text-white text-xs font-bold hover:bg-loss/90 cursor-pointer shadow-lg"
-              >
-                Confirm Close All
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showPanicModal}
+        onClose={() => setShowPanicModal(false)}
+        title="Emergency Panic Close All"
+        description={`Are you sure you want to market-close all ${positions.length} open positions right now? This will send immediate market exit orders to your MT5 terminal.`}
+      >
+        <div className="flex items-center gap-3 text-loss py-2">
+          <AlertOctagon className="w-5 h-5 shrink-0" />
+          <span className="text-xs">
+            This will immediately close <strong>{positions.length} active positions</strong>.
+          </span>
         </div>
-      )}
+        <ModalFooter>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowPanicModal(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={handlePanicCloseAll}
+            isLoading={closeAllMutation.isPending}
+          >
+            Confirm Close All
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { Card, Badge } from '@/components/ui';
 import {
   Users,
   DollarSign,
@@ -79,7 +80,7 @@ export default function MySubscribersPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
@@ -110,16 +111,16 @@ export default function MySubscribersPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* ── SUBSCRIBERS TABLE ── */}
-          <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
+          <Card className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
               <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
                 <span>Active Copier List</span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
+                <Badge variant="profit" size="xs">
                   {activeSubs.length}
-                </span>
+                </Badge>
               </h3>
             </div>
 
@@ -156,10 +157,9 @@ export default function MySubscribersPage() {
                           {sub.startDate ? new Date(sub.startDate).toLocaleDateString() : 'N/A'}
                         </td>
                         <td className="py-3 text-right">
-                          <span className="badge-profit px-2 py-0.5 rounded-full text-[10px] font-bold uppercase inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-profit animate-pulse" />
+                          <Badge variant="profit" pulse size="xs">
                             Replicating
-                          </span>
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -167,7 +167,7 @@ export default function MySubscribersPage() {
                 </table>
               </div>
             ) : (
-              <div className="text-center py-12 surface-elevated rounded-xl text-xs text-theme-muted space-y-3">
+              <Card className="text-center py-12 space-y-3">
                 <Users className="w-8 h-8 text-theme-muted mx-auto mb-1" />
                 <p className="font-bold text-sm text-theme-primary">No Active Subscribers Yet</p>
                 <p className="text-xs text-theme-muted max-w-sm mx-auto">
@@ -188,9 +188,9 @@ export default function MySubscribersPage() {
                     <span>View Traders You're Copying</span>
                   </Link>
                 </div>
-              </div>
+              </Card>
             )}
-          </div>
+          </Card>
         </div>
       </main>
     </div>

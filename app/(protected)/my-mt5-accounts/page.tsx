@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useCopierAccounts, queryKeys } from '@/lib/queries';
 import { useQueryClient } from '@tanstack/react-query';
+import { Button, Input, Modal, ModalFooter, Card, Badge, Spinner } from '@/components/ui';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   Server,
@@ -348,195 +349,163 @@ export default function MyMT5AccountsPage() {
       </main>
 
       {/* ── MODAL: CONNECT NEW ACCOUNT ── */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="surface-card w-full max-w-lg rounded-2xl p-6 border border-theme-subtle space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
-              <div className="flex items-center gap-2">
-                <Server className="w-5 h-5 text-profit" />
-                <h3 className="text-base font-bold text-theme-primary">
-                  Connect New MT5 Account ({accountCount + 1}/{maxAllowed})
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-lg text-theme-muted hover:text-theme-primary cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title={
+          <div className="flex items-center gap-2">
+            <Server className="w-5 h-5 text-profit" />
+            <span>Connect New MT5 Account ({accountCount + 1}/{maxAllowed})</span>
+          </div>
+        }
+        description="Credentials are authenticated live on the broker and encrypted with 256-bit AES-GCM."
+        size="md"
+      >
+        <div className="space-y-4">
+          {formError && (
+            <div className="p-3.5 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {formSuccess && (
+            <div className="p-3.5 rounded-xl badge-profit text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{formSuccess}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleCreateAccount} className="space-y-4">
+            <Input
+              label="Account Nickname (Optional)"
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="e.g. Scalping Account 2"
+            />
+
+            <Input
+              label="MT5 Broker Server"
+              type="text"
+              required
+              value={newServer}
+              onChange={(e) => setNewServer(e.target.value)}
+              placeholder="e.g. JustMarkets-Demo3 or Exness-Real14"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <Input
+                label="Account Login ID"
+                type="text"
+                required
+                value={newLogin}
+                onChange={(e) => setNewLogin(e.target.value)}
+                placeholder="e.g. 1200488066"
+              />
+
+              <Input
+                label="Trading Password"
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••••••"
+              />
             </div>
 
-            {formError && (
-              <div className="p-3.5 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
+            <div className="p-3 rounded-xl surface-elevated text-xs text-theme-muted flex items-start gap-2">
+              <Lock className="w-4 h-4 text-profit shrink-0 mt-0.5" />
+              <span>Direct execution credentials required for copy trading orders.</span>
+            </div>
 
-            {formSuccess && (
-              <div className="p-3.5 rounded-xl badge-profit text-xs font-semibold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{formSuccess}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateAccount} className="space-y-4">
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                  Account Nickname (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Scalping Account 2"
-                  className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary focus:outline-none focus:border-profit"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                  MT5 Broker Server
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newServer}
-                  onChange={(e) => setNewServer(e.target.value)}
-                  placeholder="e.g. JustMarkets-Demo3 or Exness-Real14"
-                  className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm font-mono-nums text-theme-primary focus:outline-none focus:border-profit"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                    Account Login ID
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newLogin}
-                    onChange={(e) => setNewLogin(e.target.value)}
-                    placeholder="e.g. 1200488066"
-                    className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm font-mono-nums text-theme-primary focus:outline-none focus:border-profit"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                    Trading Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary focus:outline-none focus:border-profit"
-                  />
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl surface-elevated text-xs text-theme-muted flex items-start gap-2">
-                <Lock className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-                <span>Credentials are authenticated live on the broker and encrypted with 256-bit AES-GCM.</span>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl btn-cta text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      Authenticating on Broker...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Verify & Add Account
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowAddModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={submitting}
+                leftIcon={!submitting ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined}
+              >
+                {submitting ? 'Authenticating on Broker...' : 'Verify & Add Account'}
+              </Button>
+            </div>
+          </form>
         </div>
-      )}
+      </Modal>
 
       {/* ── MODAL: UPGRADE LIMITS ── */}
-      {showUpgradeModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="surface-card w-full max-w-md rounded-2xl p-6 border border-theme-subtle space-y-5 text-center shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center mx-auto">
-              <Sparkles className="w-6 h-6" />
-            </div>
+      <Modal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        size="sm"
+        className="text-center"
+      >
+        <div className="space-y-5 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center mx-auto">
+            <Sparkles className="w-6 h-6" />
+          </div>
 
-            <div>
-              <h3 className="text-xl font-black text-theme-primary">
-                Upgrade to Pro Multi-Copier
-              </h3>
-              <p className="text-xs text-theme-muted mt-1.5 max-w-xs mx-auto">
-                Connect and manage up to 10 MT5 accounts simultaneously across different brokers and strategies.
-              </p>
-            </div>
+          <div>
+            <h3 className="text-xl font-black text-theme-primary">
+              Upgrade to Pro Multi-Copier
+            </h3>
+            <p className="text-xs text-theme-muted mt-1.5 max-w-xs mx-auto">
+              Connect and manage up to 10 MT5 accounts simultaneously across different brokers and strategies.
+            </p>
+          </div>
 
-            <div className="p-4 rounded-xl surface-elevated border border-cyan-500/20 text-left space-y-2.5">
-              <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-                <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-                <span>Up to 10 Simultaneous MT5 Accounts</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-                <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-                <span>Independent Risk Controls & Multipliers per Account</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-                <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-                <span>Ultra-Low Latency Cloud Execution (5–15ms)</span>
-              </div>
+          <div className="p-4 rounded-xl surface-elevated border border-cyan-500/20 text-left space-y-2.5">
+            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
+              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
+              <span>Up to 10 Simultaneous MT5 Accounts</span>
             </div>
-
-            <div className="py-2">
-              <div className="flex items-baseline justify-center gap-1">
-                <span className="text-3xl font-black text-theme-primary font-mono-nums">$15</span>
-                <span className="text-xs text-theme-muted font-bold">/ month</span>
-              </div>
-              <span className="text-[10px] text-theme-muted block mt-0.5">Billed securely via Flutterwave. Cancel anytime.</span>
+            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
+              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
+              <span>Independent Risk Controls & Multipliers per Account</span>
             </div>
-
-            <div className="flex items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowUpgradeModal(false)}
-                className="px-4 py-2.5 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary cursor-pointer"
-              >
-                Maybe Later
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  alert('Redirecting to Flutterwave checkout for Pro Multi-Copier plan...');
-                  setShowUpgradeModal(false);
-                }}
-                className="px-5 py-2.5 rounded-xl btn-cta text-xs font-bold shadow-md cursor-pointer flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Upgrade to Pro Plan ($15/mo)
-              </button>
+            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
+              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
+              <span>Ultra-Low Latency Cloud Execution (5–15ms)</span>
             </div>
           </div>
+
+          <div className="py-2">
+            <div className="flex items-baseline justify-center gap-1">
+              <span className="text-3xl font-black text-theme-primary font-mono-nums">$15</span>
+              <span className="text-xs text-theme-muted font-bold">/ month</span>
+            </div>
+            <span className="text-[10px] text-theme-muted block mt-0.5">Billed securely via Flutterwave. Cancel anytime.</span>
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setShowUpgradeModal(false)}
+            >
+              Maybe Later
+            </Button>
+            <Button
+              type="button"
+              variant="cyan"
+              leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+              onClick={() => {
+                alert('Redirecting to Flutterwave checkout for Pro Multi-Copier plan...');
+                setShowUpgradeModal(false);
+              }}
+            >
+              Upgrade to Pro Plan ($15/mo)
+            </Button>
+          </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

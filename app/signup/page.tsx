@@ -4,8 +4,9 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { Button, Input, Card, Spinner } from '@/components/ui';
 import { UserRole } from '@/types';
-import { ArrowLeft, CheckCircle2, Zap, Copy, TrendingUp } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Zap, Copy, TrendingUp, User, Mail, Lock, AlertCircle } from 'lucide-react';
 
 function SignupForm() {
   const router = useRouter();
@@ -56,7 +57,7 @@ function SignupForm() {
   };
 
   return (
-    <div className="surface-card rounded-2xl p-6 sm:p-8 shadow-2xl border border-theme-subtle">
+    <Card variant="default" padding="lg" className="shadow-2xl">
       <div className="mb-6">
         <h1 className="text-xl font-bold tracking-tight text-theme-primary">
           Create an Account
@@ -67,24 +68,25 @@ function SignupForm() {
       </div>
 
       {error && (
-        <div className="mb-5 p-3 rounded-xl badge-loss text-xs font-medium">
-          {error}
+        <div className="mb-5 p-3 rounded-xl badge-loss text-xs font-medium flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
         </div>
       )}
 
-      <form action="javascript:void(0);" onSubmit={handleSubmit} method="post" className="space-y-5">
+      <form action="javascript:void(0);" onSubmit={handleSubmit} method="post" className="space-y-4">
         {/* Account Role Selector */}
         <div>
           <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-2">
             I am a...
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setRole('COPIER')}
               className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                 role === 'COPIER'
-                  ? 'border-[var(--profit)] bg-[var(--profit)]/10 text-theme-primary'
+                  ? 'border-[var(--profit)] bg-[var(--profit-tint)] text-theme-primary ring-1 ring-[var(--profit)]'
                   : 'surface-elevated text-theme-secondary hover:border-theme-muted'
               }`}
             >
@@ -105,7 +107,7 @@ function SignupForm() {
               onClick={() => setRole('TRADER')}
               className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                 role === 'TRADER'
-                  ? 'border-[var(--profit)] bg-[var(--profit)]/10 text-theme-primary'
+                  ? 'border-[var(--profit)] bg-[var(--profit-tint)] text-theme-primary ring-1 ring-[var(--profit)]'
                   : 'surface-elevated text-theme-secondary hover:border-theme-muted'
               }`}
             >
@@ -124,49 +126,37 @@ function SignupForm() {
         </div>
 
         {/* Full Name */}
-        <div>
-          <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1">
-            Full Name
-          </label>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Samuel Ade"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-          />
-        </div>
+        <Input
+          label="Full Name"
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Samuel Ade"
+          leftIcon={<User className="w-4 h-4" />}
+        />
 
         {/* Email Address */}
-        <div>
-          <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1">
-            Email Address
-          </label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@domain.com"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-          />
-        </div>
+        <Input
+          label="Email Address"
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@domain.com"
+          leftIcon={<Mail className="w-4 h-4" />}
+        />
 
         {/* Password */}
-        <div>
-          <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1">
-            Password
-          </label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••••••"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-          />
-        </div>
+        <Input
+          label="Password"
+          type="password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="••••••••••••"
+          leftIcon={<Lock className="w-4 h-4" />}
+        />
 
         {/* Risk Disclaimer */}
         <div className="flex items-start gap-2.5 pt-1">
@@ -175,7 +165,7 @@ function SignupForm() {
             id="agree"
             checked={agree}
             onChange={(e) => setAgree(e.target.checked)}
-            className="mt-0.5 rounded border-theme-subtle text-profit"
+            className="mt-0.5 rounded border-theme-subtle text-profit cursor-pointer"
           />
           <label htmlFor="agree" className="text-[11px] text-theme-muted leading-normal cursor-pointer select-none">
             I understand that trading involves risk, and orders executed via MT5 master authorization are subject to market conditions.
@@ -183,23 +173,25 @@ function SignupForm() {
         </div>
 
         {/* Submit Button */}
-        <button
+        <Button
           type="submit"
-          disabled={loading}
-          className="w-full py-3 px-4 rounded-xl btn-cta text-xs font-bold transition-all shadow-md mt-2 cursor-pointer disabled:opacity-50"
+          fullWidth
+          size="md"
+          isLoading={loading}
+          className="mt-2"
         >
           {loading ? 'Creating Account...' : `Register as ${role === 'COPIER' ? 'Copy Trader' : 'Real Trader'}`}
-        </button>
+        </Button>
       </form>
 
       {/* Footer link */}
       <div className="mt-6 pt-5 border-t border-theme-subtle text-center text-xs text-theme-muted">
         Already have an account?{' '}
-        <Link href="/login" className="text-theme-primary font-semibold hover:underline">
+        <Link href="/login" className="text-theme-primary font-bold hover:underline">
           Sign In
         </Link>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -217,7 +209,7 @@ export default function SignupPage() {
   if (isLoading || user) {
     return (
       <div className="min-h-screen surface-base flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--profit)] animate-spin" />
+        <Spinner size="lg" />
       </div>
     );
   }
@@ -246,7 +238,11 @@ export default function SignupPage() {
 
       {/* Main Card wrapped in Suspense */}
       <div className="max-w-md w-full mx-auto my-8">
-        <Suspense fallback={<div className="surface-card rounded-2xl p-8 text-center text-xs text-theme-muted">Loading registration form...</div>}>
+        <Suspense fallback={
+          <Card padding="lg" className="flex items-center justify-center min-h-[250px]">
+            <Spinner size="md" />
+          </Card>
+        }>
           <SignupForm />
         </Suspense>
       </div>

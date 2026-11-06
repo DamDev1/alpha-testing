@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy } from '@/types';
 import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
+import { Button, Card, Badge } from '@/components/ui';
 import {
   TrendingUp,
   Users,
@@ -84,11 +85,11 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
       </div>
 
       {sorted.length === 0 && (
-        <div className="text-center py-20 surface-card rounded-2xl border border-theme-subtle">
+        <Card className="text-center py-20">
           <Users className="w-10 h-10 text-theme-muted mx-auto mb-3" />
           <p className="text-sm font-bold text-theme-primary">No traders found</p>
           <p className="text-xs text-theme-muted mt-1">Try adjusting your search query.</p>
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -117,9 +118,11 @@ function TraderCard({
   };
 
   return (
-    <div
+    <Card
+      hoverable
+      padding="md"
       onClick={navigateToProfile}
-      className="surface-card rounded-2xl p-5 hover:border-[var(--border-focus)] transition-all cursor-pointer group border border-theme-subtle flex flex-col justify-between"
+      className="cursor-pointer group flex flex-col justify-between"
     >
       <div>
         {/* Top: Avatar + Name + Gain */}
@@ -159,15 +162,16 @@ function TraderCard({
             <span className="font-bold font-mono-nums text-theme-primary">
               {lastTrade.type} {lastTrade.symbol}
             </span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-[10px] font-black font-mono-nums flex items-center gap-0.5 ${
-                isProfit ? 'badge-profit' : 'badge-loss'
-              }`}
+            <Badge
+              variant={isProfit ? 'profit' : 'loss'}
+              size="xs"
+              icon={isProfit ? <ArrowUpRight className="w-3 h-3 text-profit" /> : <ArrowDownRight className="w-3 h-3 text-loss" />}
             >
-              {isProfit ? <ArrowUpRight className="w-3 h-3 text-profit" /> : <ArrowDownRight className="w-3 h-3 text-loss" />}
-              {isProfit ? `+$${lastTrade.profit.toFixed(0)}` : `-$${Math.abs(lastTrade.profit).toFixed(0)}`}
+              <span className="font-mono-nums">
+                {isProfit ? `+$${lastTrade.profit.toFixed(0)}` : `-$${Math.abs(lastTrade.profit).toFixed(0)}`}
+              </span>
               <span className="ml-0.5">{isProfit ? 'PROFIT' : 'LOSS'}</span>
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -218,19 +222,18 @@ function TraderCard({
             <span>View Page</span>
           </Link>
 
-          <button
-            type="button"
+          <Button
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onSubscribe();
             }}
-            className="px-4 py-2 rounded-xl btn-cta text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md hover:scale-[1.03] active:scale-[0.97] transition-transform"
+            leftIcon={<Zap className="w-3.5 h-3.5" />}
           >
-            <Zap className="w-3.5 h-3.5" />
             Subscribe
-          </button>
+          </Button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

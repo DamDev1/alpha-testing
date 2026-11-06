@@ -11,6 +11,7 @@ import {
   useTradeHistory,
 } from '@/lib/queries';
 import { OpenTradePosition, TradeHistoryItem } from '@/types';
+import { Button, Input, Card, Badge, Spinner } from '@/components/ui';
 import {
   Server,
   Lock,
@@ -148,10 +149,10 @@ export default function CopierMT5Setup() {
 
   if (loadingInitial) {
     return (
-      <div className="surface-card rounded-2xl p-12 border border-theme-subtle flex items-center justify-center gap-3 text-xs text-theme-muted">
-        <RefreshCw className="w-5 h-5 animate-spin text-profit" />
+      <Card className="p-12 flex items-center justify-center gap-3 text-xs text-theme-muted">
+        <Spinner size="md" />
         <span className="font-semibold text-sm">Syncing with MetaTrader 5 terminal...</span>
-      </div>
+      </Card>
     );
   }
 
@@ -178,10 +179,9 @@ export default function CopierMT5Setup() {
               My MT5 Copier Account
             </h1>
             {connectedAccount && (
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-profit/15 text-profit border border-profit/30 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-profit animate-pulse" />
+              <Badge variant="profit" pulse size="sm">
                 Live MT5 Sync
-              </span>
+              </Badge>
             )}
           </div>
           <p className="text-sm text-theme-muted mt-1">
@@ -191,31 +191,33 @@ export default function CopierMT5Setup() {
 
         {connectedAccount && (
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleManualRefresh}
-              disabled={refreshing}
-              className="px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+              isLoading={refreshing}
+              icon={!refreshing ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-profit' : ''}`} />
-              <span>{refreshing ? 'Syncing...' : 'Refresh Balance'}</span>
-            </button>
-            <button
+              {refreshing ? 'Syncing...' : 'Refresh Balance'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setServer(connectedAccount.server);
                 setLogin(connectedAccount.login);
                 setIsEditing(!isEditing);
               }}
-              className="px-3.5 py-2 rounded-xl surface-card text-xs font-bold text-theme-muted hover:text-theme-primary border border-theme-subtle transition-colors cursor-pointer"
             >
               {isEditing ? 'Cancel Edit' : 'Edit Credentials'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       {/* ── NOT CONNECTED BANNER ── */}
       {!connectedAccount && !isEditing && (
-        <div className="surface-card rounded-2xl p-8 border border-theme-subtle text-center space-y-4">
+        <Card className="p-8 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-profit/10 border border-profit/20 flex items-center justify-center mx-auto text-profit">
             <Server className="w-6 h-6" />
           </div>
@@ -225,14 +227,15 @@ export default function CopierMT5Setup() {
               Connect your MetaTrader 5 account so our 24/7 background worker can mirror trades from your subscribed strategies directly to your broker.
             </p>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => setIsEditing(true)}
-            className="px-6 py-2.5 rounded-xl btn-cta text-xs font-bold shadow-md cursor-pointer inline-flex items-center gap-2"
+            icon={<Zap className="w-4 h-4" />}
           >
-            <Zap className="w-4 h-4" />
             Connect My MT5 Account Now
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
       {/* ── CONNECTED ACCOUNT OVERVIEW CARDS ── */}

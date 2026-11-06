@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { Button, Input, Card, Badge } from '@/components/ui';
 import {
   Settings,
   Server,
@@ -124,7 +125,7 @@ export default function MyStrategyPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
                 <Settings className="w-5 h-5" />
@@ -140,12 +141,11 @@ export default function MyStrategyPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="badge-profit px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
+              <Badge variant="profit" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
                 Verified Provider
-              </span>
+              </Badge>
             </div>
-          </div>
+          </Card>
 
           {statusMsg && (
             <div
@@ -161,136 +161,118 @@ export default function MyStrategyPage() {
           )}
 
           {/* ── FORM ── */}
-          <form onSubmit={handleSave} className="surface-card rounded-2xl p-6 border border-theme-subtle space-y-6">
-            <div className="space-y-4">
-              <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <Zap className="w-4 h-4 text-profit" />
-                <span>Strategy Information</span>
-              </h2>
+          <form onSubmit={handleSave}>
+            <Card className="space-y-6">
+              <div className="space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-profit" />
+                  <span>Strategy Information</span>
+                </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Strategy Display Title</label>
-                  <input
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="Strategy Display Title"
                     type="text"
                     value={strategyTitle}
                     onChange={(e) => setStrategyTitle(e.target.value)}
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Monthly Copier Fee ($ USD)</label>
-                  <input
+                  <Input
+                    label="Monthly Copier Fee ($ USD)"
                     type="number"
                     min="0"
                     step="5"
                     value={monthlyPrice}
                     onChange={(e) => setMonthlyPrice(parseFloat(e.target.value) || 0)}
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--profit)]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
+                    Public Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-theme-muted">Public Description</label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
-                />
-              </div>
-            </div>
+              {/* MT5 Broadcast Terminal Details */}
+              <div className="pt-4 border-t border-theme-subtle space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Server className="w-4 h-4 text-cyan" />
+                  <span>Master MT5 Account Broadcast</span>
+                </h2>
 
-            {/* MT5 Broadcast Terminal Details */}
-            <div className="pt-4 border-t border-theme-subtle space-y-4">
-              <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <Server className="w-4 h-4 text-cyan" />
-                <span>Master MT5 Account Broadcast</span>
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Broker Server Name</label>
-                  <input
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <Input
+                    label="Broker Server Name"
                     type="text"
                     value={mt5Server}
                     onChange={(e) => setMt5Server(e.target.value)}
                     required
                     placeholder="e.g. JustMarkets-Demo3"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">MT5 Account Number</label>
-                  <input
+                  <Input
+                    label="MT5 Account Number"
                     type="text"
                     value={mt5Login}
                     onChange={(e) => setMt5Login(e.target.value)}
                     required
                     placeholder="e.g. 1200488067"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Investor/Master Password</label>
-                  <input
+                  <Input
+                    label="Investor/Master Password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Leave blank to keep current"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Payout Settings */}
-            <div className="pt-4 border-t border-theme-subtle space-y-4">
-              <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-profit" />
-                <span>Subscription Revenue Payout Bank</span>
-              </h2>
+              {/* Payout Settings */}
+              <div className="pt-4 border-t border-theme-subtle space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-profit" />
+                  <span>Subscription Revenue Payout Bank</span>
+                </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Bank Name</label>
-                  <input
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="Bank Name"
                     type="text"
                     value={payoutBank}
                     onChange={(e) => setPayoutBank(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-theme-muted">Account Number</label>
-                  <input
+                  <Input
+                    label="Account Number"
                     type="text"
                     value={payoutAccount}
                     onChange={(e) => setPayoutAccount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--profit)]"
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Actions */}
-            <div className="pt-4 border-t border-theme-subtle flex items-center justify-end gap-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-cta px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                <span>{saving ? 'Updating Broadcast...' : 'Save Strategy Settings'}</span>
-              </button>
-            </div>
+              {/* Actions */}
+              <div className="pt-4 border-t border-theme-subtle flex items-center justify-end gap-3">
+                <Button
+                  type="submit"
+                  isLoading={saving}
+                  leftIcon={<Save className="w-4 h-4" />}
+                >
+                  Save Strategy Settings
+                </Button>
+              </div>
+            </Card>
           </form>
         </div>
       </main>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { UserRole } from '@/types';
+import { Badge } from '@/components/ui';
 import {
   Zap,
   LogOut,
@@ -131,9 +132,9 @@ export default function DashboardSidebar({
                 {link.icon}
                 <span className="flex-1 text-left">{link.label}</span>
                 {'badge' in link && typeof link.badge === 'number' && link.badge > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono-nums badge-profit">
+                  <Badge variant="profit" size="xs">
                     {link.badge}
-                  </span>
+                  </Badge>
                 )}
               </button>
             );
@@ -151,13 +152,13 @@ export default function DashboardSidebar({
                 <p className="text-xs font-bold text-theme-primary truncate leading-tight">
                   {user?.name || (isTrader ? 'Master Trader' : 'Copy Trader')}
                 </p>
-                <span
-                  className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-bold uppercase font-mono-nums mt-0.5 ${
-                    isTrader ? 'badge-profit' : 'badge-cyan'
-                  }`}
+                <Badge
+                  variant={isTrader ? 'profit' : 'cyan'}
+                  size="xs"
+                  className="mt-0.5"
                 >
                   {isTrader ? 'Real Trader' : 'Copy Trader'}
-                </span>
+                </Badge>
               </div>
             </Link>
 

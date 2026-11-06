@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { Button, Card } from '@/components/ui';
 import {
   DollarSign,
   TrendingUp,
@@ -71,7 +72,7 @@ export default function EarningsPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-profit/15 text-profit flex items-center justify-center font-black">
                 <DollarSign className="w-6 h-6" />
@@ -86,44 +87,44 @@ export default function EarningsPage() {
               </div>
             </div>
 
-            <button
+            <Button
               onClick={() => alert('Payout requests process every Monday automatically.')}
-              className="btn-cta px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer shrink-0"
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              className="shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Request Payout</span>
-            </button>
-          </div>
+              Request Payout
+            </Button>
+          </Card>
 
           {/* ── METRICS TILES ── */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="surface-card rounded-2xl p-5 border border-theme-subtle">
+            <Card padding="md">
               <span className="text-xs uppercase font-extrabold text-theme-muted block">Available Balance</span>
               <span className="text-2xl sm:text-3xl font-black font-mono-nums text-profit block mt-1">
                 ${availableBalance.toFixed(2)}
               </span>
               <p className="text-[11px] text-theme-muted mt-2">Ready for withdrawal to linked bank account</p>
-            </div>
+            </Card>
 
-            <div className="surface-card rounded-2xl p-5 border border-theme-subtle">
+            <Card padding="md">
               <span className="text-xs uppercase font-extrabold text-theme-muted block">Monthly Recurring (MRR)</span>
               <span className="text-2xl sm:text-3xl font-black font-mono-nums text-theme-primary block mt-1">
                 ${monthlyRevenue.toFixed(2)}
               </span>
               <p className="text-[11px] text-theme-muted mt-2">From {activeSubs.length} active paying subscribers</p>
-            </div>
+            </Card>
 
-            <div className="surface-card rounded-2xl p-5 border border-theme-subtle">
+            <Card padding="md">
               <span className="text-xs uppercase font-extrabold text-theme-muted block">Revenue Share</span>
               <span className="text-2xl sm:text-3xl font-black font-mono-nums text-cyan block mt-1">
                 85%
               </span>
               <p className="text-[11px] text-theme-muted mt-2">Master trader retainment rate on subscription fees</p>
-            </div>
+            </Card>
           </div>
 
           {/* ── PAYOUT METHOD CARD ── */}
-          <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-3">
+          <Card className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
               <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
                 <Building className="w-4 h-4 text-profit" />
@@ -146,7 +147,7 @@ export default function EarningsPage() {
                 <p className="text-[11px] text-theme-muted">Weekly automatic ACH / Wire transfer on Mondays</p>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
       </main>
     </div>

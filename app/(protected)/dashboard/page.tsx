@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, UserRole } from '@/types';
+import { Badge } from '@/components/ui';
 
 // Dashboard Components
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
@@ -79,9 +80,9 @@ export default function DashboardPage() {
               <span className="text-xs font-semibold text-theme-primary hidden sm:inline">
                 {isTrader ? 'Master Broadcast Engine:' : 'MT5 Replication Engine:'}
               </span>
-              <span className="text-[11px] font-mono-nums font-bold text-profit px-2 py-0.5 rounded-full bg-[var(--profit)]/10 border border-profit/20">
+              <Badge variant="profit" pulse size="xs">
                 {isTrader ? 'Broadcasting (Live)' : 'Live (14ms)'}
-              </span>
+              </Badge>
             </div>
           </div>
 

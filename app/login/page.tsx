@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { Button, Input, Card, Spinner } from '@/components/ui';
 import { ArrowLeft, Activity, AlertCircle, Lock, Mail } from 'lucide-react';
 
 export default function LoginPage() {
@@ -45,7 +46,7 @@ export default function LoginPage() {
   if (isLoading || user) {
     return (
       <div className="min-h-screen surface-base flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--profit)] animate-spin" />
+        <Spinner size="lg" />
       </div>
     );
   }
@@ -75,7 +76,7 @@ export default function LoginPage() {
 
       {/* Main Card */}
       <div className="max-w-md w-full mx-auto my-8">
-        <div className="surface-card rounded-2xl p-6 sm:p-8 shadow-2xl">
+        <Card variant="default" padding="lg" className="shadow-2xl">
           
           <div className="mb-6">
             <h1 className="text-xl font-bold tracking-tight text-theme-primary">
@@ -103,49 +104,35 @@ export default function LoginPage() {
           )}
 
           <form action="javascript:void(0);" onSubmit={handleSubmit} method="post" className="space-y-4">
-            <div>
-              <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@domain.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-                />
-              </div>
-            </div>
+            <Input
+              label="Email Address"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@domain.com"
+              leftIcon={<Mail className="w-4 h-4" />}
+            />
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
-                  Password
-                </label>
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-                />
-              </div>
-            </div>
+            <Input
+              label="Password"
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              leftIcon={<Lock className="w-4 h-4" />}
+            />
 
-            <button
+            <Button
               type="submit"
-              disabled={loading}
-              className="w-full py-3 px-4 rounded-xl btn-cta text-xs font-bold transition-all shadow-md mt-2 cursor-pointer disabled:opacity-50"
+              fullWidth
+              size="md"
+              isLoading={loading}
+              className="mt-2"
             >
-              {loading ? 'Authenticating with Database...' : 'Sign In'}
-            </button>
+              Sign In
+            </Button>
           </form>
 
           {/* Footer link to Signup */}
@@ -156,7 +143,7 @@ export default function LoginPage() {
             </Link>
           </div>
 
-        </div>
+        </Card>
       </div>
 
       {/* Bottom Footer Note */}

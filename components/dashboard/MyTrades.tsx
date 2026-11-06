@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useTrading } from '@/context/TradingContext';
+import { Button, Card, Badge } from '@/components/ui';
 import {
   Activity,
   ArrowUpRight,
@@ -33,18 +34,19 @@ export default function MyTrades() {
         </div>
 
         {openPositions.length > 0 && (
-          <button
+          <Button
+            variant="danger"
+            size="sm"
             onClick={panicLiquidateAll}
-            className="px-4 py-2.5 rounded-xl surface-elevated text-loss hover:bg-loss/10 border border-loss/20 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            icon={<AlertOctagon className="w-4 h-4" />}
           >
-            <AlertOctagon className="w-4 h-4" />
             Close All Positions
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Floating Summary Bar */}
-      <div className="surface-card rounded-2xl p-5 border border-theme-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <Card className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <span className="text-xs uppercase font-semibold text-theme-muted block">
             Net Floating Profit / Loss
@@ -70,17 +72,16 @@ export default function MyTrades() {
               {openPositions.length}
             </span>
           </div>
-          <div className="surface-elevated px-4 py-2 rounded-xl">
+          <div className="surface-elevated px-4 py-2 rounded-xl flex flex-col gap-0.5">
             <span className="text-theme-muted block text-[10px] uppercase font-semibold">
               Sync Engine
             </span>
-            <span className="text-base font-bold text-profit flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[var(--profit)] animate-pulse" />
+            <Badge variant="profit" pulse size="sm">
               Connected
-            </span>
+            </Badge>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Positions Table / Cards */}
       {openPositions.length > 0 ? (
@@ -89,9 +90,10 @@ export default function MyTrades() {
             {openPositions.map((pos) => {
               const isProfit = pos.floatingProfit >= 0;
               return (
-                <div
+                <Card
                   key={pos.id}
-                  className="surface-card rounded-2xl p-4 sm:p-5 border border-theme-subtle hover:border-[var(--border-focus)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  hoverable
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   {/* Symbol & Direction */}
                   <div className="flex items-center gap-3.5">
@@ -113,13 +115,12 @@ export default function MyTrades() {
                         <span className="text-base font-black font-mono-nums text-theme-primary">
                           {pos.symbol}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase font-mono-nums ${
-                            pos.type === 'BUY' ? 'badge-profit' : 'badge-loss'
-                          }`}
+                        <Badge
+                          variant={pos.type === 'BUY' ? 'profit' : 'loss'}
+                          size="sm"
                         >
                           {pos.type}
-                        </span>
+                        </Badge>
                         <span className="text-xs text-theme-muted font-mono-nums">
                           {pos.lots} Lots
                         </span>
@@ -165,22 +166,24 @@ export default function MyTrades() {
                       </span>
                     </div>
 
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       onClick={() => closePosition(pos.id)}
-                      className="p-2 sm:px-3 sm:py-2 rounded-xl surface-elevated hover:text-loss text-theme-muted text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      icon={<X className="w-4 h-4" />}
+                      className="hover:text-loss text-theme-muted"
                       title="Manually close trade"
                     >
-                      <X className="w-4 h-4" />
                       <span className="hidden sm:inline">Close</span>
-                    </button>
+                    </Button>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
         </div>
       ) : (
-        <div className="text-center py-20 surface-card rounded-2xl border border-theme-subtle">
+        <Card className="text-center py-20">
           <div className="w-12 h-12 rounded-2xl surface-elevated flex items-center justify-center mx-auto mb-3">
             <Activity className="w-6 h-6 text-theme-muted" />
           </div>
@@ -188,7 +191,7 @@ export default function MyTrades() {
           <p className="text-xs text-theme-muted mt-1 max-w-md mx-auto">
             When the master traders you subscribe to open positions in their MT5 terminal, they will automatically execute and display right here.
           </p>
-        </div>
+        </Card>
       )}
     </div>
   );

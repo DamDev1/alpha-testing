@@ -3,6 +3,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { Spinner } from '@/components/ui';
 
 export default function ProtectedLayout({
   children,
@@ -22,7 +23,7 @@ export default function ProtectedLayout({
   if (isLoading) {
     return (
       <div className="min-h-screen surface-base flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--profit)] animate-spin" />
+        <Spinner size="lg" />
       </div>
     );
   }

@@ -7,6 +7,7 @@ import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
+import { Button, Card, Badge } from '@/components/ui';
 import { TraderStrategy } from '@/types';
 import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import {
@@ -110,7 +111,7 @@ export default function BrowseTradersPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
@@ -142,7 +143,7 @@ export default function BrowseTradersPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* ── SEARCH & FILTER CONTROLS ── */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -190,9 +191,11 @@ export default function BrowseTradersPage() {
           {/* ── TRADERS GRID ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {sorted.map((strat) => (
-              <div
+              <Card
                 key={strat.id}
-                className="surface-card rounded-2xl p-5 border border-theme-subtle hover:border-[var(--profit)]/50 transition-all flex flex-col justify-between group shadow-sm"
+                hoverable
+                padding="md"
+                className="flex flex-col justify-between group shadow-sm"
               >
                 <div>
                   {/* Top: Avatar, Name & Live badge */}
@@ -206,10 +209,9 @@ export default function BrowseTradersPage() {
                           <h3 className="font-extrabold text-base text-theme-primary">
                             {strat.traderName}
                           </h3>
-                          <span className="badge-profit px-2 py-0.5 rounded-full text-[10px] font-black uppercase flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" />
+                          <Badge variant="profit" icon={<ShieldCheck className="w-3 h-3" />}>
                             Audited
-                          </span>
+                          </Badge>
                         </div>
                         <p className="text-xs text-theme-muted mt-0.5">
                           {strat.strategyTitle}
@@ -270,25 +272,25 @@ export default function BrowseTradersPage() {
                       <ExternalLink className="w-3 h-3" />
                     </Link>
 
-                    <button
+                    <Button
+                      size="sm"
                       onClick={() => handleOpenSubscribe(strat)}
-                      className="btn-cta px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer"
+                      leftIcon={<Zap className="w-3.5 h-3.5" />}
                     >
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>Copy Strategy</span>
-                    </button>
+                      Copy Strategy
+                    </Button>
                   </div>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
 
           {sorted.length === 0 && (
-            <div className="text-center py-16 surface-card rounded-2xl border border-theme-subtle space-y-2">
+            <Card className="text-center py-16 space-y-2">
               <Users className="w-10 h-10 text-theme-muted mx-auto mb-2" />
               <p className="text-sm font-bold text-theme-primary">No traders matching your search</p>
               <p className="text-xs text-theme-muted">Try clearing your filters or search keywords.</p>
-            </div>
+            </Card>
           )}
         </div>
       </main>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
+import { Button, Input, Modal, ModalFooter, Card, Badge, Spinner } from '@/components/ui';
 import {
   Server,
   Wallet,
@@ -100,23 +101,25 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
 
   if (loading && !data) {
     return (
-      <div className="surface-card rounded-2xl p-16 border border-theme-subtle text-center text-xs text-theme-muted flex items-center justify-center gap-3">
-        <RefreshCw className="w-5 h-5 animate-spin text-profit" />
+      <Card className="p-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3">
+        <Spinner size="md" />
         <span className="font-semibold text-sm">Syncing MT5 account metrics...</span>
-      </div>
+      </Card>
     );
   }
 
   if (!account) {
     return (
-      <div className="surface-card rounded-2xl p-12 border border-theme-subtle text-center space-y-4">
+      <Card className="p-12 text-center space-y-4">
         <AlertCircle className="w-10 h-10 text-loss mx-auto" />
         <h2 className="text-base font-bold text-theme-primary">MT5 Account Not Found</h2>
         <p className="text-xs text-theme-muted">The account you are looking for does not exist or has been removed.</p>
-        <Link href="/my-mt5-accounts" className="btn-cta px-4 py-2 rounded-xl text-xs font-bold inline-block">
-          Return to All Accounts
+        <Link href="/my-mt5-accounts">
+          <Button variant="primary" size="sm">
+            Return to All Accounts
+          </Button>
         </Link>
-      </div>
+      </Card>
     );
   }
 
@@ -143,10 +146,9 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
             <h1 className="text-2xl font-black tracking-tight text-theme-primary font-mono-nums">
               Account #{account.login}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-profit/15 text-profit border border-profit/30 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-profit animate-pulse" />
+            <Badge variant="profit" pulse size="sm">
               Live MT5 Sync
-            </span>
+            </Badge>
           </div>
           <p className="text-xs text-theme-muted font-mono-nums mt-0.5">
             Server: {account.server} {account.accountName ? `• ${account.accountName}` : ''}
@@ -154,20 +156,22 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleManualRefresh}
-            disabled={refreshing}
-            className="px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            isLoading={refreshing}
+            icon={!refreshing ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-profit' : ''}`} />
-            <span>{refreshing ? 'Syncing...' : 'Refresh Balance'}</span>
-          </button>
-          <button
+            {refreshing ? 'Syncing...' : 'Refresh Balance'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setIsEditing(true)}
-            className="px-3.5 py-2 rounded-xl surface-card text-xs font-bold text-theme-muted hover:text-theme-primary border border-theme-subtle transition-colors cursor-pointer"
           >
             Edit Credentials
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -540,122 +544,80 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
       </div>
 
       {/* ── MODAL: EDIT CREDENTIALS ── */}
-      {isEditing && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="surface-card w-full max-w-lg rounded-2xl p-6 border border-theme-subtle space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
-              <div className="flex items-center gap-2">
-                <Server className="w-5 h-5 text-profit" />
-                <h3 className="text-base font-bold text-theme-primary">
-                  Update Account #{account.login} Credentials
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="p-1 rounded-lg text-theme-muted hover:text-theme-primary cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        isOpen={isEditing}
+        onClose={() => setIsEditing(false)}
+        title={`Update Account #${account.login} Credentials`}
+      >
+        <form onSubmit={handleUpdateAccount} className="space-y-4">
+          {editError && (
+            <div className="p-3.5 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{editError}</span>
             </div>
+          )}
 
-            {editError && (
-              <div className="p-3.5 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{editError}</span>
-              </div>
-            )}
+          {editSuccess && (
+            <div className="p-3.5 rounded-xl badge-profit text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{editSuccess}</span>
+            </div>
+          )}
 
-            {editSuccess && (
-              <div className="p-3.5 rounded-xl badge-profit text-xs font-semibold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{editSuccess}</span>
-              </div>
-            )}
+          <Input
+            label="Account Name / Nickname"
+            type="text"
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+          />
 
-            <form onSubmit={handleUpdateAccount} className="space-y-4">
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                  Account Name / Nickname
-                </label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary focus:outline-none focus:border-profit"
-                />
-              </div>
+          <Input
+            label="MT5 Broker Server"
+            type="text"
+            required
+            value={editServer}
+            onChange={(e) => setEditServer(e.target.value)}
+          />
 
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                  MT5 Broker Server
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editServer}
-                  onChange={(e) => setEditServer(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm font-mono-nums text-theme-primary focus:outline-none focus:border-profit"
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Input
+              label="Account Login ID"
+              type="text"
+              required
+              value={editLogin}
+              onChange={(e) => setEditLogin(e.target.value)}
+            />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                    Account Login ID
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editLogin}
-                    onChange={(e) => setEditLogin(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm font-mono-nums text-theme-primary focus:outline-none focus:border-profit"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider font-semibold text-theme-muted mb-1.5">
-                    Trading Password (Optional)
-                  </label>
-                  <input
-                    type="password"
-                    value={editPassword}
-                    onChange={(e) => setEditPassword(e.target.value)}
-                    placeholder="Leave blank to keep existing"
-                    className="w-full px-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary focus:outline-none focus:border-profit"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editSubmitting}
-                  className="px-5 py-2.5 rounded-xl btn-cta text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {editSubmitting ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Save Updates
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            <Input
+              label="Trading Password (Optional)"
+              type="password"
+              value={editPassword}
+              onChange={(e) => setEditPassword(e.target.value)}
+              placeholder="Leave blank to keep existing"
+            />
           </div>
-        </div>
-      )}
+
+          <ModalFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsEditing(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={editSubmitting}
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+            >
+              Save Updates
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
     </div>
   );
 }
@@ -676,7 +638,7 @@ export default function AccountDetailPage({ params }: PageProps) {
       </Suspense>
       <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
-          <Suspense fallback={<div className="surface-card rounded-2xl p-16 text-center text-xs text-theme-muted">Loading account...</div>}>
+          <Suspense fallback={<Card className="p-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3"><Spinner size="md" /><span>Loading account...</span></Card>}>
             <AccountDetailsContent paramsPromise={params} />
           </Suspense>
         </div>
