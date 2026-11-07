@@ -6,6 +6,20 @@ export interface IUser extends Document {
   email: string;
   password?: string;
   role: UserRole;
+  walletBalance: number;
+  escrowBalance: number;
+  totalWithdrawn: number;
+  notifications?: Array<{
+    id: string;
+    title: string;
+    message: string;
+    traderName: string;
+    type: string;
+    profit?: number;
+    emailSent?: boolean;
+    timestamp: string;
+    read: boolean;
+  }>;
   mt5Account?: {
     server: string;
     login: string;
@@ -50,6 +64,34 @@ const UserSchema = new Schema<IUser>(
       enum: ['COPIER', 'TRADER', 'ADMIN'],
       default: 'COPIER',
     },
+    walletBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    escrowBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalWithdrawn: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    notifications: [
+      {
+        id: { type: String },
+        title: { type: String },
+        message: { type: String },
+        traderName: { type: String },
+        type: { type: String },
+        profit: { type: Number },
+        emailSent: { type: Boolean, default: true },
+        timestamp: { type: String },
+        read: { type: Boolean, default: false },
+      },
+    ],
     mt5Account: {
       server: { type: String, trim: true },
       login: { type: String, trim: true },

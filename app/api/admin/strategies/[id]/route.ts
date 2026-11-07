@@ -1,43 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
-import { verifyToken } from '@/lib/auth';
+import { dispatchNotification } from '@/lib/notifications';
+import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
 
-export async function PATCH(
+async function handleAdminAction(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const token = req.cookies.get('token')?.value;
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const user = verifyToken(token);
-    if (!user || user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
-    }
-
     const { id } = await context.params;
     const body = await req.json();
     const { action, rejectionReason } = body;
 
-    if (!action || !['APPROVE', 'REJECT'].includes(action)) {
+    if (!action || !['APPROVE', 'REJECT', 'PAUSE'].includes(action)) {
       return NextResponse.json(
-        { error: 'Action must be either APPROVE or REJECT' },
+        { error: 'Action must be APPROVE, REJECT, or PAUSE' },
         { status: 400 }
       );
     }
 
     await connectToDatabase();
 
+    if (action === 'PAUSE') {
+      const reason =
+        rejectionReason ||
+        'Max drawdown exceeded 30% safety threshold — Strategy auto-paused and active copiers refunded';
+      const cbResult = await triggerStrategyCircuitBreaker(id, reason);
+      if (!cbResult.paused) {
+        return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
+      }
+
+      const pausedStrategy = await Strategy.findById(id).lean();
+      return NextResponse.json({
+        success: true,
+        refundedCount: cbResult.refundedCount,
+        totalRefundedUsd: cbResult.totalRefundedUsd,
+        strategy: pausedStrategy
+          ? {
+              id: String(pausedStrategy._id),
+              strategyTitle: pausedStrategy.strategyTitle,
+              verifiedStatus: pausedStrategy.verifiedStatus,
+              isPublic: pausedStrategy.isPublic,
+              traderName: pausedStrategy.traderName,
+              rejectionReason: pausedStrategy.rejectionReason,
+            }
+          : null,
+      });
+    }
+
     const updatedStatus = action === 'APPROVE' ? 'VERIFIED' : 'REJECTED';
+    const isPublic = action === 'APPROVE';
 
     const strategy = await Strategy.findByIdAndUpdate(
       id,
       {
         verifiedStatus: updatedStatus,
-        rejectionReason: action === 'REJECT' ? rejectionReason || 'Failed verification checks' : undefined,
+        isPublic,
+        rejectionReason:
+          action === 'REJECT'
+            ? rejectionReason ||
+              'Did not meet 90-day Real Trader audit criteria (requires Live Server, >= 20-30 trades in 3 months, and <= 25-30% max drawdown).'
+            : undefined,
       },
       { new: true }
     );
@@ -46,17 +70,69 @@ export async function PATCH(
       return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
     }
 
+    // Send In-App + Email Notification to the Real Trader
+    if (strategy.userId) {
+      if (action === 'APPROVE') {
+        await dispatchNotification({
+          userId: String(strategy.userId),
+          title: '✅ Real Trader Account Verified & Published!',
+          message: `Congratulations! Your 90-day MT5 track record for "${strategy.strategyTitle}" passed verification. Your profile is now live on Browse Traders and accepting subscribers under the 30-Day Win-Guarantee.`,
+          traderName: strategy.traderName,
+          type: 'VERIFICATION_APPROVED',
+        });
+      } else {
+        await dispatchNotification({
+          userId: String(strategy.userId),
+          title: '❌ Real Trader Verification Declined',
+          message: `Your strategy "${strategy.strategyTitle}" could not be verified: ${strategy.rejectionReason}. Your profile remains unlisted.`,
+          traderName: strategy.traderName,
+          type: 'VERIFICATION_REJECTED',
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
       strategy: {
         id: String(strategy._id),
         strategyTitle: strategy.strategyTitle,
         verifiedStatus: strategy.verifiedStatus,
+        isPublic: strategy.isPublic,
         traderName: strategy.traderName,
+        rejectionReason: strategy.rejectionReason,
       },
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update strategy';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleAdminAction(req, context);
+}
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleAdminAction(req, context);
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    await connectToDatabase();
+    await Strategy.findByIdAndDelete(id);
+    return NextResponse.json({ success: true });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to delete strategy';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -128,6 +128,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         name: data.user.name,
         email: data.user.email,
         role: data.user.role,
+        walletBalance: data.user.walletBalance || 0,
+        escrowBalance: data.user.escrowBalance || 0,
+        totalWithdrawn: data.user.totalWithdrawn || 0,
         createdAt: new Date().toISOString(),
       };
 
@@ -198,6 +201,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: data.user.name,
           email: data.user.email,
           role: data.user.role,
+          walletBalance: data.user.walletBalance || 0,
+          escrowBalance: data.user.escrowBalance || 0,
+          totalWithdrawn: data.user.totalWithdrawn || 0,
           createdAt: new Date().toISOString(),
           mt5Account: data.user.mt5Account,
         };

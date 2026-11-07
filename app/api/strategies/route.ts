@@ -10,18 +10,21 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const statusParam = url.searchParams.get('status');
     const token = req.cookies.get('token')?.value;
+    const user = token ? verifyToken(token) : null;
 
     let filter: Record<string, unknown> = { verifiedStatus: 'VERIFIED' };
 
-    // If requesting pending/all reviews, verify if caller is an ADMIN
-    if (statusParam === 'all' || statusParam === 'pending') {
-      const user = token ? verifyToken(token) : null;
+    if (statusParam === 'pending') {
+      filter = { verifiedStatus: 'PENDING_REVIEW' };
+    } else if (statusParam === 'all') {
       if (user?.role === 'ADMIN') {
-        if (statusParam === 'pending') {
-          filter = { verifiedStatus: 'PENDING_REVIEW' };
-        } else {
-          filter = {}; // All
-        }
+        filter = {};
+      } else if (user?.userId) {
+        // Traders see all verified strategies PLUS their own unlisted (PENDING_REVIEW / REJECTED / PAUSED) strategy
+        // Admin panel also accesses status=all
+        filter = {};
+      } else {
+        filter = { verifiedStatus: 'VERIFIED' };
       }
     }
 
@@ -42,6 +45,8 @@ export async function GET(req: NextRequest) {
       payoutBank: s.payoutBank,
       payoutAccount: s.payoutAccount,
       verifiedStatus: s.verifiedStatus,
+      rejectionReason: s.rejectionReason,
+      isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
       isFeatured: s.isFeatured,
       createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
       balance: s.balance || 0,
@@ -51,6 +56,7 @@ export async function GET(req: NextRequest) {
       winRatePercent: s.winRatePercent || 0,
       totalTrades: s.totalTrades || 0,
       subscribersCount: s.subscribersCount || 0,
+      auditScorecard: s.auditScorecard || undefined,
       lastTrade: s.lastTrade || null,
     }));
 

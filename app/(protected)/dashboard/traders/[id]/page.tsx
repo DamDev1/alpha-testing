@@ -170,10 +170,58 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               <span>Back to Browse Traders</span>
             </Link>
 
-            <Badge variant="profit" pulse size="sm">
-              MT5 Audited Profile
+            <Badge
+              variant={
+                trader.verifiedStatus === 'VERIFIED'
+                  ? 'profit'
+                  : trader.verifiedStatus === 'PAUSED' || trader.verifiedStatus === 'REJECTED'
+                  ? 'loss'
+                  : 'warning'
+              }
+              pulse={trader.verifiedStatus === 'VERIFIED'}
+              size="sm"
+            >
+              {trader.verifiedStatus === 'VERIFIED'
+                ? 'MT5 Audited & Public'
+                : trader.verifiedStatus === 'PAUSED'
+                ? 'Auto-Paused (Drawdown > 30%)'
+                : trader.verifiedStatus === 'REJECTED'
+                ? 'Unlisted (Verification Declined)'
+                : 'Unlisted (Pending 90-Day Audit)'}
             </Badge>
           </div>
+
+          {/* ── UNLISTED / VERIFICATION STATUS BANNER ── */}
+          {trader.verifiedStatus !== 'VERIFIED' && (
+            <div
+              className={`p-4 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                trader.verifiedStatus === 'PAUSED' || trader.verifiedStatus === 'REJECTED'
+                  ? 'badge-loss border-loss/30'
+                  : 'badge-warning border-warning/30'
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-theme-primary">
+                    {trader.verifiedStatus === 'PAUSED'
+                      ? 'Strategy Auto-Paused by Risk Circuit Breaker (Hidden from Browse Traders)'
+                      : trader.verifiedStatus === 'REJECTED'
+                      ? 'Unlisted Profile — Did Not Pass 90-Day Verification'
+                      : 'Unlisted Profile — 3-Month (90-Day) MT5 Track Record Under Review'}
+                  </p>
+                  <p className="text-[11px] text-theme-secondary mt-0.5">
+                    {trader.verifiedStatus === 'PAUSED'
+                      ? trader.rejectionReason ||
+                        'This strategy breached the 30% maximum drawdown limit. It has been hidden from Browse Traders and active subscribers in their 1-month window were refunded.'
+                      : trader.verifiedStatus === 'REJECTED'
+                      ? trader.rejectionReason || 'Strategy did not meet minimum 90-day trade history requirements.'
+                      : 'This profile exists on the platform for inspection, but it is hidden from public Browse Traders and cannot accept subscribers until Admin verifies the 90-day MT5 trade history (Live Account, >= 20–30 trades, <= 25–30% max drawdown).'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* ── HERO PROFILE CARD ── */}
           <Card className="p-5 shadow-lg">
@@ -189,11 +237,23 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                       {trader.traderName}
                     </h1>
                     <Badge
-                      variant={trader.verifiedStatus === 'VERIFIED' ? 'profit' : 'warning'}
+                      variant={
+                        trader.verifiedStatus === 'VERIFIED'
+                          ? 'profit'
+                          : trader.verifiedStatus === 'PAUSED' || trader.verifiedStatus === 'REJECTED'
+                          ? 'loss'
+                          : 'warning'
+                      }
                       size="xs"
                       icon={<ShieldCheck className="w-3 h-3" />}
                     >
-                      {trader.verifiedStatus === 'VERIFIED' ? 'Verified' : 'Pending Review'}
+                      {trader.verifiedStatus === 'VERIFIED'
+                        ? 'Verified'
+                        : trader.verifiedStatus === 'PAUSED'
+                        ? 'Auto-Paused'
+                        : trader.verifiedStatus === 'REJECTED'
+                        ? 'Declined'
+                        : 'Pending Review (Unlisted)'}
                     </Badge>
                   </div>
                   <p className="text-xs text-theme-muted mt-0.5">{trader.strategyTitle}</p>
@@ -218,17 +278,18 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                     ${trader.monthlyPrice}
                   </span>
                   <span className="text-xs text-theme-muted"> /mo</span>
-                  <span className="text-[10px] text-theme-muted block">Cancel anytime</span>
+                  <span className="text-[10px] text-profit font-semibold block">30-Day Win-Guarantee</span>
                 </div>
 
                 <Button
                   variant="primary"
                   size="md"
+                  disabled={trader.verifiedStatus !== 'VERIFIED'}
                   onClick={() => setIsSubscribeOpen(true)}
                   icon={<Zap className="w-3.5 h-3.5" />}
                   className="shrink-0"
                 >
-                  Subscribe
+                  {trader.verifiedStatus === 'VERIFIED' ? 'Subscribe' : 'Unlisted (Awaiting Approval)'}
                 </Button>
               </div>
 

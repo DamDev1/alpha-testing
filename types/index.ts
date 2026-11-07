@@ -1,6 +1,20 @@
-export type VerificationStatus = 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED';
+export type VerificationStatus = 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED' | 'PAUSED';
 
 export type UserRole = 'COPIER' | 'TRADER' | 'ADMIN';
+
+export interface AuditScorecard {
+  isLiveAccount: boolean;
+  trades90d: number; // Target: >= 25 (min 20-30 over 3 months)
+  maxDrawdownPercent: number; // Target: <= 25% optimal, <= 30% max allowed
+  winRatePercent: number;
+  profitFactor: number;
+  netProfit90d: number;
+  activeWeeks: number;
+  martingaleDetected: boolean;
+  passedAutomatedChecks: boolean;
+  flags: string[];
+  auditedAt: string;
+}
 
 export interface User {
   id: string;
@@ -8,6 +22,9 @@ export interface User {
   name: string;
   role: UserRole;
   createdAt: string;
+  walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only unlocked payouts
+  escrowBalance?: number; // Copier: Active 30-day protected fees | Trader: Locked 30-day subscriber fees
+  totalWithdrawn?: number;
   mt5Account?: {
     server: string;
     login: string;
@@ -48,6 +65,8 @@ export interface TraderStrategy {
   payoutBank: string;
   payoutAccount: string;
   verifiedStatus: VerificationStatus;
+  rejectionReason?: string;
+  isPublic?: boolean;
   isFeatured: boolean;
   createdAt: string;
   // Metrics populated upon MT5 connection verification
@@ -59,12 +78,15 @@ export interface TraderStrategy {
   totalTrades?: number;
   subscribersCount: number;
   activeCopiers?: number;
+  auditScorecard?: AuditScorecard;
   lastTrade?: ClosedTrade;
   recentTrades?: ClosedTrade[];
   reviews?: CopierReview[];
 }
 
 export type LotSizingMode = 'PROPORTIONAL' | 'FIXED';
+
+export type EscrowStatus = 'LOCKED' | 'RELEASED_TO_TRADER' | 'REFUNDED_TO_COPIER';
 
 export interface Subscription {
   id: string;
@@ -81,9 +103,13 @@ export interface Subscription {
   emergencyStopEquity?: number; // Stop copying if account equity drops below this $
   maxOpenTrades?: number; // Max concurrent active trades
   monthlyPrice: number;
-  platformFee: number; // 20%
-  traderPayout: number; // 80%
-  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  platformFee: number; // 10-20%
+  traderPayout: number; // 80-90%
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'REFUNDED';
+  escrowStatus?: EscrowStatus;
+  cycleNetProfit?: number;
+  refundedAt?: string;
+  refundReason?: string;
   startDate: string;
   subscribedAt?: string;
   expiryDate: string;
@@ -132,8 +158,19 @@ export interface CopyNotification {
   message: string;
   traderName: string;
   symbol?: string;
-  type: 'TRADE_OPEN' | 'TRADE_CLOSE' | 'TP_HIT' | 'SL_HIT' | 'SUB_RENEW';
+  type:
+    | 'TRADE_OPEN'
+    | 'TRADE_CLOSE'
+    | 'TP_HIT'
+    | 'SL_HIT'
+    | 'SUB_RENEW'
+    | 'VERIFICATION_APPROVED'
+    | 'VERIFICATION_REJECTED'
+    | 'CIRCUIT_BREAKER_PAUSED'
+    | 'ESCROW_REFUNDED'
+    | 'ESCROW_RELEASED';
   profit?: number;
+  emailSent?: boolean;
   timestamp: string;
   read: boolean;
 }

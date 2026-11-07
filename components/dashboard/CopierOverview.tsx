@@ -12,7 +12,8 @@ import {
   Users,
   Zap,
   Server,
-  XCircle,
+  Wallet,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface CopierOverviewProps {
@@ -22,26 +23,48 @@ interface CopierOverviewProps {
 export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
   const router = useRouter();
   const { user } = useAuth();
-  const { subscriptions, openPositions } = useTrading();
+  const { subscriptions, openPositions, walletBalance, escrowBalance } = useTrading();
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const totalFloating = openPositions.reduce((sum, p) => sum + p.floatingProfit, 0);
-  const totalMonthlySpend = activeSubs.reduce((sum, s) => sum + s.monthlyPrice, 0);
 
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Welcome */}
-      <div>
-        <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-          Welcome back, {user?.name?.split(' ')[0] || 'Trader'}
-        </h1>
-        <p className="text-sm text-theme-muted mt-1">
-          Here's a summary of your copy trading activity.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+            Welcome back, {user?.name?.split(' ')[0] || 'Trader'}
+          </h1>
+          <p className="text-sm text-theme-muted mt-1">
+            All subscriptions are protected by our 30-Day Win-Guarantee Escrow.
+          </p>
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => router.push('/my-subscription')}
+          leftIcon={<Wallet className="w-4 h-4 text-profit" />}
+        >
+          Subscription Wallet: ${walletBalance.toFixed(2)}
+        </Button>
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Subscription Wallet"
+          value={`$${walletBalance.toFixed(2)}`}
+          icon={<Wallet className="w-5 h-5 text-profit" />}
+          color="profit"
+        />
+        <StatCard
+          label="30-Day Escrow Protected"
+          value={`$${escrowBalance.toFixed(2)}`}
+          icon={<ShieldCheck className="w-5 h-5 text-cyan" />}
+          color="cyan"
+        />
         <StatCard
           label="Active Subscriptions"
           value={activeSubs.length.toString()}
@@ -49,22 +72,10 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
           color="profit"
         />
         <StatCard
-          label="Open Trades"
-          value={openPositions.length.toString()}
-          icon={<Activity className="w-5 h-5 text-cyan" />}
-          color="cyan"
-        />
-        <StatCard
           label="Floating P/L"
           value={totalFloating >= 0 ? `+$${totalFloating.toFixed(2)}` : `-$${Math.abs(totalFloating).toFixed(2)}`}
           icon={<TrendingUp className="w-5 h-5 text-profit" />}
           color={totalFloating >= 0 ? 'profit' : 'loss'}
-        />
-        <StatCard
-          label="Monthly Spend"
-          value={`$${totalMonthlySpend}`}
-          icon={<DollarSign className="w-5 h-5 text-warning" />}
-          color="warning"
         />
       </div>
 

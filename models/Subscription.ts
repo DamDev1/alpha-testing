@@ -20,7 +20,11 @@ export interface ISubscription extends Document {
   monthlyPrice: number;
   platformFee: number; // 20%
   traderPayout: number; // 80%
-  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'REFUNDED';
+  escrowStatus?: 'LOCKED' | 'RELEASED_TO_TRADER' | 'REFUNDED_TO_COPIER';
+  cycleNetProfit?: number;
+  refundedAt?: Date;
+  refundReason?: string;
   startDate: Date;
   expiryDate: Date;
   flutterwaveRef: string;
@@ -115,9 +119,24 @@ const SubscriptionSchema = new Schema<ISubscription>(
     },
     status: {
       type: String,
-      enum: ['ACTIVE', 'EXPIRED', 'CANCELLED'],
+      enum: ['ACTIVE', 'EXPIRED', 'CANCELLED', 'REFUNDED'],
       default: 'ACTIVE',
       index: true,
+    },
+    escrowStatus: {
+      type: String,
+      enum: ['LOCKED', 'RELEASED_TO_TRADER', 'REFUNDED_TO_COPIER'],
+      default: 'LOCKED',
+    },
+    cycleNetProfit: {
+      type: Number,
+      default: 0,
+    },
+    refundedAt: {
+      type: Date,
+    },
+    refundReason: {
+      type: String,
     },
     startDate: {
       type: Date,

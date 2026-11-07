@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import path from 'path';
+import { AuditScorecard, ClosedTrade } from '@/types';
 
 export interface MT5VerificationResult {
   success: boolean;
@@ -12,11 +13,14 @@ export interface MT5VerificationResult {
   profit?: number;
   leverage?: number;
   winRatePercent?: number;
+  gainPercent?: number;
+  drawdownPercent?: number;
   totalTrades?: number;
   winsCount?: number;
   lossesCount?: number;
-  lastTrade?: any;
-  recentTrades?: any[];
+  lastTrade?: ClosedTrade;
+  recentTrades?: ClosedTrade[];
+  auditScorecard?: AuditScorecard;
 }
 
 /**

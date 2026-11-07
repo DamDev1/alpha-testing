@@ -1,0 +1,236 @@
+import Strategy from '@/models/Strategy';
+import Subscription from '@/models/Subscription';
+import User from '@/models/User';
+import { dispatchNotification } from '@/lib/notifications';
+
+/**
+ * Triggers the Auto-Pause Circuit Breaker on a strategy (e.g. when live drawdown > 30%).
+ * - Hides the strategy from Browse Traders (`verifiedStatus = 'PAUSED'`, `isPublic = false`).
+ * - Refunds all active subscriptions with `escrowStatus === 'LOCKED'` back to each Copy Trader's Wallet.
+ * - Deducts the locked escrow from the Real Trader's `escrowBalance` (Trader gets $0).
+ * - Sends In-App and Email notifications to the Real Trader and all refunded Copy Traders.
+ */
+export async function triggerStrategyCircuitBreaker(
+  strategyId: string,
+  reason: string = 'Max drawdown exceeded the 30% safety limit'
+): Promise<{ paused: boolean; refundedCount: number; totalRefundedUsd: number }> {
+  const strategy = await Strategy.findById(strategyId);
+  if (!strategy) {
+    return { paused: false, refundedCount: 0, totalRefundedUsd: 0 };
+  }
+
+  strategy.verifiedStatus = 'PAUSED';
+  strategy.isPublic = false;
+  strategy.rejectionReason = reason;
+
+  // Find all active subscriptions in their 30-day escrow window
+  const activeSubs = await Subscription.find({
+    strategyId: strategy._id,
+    status: 'ACTIVE',
+  });
+  const lockedSubs = activeSubs.filter((s) => !s.escrowStatus || s.escrowStatus === 'LOCKED');
+
+  let refundedCount = 0;
+  let totalRefundedUsd = 0;
+
+  for (const sub of lockedSubs) {
+    const refundAmount = sub.monthlyPrice || 0;
+    const traderLockedCut = sub.traderPayout || Number((refundAmount * 0.9).toFixed(2));
+
+    // 1. Update subscription status to REFUNDED
+    sub.status = 'REFUNDED';
+    sub.escrowStatus = 'REFUNDED_TO_COPIER';
+    sub.refundedAt = new Date();
+    sub.refundReason = reason;
+    await sub.save();
+
+    // 2. Credit 100% of subscription fee back to Copy Trader's Wallet (fund-only credit balance)
+    await User.findByIdAndUpdate(sub.copierUserId, {
+      $inc: {
+        walletBalance: refundAmount,
+      },
+    });
+
+    // Reduce Copier's escrowBalance safely (floor at 0)
+    const copierDoc = await User.findById(sub.copierUserId);
+    if (copierDoc) {
+      copierDoc.escrowBalance = Math.max(0, (copierDoc.escrowBalance || 0) - refundAmount);
+      await copierDoc.save();
+    }
+
+    // 3. Reduce Real Trader's locked escrowBalance (Trader gets $0 for this cycle)
+    if (strategy.userId) {
+      const traderDoc = await User.findById(strategy.userId);
+      if (traderDoc) {
+        traderDoc.escrowBalance = Math.max(0, (traderDoc.escrowBalance || 0) - traderLockedCut);
+        await traderDoc.save();
+      }
+    }
+
+    // 4. Notify Copy Trader (In-App + Email)
+    await dispatchNotification({
+      userId: String(sub.copierUserId),
+      email: sub.copierEmail,
+      title: '🛡️ 30-Day Win-Guarantee Refund Credited',
+      message: `${strategy.traderName} (${strategy.strategyTitle}) was auto-paused (${reason}). Your $${refundAmount.toFixed(2)} subscription fee has been 100% refunded to your Subscription Wallet so you can subscribe to another verified trader.`,
+      traderName: strategy.traderName,
+      type: 'ESCROW_REFUNDED',
+      profit: refundAmount,
+    });
+
+    refundedCount += 1;
+    totalRefundedUsd += refundAmount;
+  }
+
+  strategy.subscribersCount = Math.max(0, (strategy.subscribersCount || 0) - refundedCount);
+  await strategy.save();
+
+  // Notify Real Trader (In-App + Email)
+  if (strategy.userId) {
+    await dispatchNotification({
+      userId: String(strategy.userId),
+      title: '⚠️ Strategy Auto-Paused by Risk Circuit Breaker',
+      message: `Your strategy "${strategy.strategyTitle}" was automatically paused and unlisted from Browse Traders (${reason}). ${refundedCount} active subscriber(s) in their 30-day guarantee window were refunded ($${totalRefundedUsd.toFixed(2)}).`,
+      traderName: strategy.traderName,
+      type: 'CIRCUIT_BREAKER_PAUSED',
+    });
+  }
+
+  return { paused: true, refundedCount, totalRefundedUsd };
+}
+
+/**
+ * Evaluates a single subscription's 1-Month (30-Day) Win-Guarantee cycle:
+ * - If `didTraderWin === false`: Refunds 100% of `monthlyPrice` to the Copy Trader's Wallet; Trader gets $0.
+ * - If `didTraderWin === true`: Releases `traderPayout` from Trader's `escrowBalance` to Trader's withdrawable `walletBalance`.
+ */
+export async function settleSubscriptionGuarantee(
+  subscriptionId: string,
+  didTraderWin: boolean,
+  reason?: string
+): Promise<{
+  success: boolean;
+  outcome: 'REFUNDED_TO_COPIER' | 'RELEASED_TO_TRADER';
+  amount: number;
+  message: string;
+}> {
+  const sub = await Subscription.findById(subscriptionId);
+  if (!sub) {
+    throw new Error('Subscription not found');
+  }
+
+  if (sub.escrowStatus === 'REFUNDED_TO_COPIER' || sub.escrowStatus === 'RELEASED_TO_TRADER') {
+    throw new Error(`This subscription escrow has already been settled (${sub.escrowStatus}).`);
+  }
+
+  const strategy = await Strategy.findById(sub.strategyId);
+  const traderUserId = sub.traderUserId || strategy?.userId;
+  const fullFee = sub.monthlyPrice || 0;
+  const traderCut = sub.traderPayout || Number((fullFee * 0.9).toFixed(2));
+
+  if (!didTraderWin) {
+    // TRADER DID NOT WIN IN 30 DAYS -> REFUND COPY TRADER WALLET
+    const refundNote = reason || 'Trader did not finish the 30-day cycle in net profit';
+    sub.status = 'REFUNDED';
+    sub.escrowStatus = 'REFUNDED_TO_COPIER';
+    sub.refundedAt = new Date();
+    sub.refundReason = refundNote;
+    await sub.save();
+
+    // Credit Copy Trader Wallet (fund-only balance to subscribe to another trader)
+    const copier = await User.findById(sub.copierUserId);
+    if (copier) {
+      copier.walletBalance = Number(((copier.walletBalance || 0) + fullFee).toFixed(2));
+      copier.escrowBalance = Math.max(0, Number(((copier.escrowBalance || 0) - fullFee).toFixed(2)));
+      await copier.save();
+    }
+
+    // Remove from Real Trader's locked escrow (Trader earns $0)
+    if (traderUserId) {
+      const trader = await User.findById(traderUserId);
+      if (trader) {
+        trader.escrowBalance = Math.max(0, Number(((trader.escrowBalance || 0) - traderCut).toFixed(2)));
+        await trader.save();
+      }
+    }
+
+    if (strategy) {
+      strategy.subscribersCount = Math.max(0, (strategy.subscribersCount || 0) - 1);
+      await strategy.save();
+    }
+
+    // Notify Copy Trader
+    await dispatchNotification({
+      userId: String(sub.copierUserId),
+      email: sub.copierEmail,
+      title: '💰 30-Day Win-Guarantee Refunded to Your Wallet',
+      message: `${sub.traderName} did not win during your 30-day cycle (${refundNote}). $${fullFee.toFixed(2)} has been refunded to your Subscription Wallet so you can subscribe to another verified trader!`,
+      traderName: sub.traderName,
+      type: 'ESCROW_REFUNDED',
+      profit: fullFee,
+    });
+
+    // Notify Real Trader
+    if (traderUserId) {
+      await dispatchNotification({
+        userId: String(traderUserId),
+        title: '❌ 30-Day Subscriber Fee Refunded (No Win)',
+        message: `Subscriber #${String(sub.copierUserId).slice(-6)} was refunded $${fullFee.toFixed(2)} from escrow because the 30-day cycle did not close in profit.`,
+        traderName: sub.traderName,
+        type: 'ESCROW_REFUNDED',
+      });
+    }
+
+    return {
+      success: true,
+      outcome: 'REFUNDED_TO_COPIER',
+      amount: fullFee,
+      message: `$${fullFee.toFixed(2)} has been refunded to the Copy Trader's Wallet under the 30-Day Win-Guarantee.`,
+    };
+  } else {
+    // TRADER WON THE 30-DAY CYCLE -> UNLOCK INTO REAL TRADER'S WITHDRAWABLE WALLET
+    sub.escrowStatus = 'RELEASED_TO_TRADER';
+    await sub.save();
+
+    const copier = await User.findById(sub.copierUserId);
+    if (copier) {
+      copier.escrowBalance = Math.max(0, Number(((copier.escrowBalance || 0) - fullFee).toFixed(2)));
+      await copier.save();
+    }
+
+    if (traderUserId) {
+      const trader = await User.findById(traderUserId);
+      if (trader) {
+        trader.escrowBalance = Math.max(0, Number(((trader.escrowBalance || 0) - traderCut).toFixed(2)));
+        trader.walletBalance = Number(((trader.walletBalance || 0) + traderCut).toFixed(2));
+        await trader.save();
+      }
+
+      await dispatchNotification({
+        userId: String(traderUserId),
+        title: '✅ 30-Day Subscriber Payout Unlocked!',
+        message: `You delivered a winning 30-day cycle! $${traderCut.toFixed(2)} has been unlocked from escrow into your withdrawable Trader Wallet.`,
+        traderName: sub.traderName,
+        type: 'ESCROW_RELEASED',
+        profit: traderCut,
+      });
+    }
+
+    await dispatchNotification({
+      userId: String(sub.copierUserId),
+      email: sub.copierEmail,
+      title: '🏆 Winning 30-Day Copy Cycle Completed',
+      message: `${sub.traderName} delivered a profitable 30-day cycle on "${sub.strategyTitle}". Escrowed subscription fee has been released to the trader.`,
+      traderName: sub.traderName,
+      type: 'ESCROW_RELEASED',
+    });
+
+    return {
+      success: true,
+      outcome: 'RELEASED_TO_TRADER',
+      amount: traderCut,
+      message: `$${traderCut.toFixed(2)} unlocked from escrow to the Real Trader's withdrawable wallet.`,
+    };
+  }
+}
+

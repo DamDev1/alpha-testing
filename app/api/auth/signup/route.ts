@@ -83,6 +83,9 @@ export async function POST(req: NextRequest) {
           name: newUser.name,
           email: newUser.email,
           role: newUser.role,
+          walletBalance: newUser.walletBalance || 0,
+          escrowBalance: newUser.escrowBalance || 0,
+          totalWithdrawn: newUser.totalWithdrawn || 0,
           mt5Account: newUser.mt5Account
             ? {
                 server: newUser.mt5Account.server,

@@ -13,6 +13,7 @@ export interface IStrategy extends Document {
   payoutAccount: string;
   verifiedStatus: VerificationStatus;
   rejectionReason?: string;
+  isPublic?: boolean;
   isFeatured: boolean;
   balance?: number;
   equity?: number;
@@ -21,6 +22,19 @@ export interface IStrategy extends Document {
   winRatePercent?: number;
   totalTrades?: number;
   subscribersCount: number;
+  auditScorecard?: {
+    isLiveAccount: boolean;
+    trades90d: number;
+    maxDrawdownPercent: number;
+    winRatePercent: number;
+    profitFactor: number;
+    netProfit90d: number;
+    activeWeeks: number;
+    martingaleDetected: boolean;
+    passedAutomatedChecks: boolean;
+    flags: string[];
+    auditedAt: string;
+  };
   encryptedInvestorPassword?: string;
   iv?: string;
   tag?: string;
@@ -103,13 +117,18 @@ const StrategySchema = new Schema<IStrategy>(
     },
     verifiedStatus: {
       type: String,
-      enum: ['PENDING_REVIEW', 'VERIFIED', 'REJECTED'],
+      enum: ['PENDING_REVIEW', 'VERIFIED', 'REJECTED', 'PAUSED'],
       default: 'PENDING_REVIEW',
       index: true,
     },
     rejectionReason: {
       type: String,
       trim: true,
+    },
+    isPublic: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     isFeatured: {
       type: Boolean,
@@ -122,6 +141,19 @@ const StrategySchema = new Schema<IStrategy>(
     winRatePercent: { type: Number, default: 0 },
     totalTrades: { type: Number, default: 0 },
     subscribersCount: { type: Number, default: 0 },
+    auditScorecard: {
+      isLiveAccount: { type: Boolean, default: true },
+      trades90d: { type: Number, default: 0 },
+      maxDrawdownPercent: { type: Number, default: 0 },
+      winRatePercent: { type: Number, default: 0 },
+      profitFactor: { type: Number, default: 0 },
+      netProfit90d: { type: Number, default: 0 },
+      activeWeeks: { type: Number, default: 0 },
+      martingaleDetected: { type: Boolean, default: false },
+      passedAutomatedChecks: { type: Boolean, default: false },
+      flags: [{ type: String }],
+      auditedAt: { type: String },
+    },
     encryptedInvestorPassword: { type: String },
     iv: { type: String },
     tag: { type: String },

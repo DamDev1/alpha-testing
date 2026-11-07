@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   TraderStrategy,
@@ -22,6 +22,18 @@ interface TradingContextType {
   subscriptions: Subscription[];
   openPositions: OpenTradePosition[];
 
+  // Wallet & 30-Day Win-Guarantee Escrow
+  walletBalance: number;
+  escrowBalance: number;
+  totalWithdrawn: number;
+  fundCopierWallet: (amount: number) => Promise<void>;
+  withdrawTraderEarnings: (amount?: number) => Promise<void>;
+  settleSubscriptionGuaranteeCycle: (
+    subscriptionId: string,
+    didTraderWin: boolean,
+    reason?: string
+  ) => Promise<void>;
+
   // Strategy Management
   registerStrategy: (strategyData: {
     traderName: string;
@@ -39,7 +51,8 @@ interface TradingContextType {
   }) => Promise<void>;
 
   approveStrategy: (strategyId: string) => Promise<void>;
-  rejectStrategy: (strategyId: string) => Promise<void>;
+  rejectStrategy: (strategyId: string, rejectionReason?: string) => Promise<void>;
+  pauseStrategy: (strategyId: string, reason?: string) => Promise<void>;
   toggleFeatured: (strategyId: string) => void;
   deleteStrategy: (strategyId: string) => void;
 
@@ -57,6 +70,7 @@ interface TradingContextType {
     emergencyStopEquity?: number;
     maxOpenTrades?: number;
     flutterwaveRef?: string;
+    payWithWallet?: boolean;
   }) => Promise<{ success: boolean; message: string }>;
 
   updateSubscriptionRiskSettings: (
@@ -119,6 +133,11 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const [alert, setAlert] = useState<{ type: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
   const clearAlert = useCallback(() => setAlert(null), []);
 
+  // Wallet & Escrow state
+  const [walletBalance, setWalletBalance] = useState<number>(user?.walletBalance || 0);
+  const [escrowBalance, setEscrowBalance] = useState<number>(user?.escrowBalance || 0);
+  const [totalWithdrawn, setTotalWithdrawn] = useState<number>(user?.totalWithdrawn || 0);
+
   // Notifications and micro-toasts state
   const [notifications, setNotifications] = useState<CopyNotification[]>([]);
   const [activeToast, setActiveToast] = useState<CopyNotification | null>(null);
@@ -129,6 +148,42 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   }, []);
 
+  const syncWalletAndNotifications = useCallback(async () => {
+    if (!isLoggedIn) return;
+    try {
+      const res = await fetch('/api/wallet');
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.walletBalance === 'number') setWalletBalance(data.walletBalance);
+        if (typeof data.escrowBalance === 'number') setEscrowBalance(data.escrowBalance);
+        if (typeof data.totalWithdrawn === 'number') setTotalWithdrawn(data.totalWithdrawn);
+        if (Array.isArray(data.notifications) && data.notifications.length > 0) {
+          setNotifications((prev) => {
+            const existingIds = new Set(prev.map((n) => n.id));
+            const merged = [...prev];
+            for (const n of data.notifications) {
+              if (!existingIds.has(n.id)) {
+                merged.unshift(n);
+              }
+            }
+            return merged;
+          });
+        }
+      }
+    } catch {
+      // ignore offline
+    }
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (user) {
+      setWalletBalance(user.walletBalance || 0);
+      setEscrowBalance(user.escrowBalance || 0);
+      setTotalWithdrawn(user.totalWithdrawn || 0);
+      syncWalletAndNotifications();
+    }
+  }, [user, syncWalletAndNotifications]);
+
   // Full manual refresh
   const refreshData = useCallback(async () => {
     await Promise.all([
@@ -136,8 +191,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.trades.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
+      syncWalletAndNotifications(),
     ]);
-  }, [queryClient]);
+  }, [queryClient, syncWalletAndNotifications]);
 
   const refreshPositions = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
@@ -173,17 +229,23 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       throw new Error(errorMessage);
     }
 
-    await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+    const resData = await res.json().catch(() => ({}));
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all }),
+      syncWalletAndNotifications(),
+    ]);
     setAlert({
-      type: 'success',
-      message: `Strategy "${data.strategyTitle}" connected and verified successfully!`,
+      type: resData?.strategy?.verifiedStatus === 'PAUSED' ? 'error' : 'success',
+      message:
+        resData?.message ||
+        `MT5 Investor Account connected! Your 90-day trade history is now in the Admin Verification Queue. Profile is Unlisted until approved.`,
     });
   };
 
   const approveStrategy = async (strategyId: string) => {
     try {
-      await fetch(`/api/strategies/${strategyId}/approve`, {
-        method: 'POST',
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'APPROVE' }),
       });
@@ -192,26 +254,150 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     }
 
     queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
-      old.map((s) => (s.id === strategyId ? { ...s, verifiedStatus: 'VERIFIED' as VerificationStatus } : s))
+      old.map((s) =>
+        s.id === strategyId ? { ...s, verifiedStatus: 'VERIFIED' as VerificationStatus, isPublic: true } : s
+      )
     );
-    setAlert({ type: 'success', message: 'Strategy verified and listed on marketplace.' });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+    setAlert({
+      type: 'success',
+      message: 'Real Trader verified and published to Browse Traders! In-app and Email notifications dispatched.',
+    });
   };
 
-  const rejectStrategy = async (strategyId: string) => {
+  const rejectStrategy = async (strategyId: string, rejectionReason?: string) => {
+    const reason =
+      rejectionReason ||
+      'Did not meet 90-day Real Trader audit requirements (requires Live Server, >= 20-30 trades in 3 months, and <= 30% max drawdown).';
     try {
-      await fetch(`/api/strategies/${strategyId}/approve`, {
-        method: 'POST',
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'REJECT' }),
+        body: JSON.stringify({ action: 'REJECT', rejectionReason: reason }),
       });
     } catch {
       // offline fallback
     }
 
     queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
-      old.map((s) => (s.id === strategyId ? { ...s, verifiedStatus: 'REJECTED' as VerificationStatus } : s))
+      old.map((s) =>
+        s.id === strategyId
+          ? { ...s, verifiedStatus: 'REJECTED' as VerificationStatus, isPublic: false, rejectionReason: reason }
+          : s
+      )
     );
-    setAlert({ type: 'warning', message: 'Strategy rejected and unlisted from marketplace.' });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+    setAlert({
+      type: 'warning',
+      message: 'Strategy declined and kept unlisted. Notification sent to trader.',
+    });
+  };
+
+  const pauseStrategy = async (strategyId: string, reason?: string) => {
+    const pauseReason =
+      reason || 'Max drawdown exceeded 30% risk limit — Strategy auto-paused and active copiers refunded';
+    try {
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'PAUSE', rejectionReason: pauseReason }),
+      });
+    } catch {
+      // offline fallback
+    }
+
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+      old.map((s) =>
+        s.id === strategyId
+          ? { ...s, verifiedStatus: 'PAUSED' as VerificationStatus, isPublic: false, rejectionReason: pauseReason }
+          : s
+      )
+    );
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all }),
+      syncWalletAndNotifications(),
+    ]);
+    setAlert({
+      type: 'error',
+      message:
+        'Strategy auto-paused and removed from Browse Traders! Active copiers in their 30-day guarantee window have been refunded to their wallets.',
+    });
+  };
+
+  const fundCopierWallet = async (amount: number) => {
+    const res = await fetch('/api/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'FUND_COPIER_WALLET', amount }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || 'Failed to fund wallet';
+      setAlert({ type: 'error', message: msg });
+      throw new Error(msg);
+    }
+    if (typeof data.walletBalance === 'number') setWalletBalance(data.walletBalance);
+    if (typeof data.escrowBalance === 'number') setEscrowBalance(data.escrowBalance);
+    await syncWalletAndNotifications();
+    setAlert({
+      type: 'success',
+      message: data.message || `Added $${amount.toFixed(2)} to your Subscription Wallet!`,
+    });
+  };
+
+  const withdrawTraderEarnings = async (amount?: number) => {
+    const res = await fetch('/api/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'WITHDRAW_TRADER_EARNINGS', amount }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || 'Failed to withdraw earnings';
+      setAlert({ type: 'error', message: msg });
+      throw new Error(msg);
+    }
+    if (typeof data.walletBalance === 'number') setWalletBalance(data.walletBalance);
+    if (typeof data.escrowBalance === 'number') setEscrowBalance(data.escrowBalance);
+    if (typeof data.totalWithdrawn === 'number') setTotalWithdrawn(data.totalWithdrawn);
+    await syncWalletAndNotifications();
+    setAlert({
+      type: 'success',
+      message: data.message || 'Payout withdrawal initiated to your linked bank account!',
+    });
+  };
+
+  const settleSubscriptionGuaranteeCycle = async (
+    subscriptionId: string,
+    didTraderWin: boolean,
+    reason?: string
+  ) => {
+    const res = await fetch('/api/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SETTLE_30D_CYCLE',
+        subscriptionId,
+        didTraderWin,
+        reason,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || 'Failed to settle 30-day guarantee cycle';
+      setAlert({ type: 'error', message: msg });
+      throw new Error(msg);
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all }),
+      syncWalletAndNotifications(),
+    ]);
+    setAlert({
+      type: didTraderWin ? 'success' : 'info',
+      message: data.message,
+    });
   };
 
   const toggleFeatured = (strategyId: string) => {
@@ -241,11 +427,12 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     emergencyStopEquity?: number;
     maxOpenTrades?: number;
     flutterwaveRef?: string;
+    payWithWallet?: boolean;
   }) => {
     const strategy = strategies.find((s) => s.id === data.strategyId);
     if (!strategy) throw new Error('Strategy not found.');
 
-    const flwRef = data.flutterwaveRef || `FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`;
+    const flwRef = data.flutterwaveRef || (data.payWithWallet ? `WALLET-${Date.now()}` : `FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`);
 
     const res = await fetch('/api/subscriptions', {
       method: 'POST',
@@ -261,6 +448,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         emergencyStopEquity: data.emergencyStopEquity,
         maxOpenTrades: data.maxOpenTrades,
         flutterwaveRef: flwRef,
+        payWithWallet: data.payWithWallet,
       }),
     });
 
@@ -271,10 +459,11 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       throw new Error(message);
     }
 
-    // Invalidate caches to refresh both subscriptions and strategy follower counts
+    // Invalidate caches to refresh both subscriptions, strategy follower counts, and wallet/escrow
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all }),
+      syncWalletAndNotifications(),
     ]);
 
     const sizingLabel =
@@ -455,9 +644,16 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       strategies,
       subscriptions,
       openPositions,
+      walletBalance,
+      escrowBalance,
+      totalWithdrawn,
+      fundCopierWallet,
+      withdrawTraderEarnings,
+      settleSubscriptionGuaranteeCycle,
       registerStrategy,
       approveStrategy,
       rejectStrategy,
+      pauseStrategy,
       toggleFeatured,
       deleteStrategy,
       subscribeToStrategy,
@@ -481,6 +677,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       strategies,
       subscriptions,
       openPositions,
+      walletBalance,
+      escrowBalance,
+      totalWithdrawn,
       notifications,
       activeToast,
       clearActiveToast,

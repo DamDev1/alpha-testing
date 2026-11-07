@@ -7,6 +7,7 @@ import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { dispatchNotification } from '@/lib/notifications';
 
 export async function GET(req: NextRequest) {
   try {
@@ -47,6 +48,10 @@ export async function GET(req: NextRequest) {
       platformFee: s.platformFee,
       traderPayout: s.traderPayout,
       status: s.status,
+      escrowStatus: s.escrowStatus || 'LOCKED',
+      cycleNetProfit: s.cycleNetProfit || 0,
+      refundedAt: s.refundedAt ? new Date(s.refundedAt).toISOString() : undefined,
+      refundReason: s.refundReason,
       startDate: s.startDate.toISOString(),
       expiryDate: s.expiryDate.toISOString(),
       flutterwaveRef: s.flutterwaveRef,
@@ -84,6 +89,7 @@ export async function POST(req: NextRequest) {
       emergencyStopEquity,
       maxOpenTrades,
       flutterwaveRef,
+      payWithWallet,
     } = body;
 
     if (!strategyId) {
@@ -169,6 +175,27 @@ export async function POST(req: NextRequest) {
     const platformFee = Number((monthlyPrice * 0.10).toFixed(2));
     const traderPayout = Number((monthlyPrice * 0.90).toFixed(2));
 
+    // Check and process Copy Trader Wallet if paying with wallet balance
+    const copierUser = await User.findById(user.userId);
+    if (!copierUser) {
+      return NextResponse.json({ error: 'User account not found' }, { status: 404 });
+    }
+
+    if (payWithWallet) {
+      if ((copierUser.walletBalance || 0) < monthlyPrice) {
+        return NextResponse.json(
+          {
+            error: `Insufficient Subscription Wallet balance ($${(copierUser.walletBalance || 0).toFixed(2)} available; $${monthlyPrice.toFixed(2)} required). Please fund your wallet first.`,
+          },
+          { status: 400 }
+        );
+      }
+      copierUser.walletBalance = Number(((copierUser.walletBalance || 0) - monthlyPrice).toFixed(2));
+    }
+
+    // Lock subscription fee in 30-Day Win-Guarantee Escrow
+    copierUser.escrowBalance = Number(((copierUser.escrowBalance || 0) + monthlyPrice).toFixed(2));
+
     const startDate = new Date();
     const expiryDate = new Date();
     expiryDate.setDate(expiryDate.getDate() + 30); // 30 days active subscription
@@ -181,18 +208,24 @@ export async function POST(req: NextRequest) {
       tag: enc.tag,
     };
 
-    // Update User model with verified MT5 copier account
-    await User.findByIdAndUpdate(user.userId, {
-      mt5Account: {
-        server: mt5Server.trim(),
-        login: String(mt5Login).trim(),
-        accountType: 'MASTER',
-        encryptedPassword: encryptedCreds.encrypted,
-        iv: encryptedCreds.iv,
-        tag: encryptedCreds.tag,
-        connectedAt: new Date(),
-      },
-    });
+    // Update User model with verified MT5 copier account and updated wallet/escrow balances
+    copierUser.mt5Account = {
+      server: mt5Server.trim(),
+      login: String(mt5Login).trim(),
+      accountType: 'MASTER',
+      encryptedPassword: encryptedCreds.encrypted,
+      iv: encryptedCreds.iv,
+      tag: encryptedCreds.tag,
+      connectedAt: new Date(),
+    };
+    await copierUser.save();
+
+    // Credit Real Trader's LOCKED ESCROW balance (they cannot withdraw until 30-day cycle wins!)
+    if (strategy.userId) {
+      await User.findByIdAndUpdate(strategy.userId, {
+        $inc: { escrowBalance: traderPayout },
+      });
+    }
 
     const subscription = await Subscription.create({
       copierUserId: user.userId,
@@ -215,10 +248,34 @@ export async function POST(req: NextRequest) {
       platformFee,
       traderPayout,
       status: 'ACTIVE',
+      escrowStatus: 'LOCKED',
+      cycleNetProfit: 0,
       startDate,
       expiryDate,
-      flutterwaveRef: flutterwaveRef || `FLW-SUB-${Date.now()}`,
+      flutterwaveRef: flutterwaveRef || (payWithWallet ? `WALLET-SUB-${Date.now()}` : `FLW-SUB-${Date.now()}`),
     });
+
+    // Notify Copy Trader & Real Trader (In-App + Email)
+    await dispatchNotification({
+      userId: user.userId,
+      email: user.email,
+      title: '🛡️ Subscription Active (30-Day Win-Guarantee Protected)',
+      message: `Your $${monthlyPrice.toFixed(2)} subscription to ${strategy.traderName} is now locked in 30-Day Escrow. If ${strategy.traderName} does not win over the next 30 days, 100% of your fee is refunded to your Subscription Wallet!`,
+      traderName: strategy.traderName,
+      type: 'SUB_RENEW',
+      profit: monthlyPrice,
+    });
+
+    if (strategy.userId) {
+      await dispatchNotification({
+        userId: String(strategy.userId),
+        title: '🎉 New Subscriber Connected (Escrow Locked)',
+        message: `A new copy trader subscribed to "${strategy.strategyTitle}". $${traderPayout.toFixed(2)} has been placed in your 30-Day Escrow Wallet and will unlock for withdrawal when you finish the 1-month cycle in profit.`,
+        traderName: strategy.traderName,
+        type: 'SUB_RENEW',
+        profit: traderPayout,
+      });
+    }
 
     // Increment strategy subscriber count
     await Strategy.findByIdAndUpdate(strategy._id, {

@@ -29,6 +29,10 @@ export async function GET(req: NextRequest) {
         name: user.name,
         email: user.email,
         role: user.role,
+        walletBalance: user.walletBalance || 0,
+        escrowBalance: user.escrowBalance || 0,
+        totalWithdrawn: user.totalWithdrawn || 0,
+        notifications: user.notifications || [],
         mt5Account: user.mt5Account
           ? {
               server: user.mt5Account.server,

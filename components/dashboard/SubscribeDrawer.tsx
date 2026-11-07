@@ -22,6 +22,7 @@ import {
   RefreshCw,
   ChevronLeft,
   AlertCircle,
+  Wallet,
 } from 'lucide-react';
 
 interface SubscribeDrawerProps {
@@ -41,7 +42,7 @@ const POPULAR_SERVERS = [
 
 export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }: SubscribeDrawerProps) {
   const { user } = useAuth();
-  const { subscribeToStrategy } = useTrading();
+  const { subscribeToStrategy, walletBalance } = useTrading();
 
   // Wizard Step State: 1 = Payment Checkout, 2 = Drop MT5 Logins & Risk
   const [step, setStep] = useState<1 | 2>(1);
@@ -49,6 +50,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   // Payment State
   const [paying, setPaying] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState('');
+  const [paidViaWallet, setPaidViaWallet] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // MT5 Credentials State (Copier's MT5 Account to receive trades)
@@ -100,8 +102,27 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const isFullCapacity = (strategy.subscribersCount || 0) >= 5;
   const traderRevenue = (strategy.monthlyPrice * 0.9).toFixed(2);
   const platformRevenue = (strategy.monthlyPrice * 0.1).toFixed(2);
+  const hasEnoughWalletBalance = walletBalance >= strategy.monthlyPrice;
 
-  // Step 1: Trigger Flutterwave Checkout Modal
+  // Step 1A: Pay directly with Copy Trader Subscription Wallet Balance (including refunded credits!)
+  const handleWalletCheckout = () => {
+    if (isFullCapacity) {
+      setErrorMsg('This strategy has reached its 5-copier maximum capacity.');
+      return;
+    }
+    if (!hasEnoughWalletBalance) {
+      setErrorMsg(
+        `Insufficient Subscription Wallet balance ($${walletBalance.toFixed(2)} available; $${strategy.monthlyPrice} required).`
+      );
+      return;
+    }
+    setErrorMsg('');
+    setPaidViaWallet(true);
+    setPaymentTxId(`WALLET-ESCROW-${Date.now()}`);
+    setStep(2);
+  };
+
+  // Step 1B: Trigger Flutterwave Checkout Modal
   const handleFlutterwaveCheckout = () => {
     if (isFullCapacity) {
       setErrorMsg('This strategy has reached its 5-copier maximum capacity.');
@@ -109,6 +130,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
     }
 
     setErrorMsg('');
+    setPaidViaWallet(false);
     setPaying(true);
 
     const publicKey = process.env.NEXT_PUBLIC_FLUTTERWAVE_PUBLIC_KEY;
@@ -225,6 +247,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
         emergencyStopEquity: enableEquityStop ? emergencyEquityStop : undefined,
         maxOpenTrades: maxOpenTrades,
         flutterwaveRef: paymentTxId || `FLW-${Date.now()}`,
+        payWithWallet: paidViaWallet,
       });
 
       setLinking(false);
@@ -372,11 +395,42 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs uppercase font-bold text-theme-primary">Total Due Now</span>
+                    <span className="text-xs uppercase font-bold text-theme-primary">Total Locked in 30D Escrow</span>
                     <span className="text-2xl font-black font-mono-nums text-profit">
                       ${strategy.monthlyPrice}.00
                     </span>
                   </div>
+                </div>
+
+                {/* Copy Trader Subscription Wallet Option */}
+                <div className="p-4 rounded-2xl surface-elevated border border-profit/30 bg-gradient-to-r from-profit/10 to-transparent space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-4 h-4 text-profit" />
+                      <span className="text-xs font-bold text-theme-primary">
+                        Your Subscription Wallet Balance
+                      </span>
+                    </div>
+                    <span className="text-sm font-black font-mono-nums text-profit">
+                      ${walletBalance.toFixed(2)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-theme-muted leading-relaxed">
+                    <strong>1-Month Win-Guarantee:</strong> Your fee is held in 30-day escrow. If <strong>{strategy.traderName}</strong> does not win in the next 1 month, 100% of this fee is refunded to your Subscription Wallet so you can subscribe to another verified trader.
+                  </p>
+                  {hasEnoughWalletBalance && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={handleWalletCheckout}
+                      disabled={isFullCapacity}
+                      icon={<Wallet className="w-4 h-4" />}
+                      className="w-full mt-1"
+                    >
+                      Pay ${strategy.monthlyPrice} from Subscription Wallet
+                    </Button>
+                  )}
                 </div>
 
                 {/* Flutterwave Payment Badge */}
@@ -408,7 +462,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                 <div className="pt-2">
                   <Button
                     type="button"
-                    variant="primary"
+                    variant={hasEnoughWalletBalance ? 'secondary' : 'primary'}
                     size="lg"
                     onClick={handleFlutterwaveCheckout}
                     disabled={paying || isFullCapacity}

@@ -92,9 +92,24 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
           </div>
         );
       case 'SUB_RENEW':
+      case 'ESCROW_REFUNDED':
+      case 'ESCROW_RELEASED':
         return (
-          <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/25">
+          <div className="w-8 h-8 rounded-xl bg-[var(--profit)]/15 text-profit flex items-center justify-center shrink-0 border border-profit/25">
             <RefreshCw className="w-4 h-4" />
+          </div>
+        );
+      case 'VERIFICATION_APPROVED':
+        return (
+          <div className="w-8 h-8 rounded-xl bg-[var(--profit)]/15 text-profit flex items-center justify-center shrink-0 border border-profit/25">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+        );
+      case 'VERIFICATION_REJECTED':
+      case 'CIRCUIT_BREAKER_PAUSED':
+        return (
+          <div className="w-8 h-8 rounded-xl bg-[var(--loss)]/15 text-loss flex items-center justify-center shrink-0 border border-loss/25">
+            <ArrowDownRight className="w-4 h-4" />
           </div>
         );
       default:
@@ -278,6 +293,12 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
                             }`}
                           >
                             {isProfitPositive ? '+' : ''}${Math.abs(notif.profit || 0).toFixed(2)}
+                          </span>
+                        )}
+
+                        {notif.emailSent && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-cyan/10 border border-cyan/25 font-semibold text-cyan">
+                            In-App &amp; Email Sent
                           </span>
                         )}
 
