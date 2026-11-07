@@ -9,28 +9,17 @@ import DashboardSidebar from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import { Button, Card, Badge } from '@/components/ui';
 import { TraderStrategy } from '@/types';
-import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import {
   Users,
   Search,
   Zap,
-  TrendingUp,
   ShieldCheck,
-  CheckCircle2,
-  Clock,
-  ArrowUpRight,
-  ChevronRight,
   ExternalLink,
-  Award,
-  Filter,
   DollarSign,
-  Layers,
-  Sparkles,
 } from 'lucide-react';
 
 export default function BrowseTradersPage() {
   const router = useRouter();
-  const { user } = useAuth();
   const { strategies } = useTrading();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -41,9 +30,8 @@ export default function BrowseTradersPage() {
   const [selectedStrategyForSubscribe, setSelectedStrategyForSubscribe] = useState<TraderStrategy | null>(null);
   const [isSubscribeDrawerOpen, setIsSubscribeDrawerOpen] = useState(false);
 
-  // Combine DB strategies with verified benchmark strategies
-  const dbVerified = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
-  const allStrategies = dbVerified.length > 0 ? dbVerified : BENCHMARK_STRATEGIES;
+  // Strictly verified DB strategies only (zero demo data)
+  const allStrategies = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
 
   // Filter
   const filtered = allStrategies.filter((s) => {
@@ -64,7 +52,7 @@ export default function BrowseTradersPage() {
   // Sort
   const sorted = [...filtered].sort((a, b) => {
     if (sortBy === 'winrate') return (b.winRatePercent || 0) - (a.winRatePercent || 0);
-    if (sortBy === 'copiers') return (b.activeCopiers || 0) - (a.activeCopiers || 0);
+    if (sortBy === 'copiers') return (b.subscribersCount || 0) - (a.subscribersCount || 0);
     return (b.gainPercent || 0) - (a.gainPercent || 0);
   });
 
@@ -260,7 +248,7 @@ export default function BrowseTradersPage() {
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-xs text-theme-muted font-mono-nums flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-profit" />
-                    <strong>{strat.activeCopiers || 12}</strong> active copiers
+                    <strong>{strat.subscribersCount || 0}</strong> active copiers
                   </span>
 
                   <div className="flex items-center gap-2">

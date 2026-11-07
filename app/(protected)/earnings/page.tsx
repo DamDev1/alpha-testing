@@ -317,8 +317,9 @@ export default function EarningsPage() {
               </div>
               <div>
                 <p className="text-xs font-bold text-theme-primary">
-                  {myStrategy?.payoutBank || 'First Bank of Nigeria'} &bull;{' '}
-                  {myStrategy?.payoutAccount || '3049182941'}
+                  {myStrategy?.payoutBank
+                    ? `${myStrategy.payoutBank} • ${myStrategy.payoutAccount || 'Linked'}`
+                    : 'No payout bank configured yet'}
                 </p>
                 <p className="text-[11px] text-theme-muted">
                   Real Trader Withdraw-Only Wallet &mdash; Direct transfer of unlocked subscriber earnings

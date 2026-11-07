@@ -233,16 +233,6 @@ export default function LiveTradesPage() {
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap">
-                <Button
-                  size="sm"
-                  onClick={handleSimulateTrade}
-                  isLoading={simulating}
-                  leftIcon={<Zap className="w-3.5 h-3.5 text-profit" />}
-                  title="Simulate master trader opening an order"
-                >
-                  ⚡ Simulate Master Trade
-                </Button>
-
                 {/* Scope Filter Pills */}
                 <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
                 <button
@@ -360,14 +350,6 @@ export default function LiveTradesPage() {
                   There are currently no active open trades matching this filter. As master traders execute orders, they will stream here instantly.
                 </p>
                 <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    onClick={handleSimulateTrade}
-                    disabled={simulating}
-                    className="btn-cta px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-md cursor-pointer"
-                  >
-                    <Zap className={`w-3.5 h-3.5 text-profit ${simulating ? 'animate-spin' : ''}`} />
-                    <span>{simulating ? 'Replicating...' : '⚡ Simulate Master Trade'}</span>
-                  </button>
                   <Link
                     href="/trade-history"
                     className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle inline-flex items-center gap-1"

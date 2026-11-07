@@ -5,19 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy } from '@/types';
-import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import { Button, Card, Badge } from '@/components/ui';
 import {
-  TrendingUp,
   Users,
-  ShieldCheck,
   Zap,
   Search,
   CheckCircle2,
   Clock,
   ArrowUpRight,
   ArrowDownRight,
-  ChevronRight,
   Eye,
 } from 'lucide-react';
 
@@ -26,15 +22,13 @@ interface BrowseTradersProps {
 }
 
 export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
-  const router = useRouter();
   const { strategies } = useTrading();
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Merge DB strategies or fallback to benchmark
-  const dbVerified = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
-  const allStrategies = dbVerified.length > 0 ? dbVerified : BENCHMARK_STRATEGIES;
+  // Strictly verified database strategies only (zero demo data)
+  const verifiedStrategies = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
 
-  const filtered = allStrategies.filter((s) => {
+  const filtered = verifiedStrategies.filter((s) => {
     const q = searchQuery.toLowerCase();
     return (
       s.strategyTitle.toLowerCase().includes(q) ||
@@ -46,56 +40,54 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
       <div>
-        <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+        <h1 className="text-2xl font-semibold tracking-tight text-alpha-black">
           Browse Verified Traders
         </h1>
-        <p className="text-sm text-theme-muted mt-1">
-          Click any trader to inspect their win rate, latest trade result, and copier reviews.
+        <p className="text-sm text-alpha-navy/70 mt-1">
+          Inspect 90-day audited MT5 master traders and subscribe with 30-day win protection.
         </p>
       </div>
 
       {/* Search */}
       <div className="relative max-w-md">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-alpha-navy/60" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by trader name, pair, or strategy..."
-          className="w-full pl-10 pr-4 py-3 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+          placeholder="Search by trader name or strategy..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-alpha-border bg-alpha-white text-sm text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy transition-colors"
         />
       </div>
 
-      {/* Results count */}
-      <p className="text-xs text-theme-muted">
-        Showing <span className="font-bold text-theme-primary">{sorted.length}</span> verified traders &bull; Click to open trader profile page
+      <p className="text-xs text-alpha-navy/70">
+        Showing <span className="font-semibold text-alpha-black">{sorted.length}</span> verified traders
       </p>
 
-      {/* Trader Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {sorted.map((strat) => (
-          <TraderCard
-            key={strat.id}
-            strategy={strat}
-            onSubscribe={() => onSubscribe(strat)}
-          />
-        ))}
-      </div>
-
-      {sorted.length === 0 && (
-        <Card className="text-center py-20">
-          <Users className="w-10 h-10 text-theme-muted mx-auto mb-3" />
-          <p className="text-sm font-bold text-theme-primary">No traders found</p>
-          <p className="text-xs text-theme-muted mt-1">Try adjusting your search query.</p>
+      {sorted.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {sorted.map((strat) => (
+            <TraderCard
+              key={strat.id}
+              strategy={strat}
+              onSubscribe={() => onSubscribe(strat)}
+            />
+          ))}
+        </div>
+      ) : (
+        <Card className="text-center py-16">
+          <Users className="w-8 h-8 text-alpha-navy/50 mx-auto mb-2" />
+          <p className="text-sm font-semibold text-alpha-black">No verified traders found</p>
+          <p className="text-xs text-alpha-navy/70 mt-1">
+            Verified master traders will appear here once approved by Admin.
+          </p>
         </Card>
       )}
     </div>
   );
 }
 
-/* ── Interactive Trader Card ── */
 function TraderCard({
   strategy,
   onSubscribe,
@@ -104,122 +96,108 @@ function TraderCard({
   onSubscribe: () => void;
 }) {
   const router = useRouter();
-
-  const lastTrade = strategy.lastTrade || {
-    symbol: 'XAUUSD',
-    type: 'BUY',
-    profit: 580.0,
-    closeTime: 'Recent',
-  };
-  const isProfit = lastTrade.profit >= 0;
-
-  const navigateToProfile = () => {
-    router.push(`/dashboard/traders/${strategy.id}`);
-  };
+  const lastTrade = strategy.lastTrade || null;
+  const isProfit = lastTrade ? lastTrade.profit >= 0 : true;
 
   return (
     <Card
       hoverable
       padding="md"
-      onClick={navigateToProfile}
+      onClick={() => router.push(`/dashboard/traders/${strategy.id}`)}
       className="cursor-pointer group flex flex-col justify-between"
     >
       <div>
-        {/* Top: Avatar + Name + Gain */}
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-sm text-black shrink-0 shadow-md">
+            <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-white flex items-center justify-center font-bold text-sm shrink-0">
               {strategy.traderName.slice(0, 2).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold text-theme-primary group-hover:text-profit transition-colors">
+                <span className="text-sm font-semibold text-alpha-black">
                   {strategy.traderName}
                 </span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-profit" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-alpha-navy" />
               </div>
-              <span className="text-xs text-theme-muted block">
+              <span className="text-xs text-alpha-navy/70 block">
                 {strategy.strategyTitle}
               </span>
             </div>
           </div>
 
           <div className="text-right shrink-0">
-            <span className="text-xl font-black font-mono-nums text-profit leading-tight">
-              +{strategy.gainPercent?.toFixed(1)}%
+            <span className="text-lg font-bold font-mono-nums text-alpha-navy leading-tight">
+              +{(strategy.gainPercent || 0).toFixed(1)}%
             </span>
-            <span className="text-[10px] text-theme-muted block">30D Return</span>
+            <span className="text-[10px] text-alpha-navy/70 block">90D Return</span>
           </div>
         </div>
 
-        {/* 🌟 LATEST TRADE PILL (PROFIT OR LOSS) 🌟 */}
-        <div className="mb-3 p-2.5 rounded-xl surface-elevated flex items-center justify-between text-xs">
-          <span className="text-[10px] uppercase font-bold text-theme-muted flex items-center gap-1">
-            <Clock className="w-3 h-3 text-cyan" />
-            Last Trade:
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="font-bold font-mono-nums text-theme-primary">
-              {lastTrade.type} {lastTrade.symbol}
+        {lastTrade && (
+          <div className="mb-3 p-2.5 rounded-lg bg-alpha-border/30 flex items-center justify-between text-xs">
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              Last Trade:
             </span>
-            <Badge
-              variant={isProfit ? 'profit' : 'loss'}
-              size="xs"
-              icon={isProfit ? <ArrowUpRight className="w-3 h-3 text-profit" /> : <ArrowDownRight className="w-3 h-3 text-loss" />}
-            >
-              <span className="font-mono-nums">
-                {isProfit ? `+$${lastTrade.profit.toFixed(0)}` : `-$${Math.abs(lastTrade.profit).toFixed(0)}`}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold font-mono-nums text-alpha-black">
+                {lastTrade.type} {lastTrade.symbol}
               </span>
-              <span className="ml-0.5">{isProfit ? 'PROFIT' : 'LOSS'}</span>
-            </Badge>
+              <Badge
+                variant={isProfit ? 'profit' : 'loss'}
+                size="xs"
+                icon={isProfit ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+              >
+                <span className="font-mono-nums">
+                  {isProfit ? `+$${lastTrade.profit.toFixed(0)}` : `-$${Math.abs(lastTrade.profit).toFixed(0)}`}
+                </span>
+              </Badge>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Description */}
-        <p className="text-xs text-theme-muted leading-relaxed line-clamp-2 mb-4">
+        <p className="text-xs text-alpha-navy/70 leading-relaxed line-clamp-2 mb-4">
           {strategy.description}
         </p>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-3 gap-2 surface-elevated rounded-xl p-3 text-center text-xs mb-4">
+        <div className="grid grid-cols-3 gap-2 rounded-lg border border-alpha-border bg-alpha-border/25 p-3 text-center text-xs mb-4">
           <div>
-            <span className="text-[10px] uppercase font-semibold text-theme-muted block">Win Rate</span>
-            <span className="font-bold font-mono-nums text-profit">
-              {strategy.winRatePercent?.toFixed(1)}%
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Win Rate</span>
+            <span className="font-bold font-mono-nums text-alpha-navy">
+              {(strategy.winRatePercent || 0).toFixed(1)}%
             </span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-semibold text-theme-muted block">Drawdown</span>
-            <span className="font-bold font-mono-nums text-theme-primary">
-              {strategy.drawdownPercent?.toFixed(1)}%
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Drawdown</span>
+            <span className="font-bold font-mono-nums text-alpha-black">
+              {(strategy.drawdownPercent || 0).toFixed(1)}%
             </span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-semibold text-theme-muted block">Copiers</span>
-            <span className="font-bold font-mono-nums text-theme-primary">
-              {strategy.subscribersCount}
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Copiers</span>
+            <span className="font-bold font-mono-nums text-alpha-black">
+              {strategy.subscribersCount || 0}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Bottom: Price + CTA */}
-      <div className="flex items-center justify-between pt-3 border-t border-theme-subtle">
+      <div className="flex items-center justify-between pt-3 border-t border-alpha-border">
         <div>
-          <span className="text-base font-black font-mono-nums text-theme-primary">
+          <span className="text-base font-bold font-mono-nums text-alpha-black">
             ${strategy.monthlyPrice}
           </span>
-          <span className="text-xs text-theme-muted"> /month</span>
+          <span className="text-xs text-alpha-navy/70"> /month</span>
         </div>
 
         <div className="flex items-center gap-2">
           <Link
             href={`/dashboard/traders/${strategy.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="px-3 py-2 rounded-xl surface-elevated hover:text-profit text-xs font-semibold flex items-center gap-1 text-theme-muted transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-medium flex items-center gap-1 text-alpha-navy hover:bg-alpha-border/30 transition-colors"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>View Page</span>
+            <span>View</span>
           </Link>
 
           <Button

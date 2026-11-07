@@ -2,39 +2,56 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
-import { UserRole } from '@/types';
-import { Badge } from '@/components/ui';
 import {
-  Zap,
+  ArrowLeftRight,
+  BrainCircuit,
+  CandlestickChart,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  Clock3,
+  Grid2X2,
+  History,
+  House,
   LogOut,
-  Users,
-  TrendingUp,
-  Activity,
-  Settings,
-  LayoutDashboard,
-  DollarSign,
   Menu,
-  X,
+  Search,
   Server,
-  Home,
-  Clock,
+  Settings,
   ShieldCheck,
+  Store,
+  UserRound,
+  UsersRound,
   Wallet,
+  X,
 } from 'lucide-react';
 
-import { usePathname, useRouter } from 'next/navigation';
-
-export type DashboardTab = 'overview' | 'copier-mt5' | 'browse' | 'subscriptions' | 'trades' | 'setup' | 'earnings' | 'subscribers';
+export type DashboardTab =
+  | 'overview'
+  | 'copier-mt5'
+  | 'browse'
+  | 'subscriptions'
+  | 'trades'
+  | 'setup'
+  | 'earnings'
+  | 'subscribers';
 
 interface SidebarProps {
   currentTab: DashboardTab;
   setCurrentTab: (tab: DashboardTab) => void;
 }
 
+interface NavLinkItem {
+  tab: DashboardTab;
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
+}
+
 export default function DashboardSidebar({
-  currentTab,
   setCurrentTab,
 }: SidebarProps) {
   const { user, logout } = useAuth();
@@ -50,30 +67,33 @@ export default function DashboardSidebar({
   const activeTradesCount = openPositions.length;
   const pendingVerificationCount = strategies.filter((s) => s.verifiedStatus === 'PENDING_REVIEW').length;
 
-  const copierLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
-    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" />, href: '/dashboard' },
-    { tab: 'copier-mt5', label: 'My MT5 Accounts', icon: <Server className="w-4.5 h-4.5" />, href: '/my-mt5-accounts' },
-    { tab: 'browse', label: 'Browse Traders', icon: <Users className="w-4.5 h-4.5" />, href: '/browse-traders' },
-    { tab: 'subscriptions', label: 'Subscriptions & Wallet', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount, href: '/my-subscription' },
-    { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount, href: '/live-trades' },
-    { tab: 'trades', label: 'Trade History', icon: <Clock className="w-4.5 h-4.5" />, href: '/trade-history' },
+  const copierLinks: NavLinkItem[] = [
+    { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
+    { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
+    { tab: 'subscriptions', label: 'My Strategies', href: '/my-subscription', icon: BrainCircuit, badge: activeSubsCount },
+    { tab: 'copier-mt5', label: 'MT5 Accounts', href: '/my-mt5-accounts', icon: Server },
+    { tab: 'trades', label: 'Positions', href: '/live-trades', icon: CandlestickChart, badge: activeTradesCount },
+    { tab: 'trades', label: 'Trade History', href: '/trade-history', icon: History },
+    { tab: 'subscriptions', label: 'Wallet', href: '/my-subscription', icon: Wallet },
+    { tab: 'overview', label: 'Settings', href: '/settings', icon: Settings },
   ];
 
-  const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
-    { tab: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4.5 h-4.5" />, href: '/dashboard' },
-    { tab: 'setup', label: 'My Strategy & MT5', icon: <Settings className="w-4.5 h-4.5" />, href: '/my-strategy' },
-    { tab: 'subscribers', label: 'My Subscribers', icon: <Users className="w-4.5 h-4.5" />, href: '/my-subscribers' },
-    { tab: 'earnings', label: 'Earnings & Wallet', icon: <DollarSign className="w-4.5 h-4.5" />, href: '/earnings' },
+  const traderLinks: NavLinkItem[] = [
+    { tab: 'overview', label: 'Overview', href: '/dashboard', icon: Grid2X2 },
+    { tab: 'setup', label: 'My Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
+    { tab: 'subscribers', label: 'Subscribers', href: '/my-subscribers', icon: UsersRound, badge: activeSubsCount },
+    { tab: 'earnings', label: 'Earnings', href: '/earnings', icon: CircleDollarSign },
+    { tab: 'overview', label: 'Settings', href: '/settings', icon: Settings },
   ];
 
-  const adminLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
-    { tab: 'overview', label: 'Verification Center', icon: <ShieldCheck className="w-4.5 h-4.5 text-warning" />, badge: pendingVerificationCount, href: '/admin' },
-    { tab: 'browse', label: 'Public Marketplace', icon: <Users className="w-4.5 h-4.5" />, href: '/browse-traders' },
+  const adminLinks: NavLinkItem[] = [
+    { tab: 'overview', label: 'Verification Center', href: '/admin', icon: ShieldCheck, badge: pendingVerificationCount },
+    { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
   ];
 
   const links = isAdmin ? adminLinks : isTrader ? traderLinks : copierLinks;
 
-  const handleNav = (link: { tab: DashboardTab; href: string }) => {
+  const handleNav = (link: NavLinkItem) => {
     router.push(link.href);
     setCurrentTab(link.tab);
     setMobileOpen(false);
@@ -81,142 +101,205 @@ export default function DashboardSidebar({
 
   return (
     <>
-      {/* Mobile Top Bar */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 h-14 border-b border-theme-subtle bg-[var(--bg-surface)]/95 backdrop-blur-lg flex items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center">
-            <Zap className="w-3.5 h-3.5 text-black" />
-          </div>
-          <span className="font-black text-sm text-theme-primary">AlphaSync</span>
+      {/* Mobile Header */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 h-14 border-b border-alpha-border bg-alpha-white flex items-center justify-between px-4">
+        <Link href="/" className="flex items-center gap-2">
+          <span className="flex size-7 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+            <ArrowLeftRight aria-hidden="true" className="size-4" />
+          </span>
+          <span className="text-sm font-bold tracking-tight text-alpha-navy">
+            AlphaSync
+          </span>
         </Link>
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-xl surface-elevated cursor-pointer"
+          aria-label="Toggle menu"
+          className="p-2 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy cursor-pointer"
         >
-          {mobileOpen ? <X className="w-5 h-5 text-theme-primary" /> : <Menu className="w-5 h-5 text-theme-primary" />}
+          {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
 
-      {/* Mobile overlay */}
+      {/* Mobile Overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-30 bg-black/50 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-30 bg-alpha-navy/40 backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* Desktop & Drawer Sidebar */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 z-40 w-64 bg-[var(--bg-surface)] border-r border-theme-subtle flex flex-col transition-transform duration-200 
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 select-none flex-col justify-between border-r border-alpha-border bg-alpha-white transition-transform duration-200 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        } lg:translate-x-0`}
       >
-        {/* Logo */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-theme-subtle shrink-0">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center shadow-md">
-              <Zap className="w-4 h-4 text-black" />
-            </div>
-            <span className="font-black text-base tracking-tight text-theme-primary">AlphaSync</span>
-          </Link>
-          <Link
-            href="/"
-            title="Landing Page"
-            className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors"
-          >
-            <Home className="w-4 h-4" />
-          </Link>
+        <div className="flex flex-col">
+          <div className="flex h-16 items-center justify-between border-b border-alpha-border px-6">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="flex size-8 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+                <ArrowLeftRight aria-hidden="true" className="size-5" />
+              </span>
+              <span className="text-base font-bold tracking-tight text-alpha-navy">
+                AlphaSync
+              </span>
+            </Link>
+          </div>
+
+          <nav aria-label="Dashboard navigation" className="flex flex-col gap-1 p-3">
+            {links.map((link) => {
+              const Icon = link.icon;
+              const isActive =
+                link.href === '/dashboard'
+                  ? pathname === '/dashboard'
+                  : pathname.startsWith(link.href) && link.label !== 'Wallet';
+
+              return (
+                <button
+                  key={`${link.href}-${link.label}`}
+                  type="button"
+                  onClick={() => handleNav(link)}
+                  className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-alpha-navy font-semibold text-alpha-white'
+                      : 'font-medium text-alpha-navy/70 hover:bg-alpha-border/50 hover:text-alpha-navy'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon aria-hidden="true" className="size-5 shrink-0" />
+                    <span>{link.label}</span>
+                  </span>
+                  {typeof link.badge === 'number' && link.badge > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        isActive
+                          ? 'bg-alpha-orange text-alpha-navy'
+                          : 'bg-alpha-border text-alpha-navy'
+                      }`}
+                    >
+                      {link.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
-          {links.map((link) => {
-            const isActive = link.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(link.href);
-
-            return (
-              <button
-                key={link.href}
-                onClick={() => handleNav(link)}
-                className={`sidebar-link w-full cursor-pointer ${isActive ? 'active' : ''}`}
-              >
-                {link.icon}
-                <span className="flex-1 text-left">{link.label}</span>
-                {'badge' in link && typeof link.badge === 'number' && link.badge > 0 && (
-                  <Badge variant="profit" size="xs">
-                    {link.badge}
-                  </Badge>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Bottom: Wallet Summary & User Profile */}
-        <div className="p-3 border-t border-theme-subtle space-y-2.5">
+        {/* Bottom Wallet & User Card */}
+        <div className="border-t border-alpha-border p-3 space-y-2.5">
           {!isAdmin && (
             <Link
               href={isTrader ? '/earnings' : '/my-subscription'}
-              className="surface-elevated rounded-xl p-2.5 border border-theme-subtle flex items-center justify-between hover:border-[var(--profit)] transition-colors block"
+              className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
             >
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center shrink-0">
-                  <Wallet className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-theme-muted block">
-                    {isTrader ? 'Withdraw-Only Wallet' : 'Fund-Only Wallet'}
-                  </span>
-                  <span className="text-xs font-black font-mono-nums text-profit">
-                    ${walletBalance.toFixed(2)}
-                  </span>
-                </div>
+              <div>
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
+                  {isTrader ? 'Trader Wallet' : 'Copier Wallet'}
+                </span>
+                <span className="font-mono text-sm font-bold text-alpha-navy">
+                  ${walletBalance.toFixed(2)}
+                </span>
               </div>
               <div className="text-right">
-                <span className="text-[9px] uppercase font-bold text-theme-muted block">30D Escrow</span>
-                <span className="text-[11px] font-bold font-mono-nums text-cyan">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
+                  30D Escrow
+                </span>
+                <span className="font-mono text-xs font-semibold text-alpha-navy">
                   ${escrowBalance.toFixed(2)}
                 </span>
               </div>
             </Link>
           )}
 
-          <div className="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2.5">
-            <Link href={isAdmin ? '/admin' : '/settings'} className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-xs text-black shrink-0 shadow-sm">
-                {user?.name?.slice(0, 2).toUpperCase() || (isAdmin ? 'AD' : isTrader ? 'RT' : 'CT')}
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-alpha-border/40 p-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-alpha-navy text-alpha-white">
+                <UserRound aria-hidden="true" className="size-[18px]" />
+              </span>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-semibold text-alpha-black">
+                  {user?.name || 'User'}
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/70">
+                  {isAdmin ? 'ADMIN' : isTrader ? 'MASTER TRADER' : 'COPIER'}
+                </span>
               </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-theme-primary truncate leading-tight">
-                  {user?.name || (isAdmin ? 'Platform Admin' : isTrader ? 'Master Trader' : 'Copy Trader')}
-                </p>
-                <Badge
-                  variant={isAdmin ? 'warning' : isTrader ? 'profit' : 'cyan'}
-                  size="xs"
-                  className="mt-0.5"
-                >
-                  {isAdmin ? 'System Admin' : isTrader ? 'Real Trader' : 'Copy Trader'}
-                </Badge>
-              </div>
-            </Link>
-
-            <div className="flex items-center gap-1">
-              <Link
-                href="/settings"
-                title="Settings"
-                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
-              >
-                <Settings className="w-4 h-4" />
-              </Link>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-alpha-border bg-alpha-white px-2 py-0.5 text-xs text-alpha-navy/70">
+                <span className="size-2 rounded-full bg-alpha-orange" />
+                Live
+              </span>
               <button
+                type="button"
                 onClick={logout}
-                title="Sign Out"
-                className="p-1.5 rounded-lg text-theme-muted hover:text-loss hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+                title="Sign out"
+                aria-label="Sign out"
+                className="rounded p-1.5 text-alpha-navy/70 transition-colors hover:bg-alpha-white hover:text-alpha-black cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="size-4" />
               </button>
             </div>
           </div>
         </div>
       </aside>
+
+      {/* Mobile Bottom Navigation */}
+      {!isAdmin && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-alpha-border bg-alpha-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        >
+          <div className="flex gap-1 px-3 py-1.5">
+            {(isTrader
+              ? [
+                  { label: 'Home', href: '/dashboard', icon: House },
+                  { label: 'Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
+                  { label: 'Copiers', href: '/my-subscribers', icon: UsersRound },
+                  { label: 'Earnings', href: '/earnings', icon: CircleDollarSign },
+                  { label: 'Settings', href: '/settings', icon: UserRound },
+                ]
+              : [
+                  { label: 'Home', href: '/dashboard', icon: House },
+                  { label: 'Discover', href: '/browse-traders', icon: Search },
+                  { label: 'Positions', href: '/live-trades', icon: ChartNoAxesCombined },
+                  { label: 'History', href: '/trade-history', icon: Clock3 },
+                  { label: 'Profile', href: '/settings', icon: UserRound },
+                ]
+            ).map(({ href, icon: Icon, label }) => {
+              const active =
+                href === '/dashboard'
+                  ? pathname === '/dashboard'
+                  : pathname.startsWith(href);
+              return (
+                <Link
+                  key={label}
+                  href={href}
+                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 transition-colors ${
+                    active ? 'text-alpha-navy' : 'text-alpha-navy/70 hover:text-alpha-navy'
+                  }`}
+                >
+                  <span className="flex h-6 items-center justify-center">
+                    <Icon
+                      aria-hidden="true"
+                      className="size-5"
+                      strokeWidth={active ? 2 : 1.75}
+                    />
+                  </span>
+                  <span
+                    className={`text-[10px] leading-normal tracking-[0.015em] ${
+                      active ? 'font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </>
   );
 }

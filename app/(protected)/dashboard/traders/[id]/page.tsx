@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import { useStrategy, useSubmitReview } from '@/lib/queries';
-import { BENCHMARK_STRATEGIES } from '@/lib/traderData';
 import { TraderStrategy, ClosedTrade, CopierReview } from '@/types';
 import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
@@ -46,10 +45,9 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   // 1. Fetch real audited strategy from TanStack Query
   const { data: directTrader, isLoading: loadingDirect } = useStrategy(traderId);
 
-  // 2. Fallback to loaded context or benchmark strategy if needed
+  // 2. Fallback to loaded context strategy from MongoDB (zero demo data)
   const dbTrader = strategies.find((s) => s.id === traderId);
-  const benchmarkTrader = BENCHMARK_STRATEGIES.find((s) => s.id === traderId);
-  const trader: TraderStrategy | undefined = directTrader || dbTrader || benchmarkTrader;
+  const trader: TraderStrategy | undefined = directTrader || dbTrader;
 
   const [activeTab, setActiveTab] = useState<'overview' | 'trades' | 'reviews'>('overview');
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
