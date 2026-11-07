@@ -212,28 +212,16 @@ export default function MySubscriptionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono-nums">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono-nums">
               <div className="surface-card p-3.5 rounded-xl border border-theme-subtle">
                 <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-                  Available Subscription Credits
+                  Available Wallet Balance
                 </span>
                 <span className="text-2xl font-black text-profit block mt-1">
                   ${walletBalance.toFixed(2)}
                 </span>
                 <span className="text-[10px] text-theme-muted font-sans">
-                  Ready to subscribe to any Verified Trader
-                </span>
-              </div>
-
-              <div className="surface-card p-3.5 rounded-xl border border-theme-subtle">
-                <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-                  Protected in 30-Day Escrow
-                </span>
-                <span className="text-2xl font-black text-cyan block mt-1">
-                  ${escrowBalance.toFixed(2)}
-                </span>
-                <span className="text-[10px] text-theme-muted font-sans">
-                  100% refunded to wallet if trader doesn&apos;t win
+                  Ready to subscribe to any Verified Trader (refunds are credited here)
                 </span>
               </div>
 
@@ -245,7 +233,7 @@ export default function MySubscriptionPage() {
                   {activeSubs.length} Subscribed
                 </span>
                 <span className="text-[10px] text-profit font-sans font-semibold">
-                  Protected by 1-Month Win-Guarantee
+                  100% refunded to your wallet if trader doesn&apos;t win
                 </span>
               </div>
             </div>
@@ -284,11 +272,6 @@ export default function MySubscriptionPage() {
                               <Badge variant="profit" icon={<CheckCircle2 className="w-3 h-3" />}>
                                 Active
                               </Badge>
-                              {isEscrowLocked && (
-                                <Badge variant="cyan" size="xs" icon={<ShieldCheck className="w-3 h-3" />}>
-                                  ${sub.monthlyPrice} Protected in 30D Escrow
-                                </Badge>
-                              )}
                             </div>
                             <p className="text-xs text-theme-muted mt-0.5">{sub.strategyTitle}</p>
                           </div>
@@ -497,7 +480,7 @@ export default function MySubscriptionPage() {
           <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-[11px] text-theme-muted flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
             <span>
-              <strong>1-Month Win-Guarantee:</strong> When you subscribe to a trader, your fee is held in 30-day escrow. If the trader fails to win in the next 1 month, your money is refunded back to this wallet so you can subscribe to another verified trader.
+              <strong>1-Month Win-Guarantee:</strong> If a subscribed trader does not win in the next 1 month, your subscription fee is refunded directly back to this wallet so you can subscribe to another verified trader.
             </span>
           </div>
 

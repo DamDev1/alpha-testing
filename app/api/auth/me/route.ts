@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
     const user = await User.findById(payload.userId);
 
-    if (!user) {
+    if (!user || user.isSuspended) {
       return NextResponse.json({ user: null });
     }
 

@@ -29,6 +29,7 @@ export default function EarningsPage() {
     walletBalance,
     escrowBalance,
     totalWithdrawn,
+    payoutRequests,
     withdrawTraderEarnings,
     settleSubscriptionGuaranteeCycle,
   } = useTrading();
@@ -184,7 +185,7 @@ export default function EarningsPage() {
           )}
 
           {/* ── WALLET METRICS TILES ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Card padding="md">
               <div className="flex items-center justify-between">
                 <span className="text-xs uppercase font-extrabold text-theme-muted">
@@ -196,22 +197,7 @@ export default function EarningsPage() {
                 ${walletBalance.toFixed(2)}
               </span>
               <p className="text-[11px] text-theme-muted mt-2">
-                Unlocked from winning 30-day subscriber cycles
-              </p>
-            </Card>
-
-            <Card padding="md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase font-extrabold text-theme-muted">
-                  Locked in 30-Day Escrow
-                </span>
-                <Clock className="w-4 h-4 text-warning" />
-              </div>
-              <span className="text-2xl sm:text-3xl font-black font-mono-nums text-warning block mt-1">
-                ${escrowBalance.toFixed(2)}
-              </span>
-              <p className="text-[11px] text-theme-muted mt-2">
-                Held during 1-month Win-Guarantee ({lockedEscrowSubs.length} active cycles)
+                Earned from connected subscribers ({activeSubs.length} active)
               </p>
             </Card>
 
@@ -226,75 +212,10 @@ export default function EarningsPage() {
                 ${totalWithdrawn.toFixed(2)}
               </span>
               <p className="text-[11px] text-theme-muted mt-2">
-                90% subscriber payout share transferred to bank
+                Subscriber payout share transferred to bank
               </p>
             </Card>
           </div>
-
-          {/* ── 30-DAY ESCROW SUBSCRIBER CYCLES ── */}
-          <Card className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
-              <div>
-                <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-profit" />
-                  <span>Active 30-Day Win-Guarantee Subscriber Escrows ({lockedEscrowSubs.length})</span>
-                </h3>
-                <p className="text-[11px] text-theme-muted mt-0.5">
-                  If you finish the 1-month cycle in profit, your 90% payout unlocks for withdrawal. If you do not win, the subscriber gets 100% refunded to their wallet.
-                </p>
-              </div>
-            </div>
-
-            {lockedEscrowSubs.length === 0 ? (
-              <div className="text-center py-8 text-xs text-theme-muted">
-                No active subscriber fees currently locked in 30-day escrow. When copy traders subscribe to your verified strategy, their escrowed fees appear here.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {lockedEscrowSubs.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="p-4 rounded-xl surface-elevated border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-theme-primary">
-                          Subscriber #{sub.copierUserId?.slice(-6) || 'COPIER'}
-                        </span>
-                        <Badge variant="warning" size="xs">
-                          LOCKED IN 30D ESCROW
-                        </Badge>
-                      </div>
-                      <p className="text-[11px] text-theme-muted font-mono-nums mt-1">
-                        Subscribed: {new Date(sub.startDate).toLocaleDateString()} &bull; Cycle Ends:{' '}
-                        {new Date(sub.expiryDate).toLocaleDateString()} &bull; Your 90% Cut:{' '}
-                        <strong className="text-profit">${(sub.traderPayout || sub.monthlyPrice * 0.9).toFixed(2)}</strong>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        isLoading={settlingId === sub.id}
-                        onClick={() => handleSettleCycle(sub.id, false)}
-                      >
-                        Did Not Win (Refund Copier)
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="xs"
-                        isLoading={settlingId === sub.id}
-                        onClick={() => handleSettleCycle(sub.id, true)}
-                      >
-                        Won 30D Cycle (Unlock Payout)
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
 
           {/* ── PAYOUT METHOD CARD ── */}
           <Card className="space-y-3">
@@ -326,6 +247,58 @@ export default function EarningsPage() {
                 </p>
               </div>
             </div>
+          </Card>
+
+          {/* ── PAYOUT REQUEST HISTORY ── */}
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+              <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                <Download className="w-4 h-4 text-profit" />
+                <span>Payout Withdrawal Requests ({payoutRequests.length})</span>
+              </h3>
+            </div>
+
+            {payoutRequests.length === 0 ? (
+              <div className="text-center py-6 text-xs text-theme-muted">
+                No withdrawal requests submitted yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {payoutRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold font-mono-nums text-theme-primary">
+                          ${req.amount.toFixed(2)}
+                        </span>
+                        <span className="text-theme-muted">
+                          &rarr; {req.bankName} ({req.accountNumber})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-theme-muted mt-0.5">
+                        Requested {new Date(req.createdAt).toLocaleDateString()}
+                        {req.adminNote ? ` • ${req.adminNote}` : ''}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        req.status === 'PAID'
+                          ? 'profit'
+                          : req.status === 'REJECTED'
+                          ? 'loss'
+                          : 'warning'
+                      }
+                      size="xs"
+                    >
+                      {req.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </div>
       </main>

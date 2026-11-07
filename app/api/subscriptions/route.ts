@@ -4,6 +4,7 @@ import Subscription from '@/models/Subscription';
 import Strategy from '@/models/Strategy';
 import User from '@/models/User';
 import CopierAccount from '@/models/CopierAccount';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
@@ -24,7 +25,9 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const filter =
-      user.role === 'TRADER'
+      user.role === 'ADMIN'
+        ? {}
+        : user.role === 'TRADER'
         ? { traderUserId: user.userId }
         : { copierUserId: user.userId };
 
@@ -118,12 +121,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Phase 1 testing: 5-copier guardrail limit
-    if ((strategy.subscribersCount || 0) >= 5) {
+    const settings = await getPlatformSettings();
+
+    // Enforce global Max Copiers per Trader limit configured by Admin
+    if ((strategy.subscribersCount || 0) >= settings.maxCopiersPerTrader) {
       return NextResponse.json(
         {
-          error:
-            'This strategy has reached its maximum quota of 5 active copiers during Phase 1 testing.',
+          error: `This strategy has reached its maximum quota of ${settings.maxCopiersPerTrader} active copiers.`,
         },
         { status: 400 }
       );
@@ -170,10 +174,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 90% Trader / 10% Platform fee calculation
+    // Dynamic Platform Fee & Trader Payout calculation from Admin PlatformSettings
     const monthlyPrice = strategy.monthlyPrice;
-    const platformFee = Number((monthlyPrice * 0.10).toFixed(2));
-    const traderPayout = Number((monthlyPrice * 0.90).toFixed(2));
+    const feeRatio = Math.min(0.5, Math.max(0, (settings.platformFeePercent || 10) / 100));
+    const platformFee = Number((monthlyPrice * feeRatio).toFixed(2));
+    const traderPayout = Number((monthlyPrice - platformFee).toFixed(2));
 
     // Check and process Copy Trader Wallet if paying with wallet balance
     const copierUser = await User.findById(user.userId);
@@ -193,9 +198,6 @@ export async function POST(req: NextRequest) {
       copierUser.walletBalance = Number(((copierUser.walletBalance || 0) - monthlyPrice).toFixed(2));
     }
 
-    // Lock subscription fee in 30-Day Win-Guarantee Escrow
-    copierUser.escrowBalance = Number(((copierUser.escrowBalance || 0) + monthlyPrice).toFixed(2));
-
     const startDate = new Date();
     const expiryDate = new Date();
     expiryDate.setDate(expiryDate.getDate() + 30); // 30 days active subscription
@@ -208,7 +210,7 @@ export async function POST(req: NextRequest) {
       tag: enc.tag,
     };
 
-    // Update User model with verified MT5 copier account and updated wallet/escrow balances
+    // Update User model with verified MT5 copier account and updated wallet balance
     copierUser.mt5Account = {
       server: mt5Server.trim(),
       login: String(mt5Login).trim(),
@@ -220,10 +222,10 @@ export async function POST(req: NextRequest) {
     };
     await copierUser.save();
 
-    // Credit Real Trader's LOCKED ESCROW balance (they cannot withdraw until 30-day cycle wins!)
+    // Credit Real Trader's Wallet balance when subscriber connects
     if (strategy.userId) {
       await User.findByIdAndUpdate(strategy.userId, {
-        $inc: { escrowBalance: traderPayout },
+        $inc: { walletBalance: traderPayout },
       });
     }
 

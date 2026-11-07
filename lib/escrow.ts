@@ -51,18 +51,11 @@ export async function triggerStrategyCircuitBreaker(
       },
     });
 
-    // Reduce Copier's escrowBalance safely (floor at 0)
-    const copierDoc = await User.findById(sub.copierUserId);
-    if (copierDoc) {
-      copierDoc.escrowBalance = Math.max(0, (copierDoc.escrowBalance || 0) - refundAmount);
-      await copierDoc.save();
-    }
-
-    // 3. Reduce Real Trader's locked escrowBalance (Trader gets $0 for this cycle)
+    // 3. Deduct from Real Trader's walletBalance if not yet withdrawn
     if (strategy.userId) {
       const traderDoc = await User.findById(strategy.userId);
       if (traderDoc) {
-        traderDoc.escrowBalance = Math.max(0, (traderDoc.escrowBalance || 0) - traderLockedCut);
+        traderDoc.walletBalance = Math.max(0, Number(((traderDoc.walletBalance || 0) - traderLockedCut).toFixed(2)));
         await traderDoc.save();
       }
     }
@@ -71,8 +64,8 @@ export async function triggerStrategyCircuitBreaker(
     await dispatchNotification({
       userId: String(sub.copierUserId),
       email: sub.copierEmail,
-      title: '🛡️ 30-Day Win-Guarantee Refund Credited',
-      message: `${strategy.traderName} (${strategy.strategyTitle}) was auto-paused (${reason}). Your $${refundAmount.toFixed(2)} subscription fee has been 100% refunded to your Subscription Wallet so you can subscribe to another verified trader.`,
+      title: '🛡️ Subscription Refunded to Your Wallet',
+      message: `${strategy.traderName} (${strategy.strategyTitle}) was auto-paused (${reason}). Your $${refundAmount.toFixed(2)} subscription fee has been 100% refunded to your Wallet so you can subscribe to another verified trader.`,
       traderName: strategy.traderName,
       type: 'ESCROW_REFUNDED',
       profit: refundAmount,
@@ -141,15 +134,14 @@ export async function settleSubscriptionGuarantee(
     const copier = await User.findById(sub.copierUserId);
     if (copier) {
       copier.walletBalance = Number(((copier.walletBalance || 0) + fullFee).toFixed(2));
-      copier.escrowBalance = Math.max(0, Number(((copier.escrowBalance || 0) - fullFee).toFixed(2)));
       await copier.save();
     }
 
-    // Remove from Real Trader's locked escrow (Trader earns $0)
+    // Deduct from Real Trader's walletBalance
     if (traderUserId) {
       const trader = await User.findById(traderUserId);
       if (trader) {
-        trader.escrowBalance = Math.max(0, Number(((trader.escrowBalance || 0) - traderCut).toFixed(2)));
+        trader.walletBalance = Math.max(0, Number(((trader.walletBalance || 0) - traderCut).toFixed(2)));
         await trader.save();
       }
     }

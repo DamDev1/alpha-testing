@@ -97,6 +97,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (user.isSuspended) {
+      return NextResponse.json(
+        { error: 'Your account has been suspended by the platform administrator.' },
+        { status: 403 }
+      );
+    }
+
     if (!user.password) {
       return NextResponse.json(
         { error: 'Account credentials invalid. Please reset your password.' },

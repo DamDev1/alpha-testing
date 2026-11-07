@@ -8,6 +8,7 @@ import {
   OpenTradePosition,
   VerificationStatus,
   CopyNotification,
+  PayoutRequestItem,
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -26,6 +27,7 @@ interface TradingContextType {
   walletBalance: number;
   escrowBalance: number;
   totalWithdrawn: number;
+  payoutRequests: PayoutRequestItem[];
   fundCopierWallet: (amount: number) => Promise<void>;
   withdrawTraderEarnings: (amount?: number) => Promise<void>;
   settleSubscriptionGuaranteeCycle: (
@@ -137,6 +139,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const [walletBalance, setWalletBalance] = useState<number>(user?.walletBalance || 0);
   const [escrowBalance, setEscrowBalance] = useState<number>(user?.escrowBalance || 0);
   const [totalWithdrawn, setTotalWithdrawn] = useState<number>(user?.totalWithdrawn || 0);
+  const [payoutRequests, setPayoutRequests] = useState<PayoutRequestItem[]>([]);
 
   // Notifications and micro-toasts state
   const [notifications, setNotifications] = useState<CopyNotification[]>([]);
@@ -157,6 +160,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         if (typeof data.walletBalance === 'number') setWalletBalance(data.walletBalance);
         if (typeof data.escrowBalance === 'number') setEscrowBalance(data.escrowBalance);
         if (typeof data.totalWithdrawn === 'number') setTotalWithdrawn(data.totalWithdrawn);
+        if (Array.isArray(data.payoutRequests)) setPayoutRequests(data.payoutRequests);
         if (Array.isArray(data.notifications) && data.notifications.length > 0) {
           setNotifications((prev) => {
             const existingIds = new Set(prev.map((n) => n.id));
@@ -400,17 +404,38 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const toggleFeatured = (strategyId: string) => {
+  const toggleFeatured = async (strategyId: string) => {
+    try {
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'TOGGLE_FEATURED' }),
+      });
+    } catch {
+      // optimistic fallback
+    }
+
     queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
       old.map((s) => (s.id === strategyId ? { ...s, isFeatured: !s.isFeatured } : s))
     );
+    await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+    setAlert({ type: 'success', message: 'Featured status updated on Browse Traders.' });
   };
 
-  const deleteStrategy = (strategyId: string) => {
+  const deleteStrategy = async (strategyId: string) => {
+    try {
+      await fetch(`/api/admin/strategies/${strategyId}`, {
+        method: 'DELETE',
+      });
+    } catch {
+      // optimistic fallback
+    }
+
     queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
       old.filter((s) => s.id !== strategyId)
     );
-    setAlert({ type: 'info', message: 'Strategy deleted.' });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+    setAlert({ type: 'info', message: 'Strategy deleted from database.' });
   };
 
   // Subscribe to Strategy
@@ -647,6 +672,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       walletBalance,
       escrowBalance,
       totalWithdrawn,
+      payoutRequests,
       fundCopierWallet,
       withdrawTraderEarnings,
       settleSubscriptionGuaranteeCycle,
@@ -680,6 +706,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       walletBalance,
       escrowBalance,
       totalWithdrawn,
+      payoutRequests,
       notifications,
       activeToast,
       clearActiveToast,

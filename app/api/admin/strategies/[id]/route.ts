@@ -30,14 +30,35 @@ async function handleAdminAction(
     const body = await req.json();
     const { action, rejectionReason } = body;
 
-    if (!action || !['APPROVE', 'REJECT', 'PAUSE'].includes(action)) {
+    if (!action || !['APPROVE', 'REJECT', 'PAUSE', 'TOGGLE_FEATURED'].includes(action)) {
       return NextResponse.json(
-        { error: 'Action must be APPROVE, REJECT, or PAUSE' },
+        { error: 'Action must be APPROVE, REJECT, PAUSE, or TOGGLE_FEATURED' },
         { status: 400 }
       );
     }
 
     await connectToDatabase();
+
+    if (action === 'TOGGLE_FEATURED') {
+      const existing = await Strategy.findById(id);
+      if (!existing) {
+        return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
+      }
+      existing.isFeatured = !existing.isFeatured;
+      await existing.save();
+
+      return NextResponse.json({
+        success: true,
+        strategy: {
+          id: String(existing._id),
+          strategyTitle: existing.strategyTitle,
+          verifiedStatus: existing.verifiedStatus,
+          isPublic: existing.isPublic,
+          isFeatured: existing.isFeatured,
+          traderName: existing.traderName,
+        },
+      });
+    }
 
     if (action === 'PAUSE') {
       const reason =

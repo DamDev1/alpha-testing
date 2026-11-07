@@ -49,8 +49,10 @@ export default function BrowseTradersPage() {
     return true;
   });
 
-  // Sort
+  // Sort (Featured strategies pinned to top first)
   const sorted = [...filtered].sort((a, b) => {
+    if (a.isFeatured && !b.isFeatured) return -1;
+    if (!a.isFeatured && b.isFeatured) return 1;
     if (sortBy === 'winrate') return (b.winRatePercent || 0) - (a.winRatePercent || 0);
     if (sortBy === 'copiers') return (b.subscribersCount || 0) - (a.subscribersCount || 0);
     return (b.gainPercent || 0) - (a.gainPercent || 0);
@@ -193,13 +195,18 @@ export default function BrowseTradersPage() {
                         {strat.traderName.slice(0, 2).toUpperCase()}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-extrabold text-base text-theme-primary">
                             {strat.traderName}
                           </h3>
                           <Badge variant="profit" icon={<ShieldCheck className="w-3 h-3" />}>
                             Audited
                           </Badge>
+                          {strat.isFeatured && (
+                            <Badge variant="warning" size="xs">
+                              Featured
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-xs text-theme-muted mt-0.5">
                           {strat.strategyTitle}

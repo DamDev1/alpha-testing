@@ -22,6 +22,7 @@ export interface User {
   name: string;
   role: UserRole;
   createdAt: string;
+  isSuspended?: boolean;
   walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only unlocked payouts
   escrowBalance?: number; // Copier: Active 30-day protected fees | Trader: Locked 30-day subscriber fees
   totalWithdrawn?: number;
@@ -31,6 +32,27 @@ export interface User {
     accountType: 'INVESTOR' | 'MASTER';
     connectedAt: string;
   };
+}
+
+export interface PayoutRequestItem {
+  id: string;
+  traderUserId: string;
+  traderName: string;
+  traderEmail: string;
+  amount: number;
+  bankName: string;
+  accountNumber: string;
+  status: 'PENDING' | 'PAID' | 'REJECTED';
+  adminNote?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+export interface PlatformSettingsConfig {
+  platformFeePercent: number;
+  maxCopiersPerTrader: number;
+  maxAllowedDrawdownPercent: number;
+  minTrades90Days: number;
 }
 
 export interface ClosedTrade {

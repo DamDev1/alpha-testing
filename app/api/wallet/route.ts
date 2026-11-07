@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
+import Strategy from '@/models/Strategy';
+import PayoutRequest from '@/models/PayoutRequest';
 import { verifyToken } from '@/lib/auth';
 import { settleSubscriptionGuarantee } from '@/lib/escrow';
 import { dispatchNotification } from '@/lib/notifications';
@@ -18,10 +20,44 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    if (payload.role === 'ADMIN' && payload.userId === 'admin_master') {
+      return NextResponse.json({
+        walletBalance: 0,
+        escrowBalance: 0,
+        totalWithdrawn: 0,
+        role: 'ADMIN',
+        notifications: [],
+        payoutRequests: [],
+      });
+    }
+
     const user = await User.findById(payload.userId).lean();
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
+    const payoutDocs =
+      user.role === 'TRADER'
+        ? await PayoutRequest.find({ traderUserId: String(user._id) })
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .lean()
+        : [];
+
+    const payoutRequests = payoutDocs.map((p) => ({
+      id: String(p._id),
+      traderUserId: p.traderUserId,
+      traderName: p.traderName,
+      traderEmail: p.traderEmail,
+      amount: p.amount,
+      bankName: p.bankName,
+      accountNumber: p.accountNumber,
+      status: p.status,
+      adminNote: p.adminNote,
+      createdAt: p.createdAt.toISOString(),
+      processedAt: p.processedAt ? p.processedAt.toISOString() : undefined,
+    }));
 
     return NextResponse.json({
       walletBalance: user.walletBalance || 0,
@@ -29,6 +65,7 @@ export async function GET(req: NextRequest) {
       totalWithdrawn: user.totalWithdrawn || 0,
       role: user.role,
       notifications: user.notifications || [],
+      payoutRequests,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch wallet';
@@ -49,13 +86,42 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    const body = await req.json();
+    const { action, amount, subscriptionId, didTraderWin, reason } = body;
+
+    // SETTLE 30-DAY WIN-GUARANTEE ESCROW (Can be triggered by Admin, Trader, or Copier)
+    if (action === 'SETTLE_30D_CYCLE') {
+      if (!subscriptionId) {
+        return NextResponse.json({ error: 'Subscription ID is required' }, { status: 400 });
+      }
+
+      const result = await settleSubscriptionGuarantee(
+        String(subscriptionId),
+        Boolean(didTraderWin),
+        reason
+      );
+
+      if (payload.userId === 'admin_master') {
+        return NextResponse.json({
+          ...result,
+          walletBalance: 0,
+          escrowBalance: 0,
+        });
+      }
+
+      const refreshedUser = await User.findById(payload.userId).lean();
+      return NextResponse.json({
+        ...result,
+        walletBalance: refreshedUser?.walletBalance || 0,
+        escrowBalance: refreshedUser?.escrowBalance || 0,
+      });
+    }
+
     const user = await User.findById(payload.userId);
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-
-    const body = await req.json();
-    const { action, amount, subscriptionId, didTraderWin, reason } = body;
 
     // 1. COPY TRADER FUNDS WALLET (Fund-Only, Cannot Withdraw)
     if (action === 'FUND_COPIER_WALLET') {
@@ -95,7 +161,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. REAL TRADER WITHDRAWS EARNINGS (Withdraw-Only, Cannot Fund)
+    // 2. REAL TRADER REQUESTS WITHDRAWAL (Creates Pending PayoutRequest for Admin Approval)
     if (action === 'WITHDRAW_TRADER_EARNINGS') {
       if (user.role !== 'TRADER') {
         return NextResponse.json(
@@ -117,15 +183,43 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const traderStrategy = await Strategy.findOne({ userId: user._id }).lean();
+      const bankName = traderStrategy?.payoutBank || body.bankName || 'Linked Bank';
+      const accountNumber = traderStrategy?.payoutAccount || body.accountNumber || 'Pending Account';
+
+      if (
+        !traderStrategy?.payoutBank ||
+        traderStrategy.payoutBank === 'Pending Bank' ||
+        !traderStrategy?.payoutAccount ||
+        traderStrategy.payoutAccount === '0000000000'
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'Please configure your Payout Bank Name and Account Number in Strategy Settings before requesting a withdrawal.',
+          },
+          { status: 400 }
+        );
+      }
+
       user.walletBalance = Number(((user.walletBalance || 0) - withdrawAmount).toFixed(2));
-      user.totalWithdrawn = Number(((user.totalWithdrawn || 0) + withdrawAmount).toFixed(2));
       await user.save();
+
+      const payoutReq = await PayoutRequest.create({
+        traderUserId: String(user._id),
+        traderName: traderStrategy?.traderName || user.name,
+        traderEmail: user.email,
+        amount: withdrawAmount,
+        bankName,
+        accountNumber,
+        status: 'PENDING',
+      });
 
       await dispatchNotification({
         userId: String(user._id),
         email: user.email,
-        title: '🏦 Trader Payout Withdrawal Dispatched',
-        message: `Your withdrawal of $${withdrawAmount.toFixed(2)} from unlocked subscriber payouts has been initiated to your linked payout bank account.`,
+        title: '🏦 Payout Withdrawal Request Submitted',
+        message: `Your withdrawal request for $${withdrawAmount.toFixed(2)} to ${bankName} (${accountNumber}) has been submitted to the Admin Payout Queue.`,
         traderName: user.name,
         type: 'ESCROW_RELEASED',
         profit: withdrawAmount,
@@ -135,28 +229,9 @@ export async function POST(req: NextRequest) {
         success: true,
         walletBalance: user.walletBalance,
         escrowBalance: user.escrowBalance || 0,
-        totalWithdrawn: user.totalWithdrawn,
-        message: `Withdrawal of $${withdrawAmount.toFixed(2)} initiated to your payout bank!`,
-      });
-    }
-
-    // 3. SETTLE 30-DAY WIN-GUARANTEE ESCROW (Win -> Release to Trader | No Win -> Refund to Copy Trader Wallet)
-    if (action === 'SETTLE_30D_CYCLE') {
-      if (!subscriptionId) {
-        return NextResponse.json({ error: 'Subscription ID is required' }, { status: 400 });
-      }
-
-      const result = await settleSubscriptionGuarantee(
-        String(subscriptionId),
-        Boolean(didTraderWin),
-        reason
-      );
-
-      const refreshedUser = await User.findById(user._id).lean();
-      return NextResponse.json({
-        ...result,
-        walletBalance: refreshedUser?.walletBalance || 0,
-        escrowBalance: refreshedUser?.escrowBalance || 0,
+        totalWithdrawn: user.totalWithdrawn || 0,
+        payoutRequestId: String(payoutReq._id),
+        message: `Withdrawal request of $${withdrawAmount.toFixed(2)} submitted for Admin payout approval!`,
       });
     }
 
@@ -166,4 +241,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
-

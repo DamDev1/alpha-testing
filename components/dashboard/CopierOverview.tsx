@@ -273,7 +273,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
         </section>
 
         {/* Empty Account Overview */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/65">
@@ -285,7 +285,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
               ${walletBalance.toFixed(2)}
             </p>
             <p className="mt-1 text-xs text-alpha-navy/65">
-              Fund-only · 100% refunded if trader doesn&apos;t win in 30 days
+              Fund-only · Refunded to your wallet if trader doesn&apos;t win
             </p>
           </div>
 
@@ -301,21 +301,6 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
             </p>
             <p className="mt-1 text-xs text-alpha-navy/65">
               Choose a verified master trader when you are ready
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/65">
-                30-Day Win-Guarantee Escrow
-              </span>
-              <Shield aria-hidden="true" className="size-4 text-alpha-navy/55" />
-            </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-alpha-navy">
-              ${escrowBalance.toFixed(2)}
-            </p>
-            <p className="mt-1 text-xs text-alpha-navy/65">
-              Protected subscription fees in active 30-day cycles
             </p>
           </div>
         </div>
@@ -431,9 +416,6 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
               <div className="mt-0.5 flex flex-wrap items-center gap-1">
                 <span className="text-sm font-semibold text-alpha-navy">
                   ${walletBalance.toFixed(2)}
-                </span>
-                <span className="rounded bg-alpha-border px-1.5 py-0.5 text-[10px] font-medium text-alpha-navy">
-                  ${escrowBalance.toFixed(0)} Escrow
                 </span>
               </div>
             </div>

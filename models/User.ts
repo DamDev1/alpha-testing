@@ -6,6 +6,7 @@ export interface IUser extends Document {
   email: string;
   password?: string;
   role: UserRole;
+  isSuspended: boolean;
   walletBalance: number;
   escrowBalance: number;
   totalWithdrawn: number;
@@ -63,6 +64,10 @@ const UserSchema = new Schema<IUser>(
       type: String,
       enum: ['COPIER', 'TRADER', 'ADMIN'],
       default: 'COPIER',
+    },
+    isSuspended: {
+      type: Boolean,
+      default: false,
     },
     walletBalance: {
       type: Number,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
 import User from '@/models/User';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
+    const settings = await getPlatformSettings();
 
     let existingStrategy = null;
     if (user?.userId) {
@@ -121,13 +123,19 @@ export async function POST(req: NextRequest) {
         if (!isLiveAccount) {
           flags.push('Demo/Contest server detected (Real live account required)');
         }
-        if (totalTrades < 20) {
-          flags.push(`Insufficient 90-day trade count (${totalTrades} trades; minimum 20-30 required)`);
+        if (totalTrades < settings.minTrades90Days) {
+          flags.push(
+            `Insufficient 90-day trade count (${totalTrades} trades; minimum ${settings.minTrades90Days} required)`
+          );
         }
-        if (drawdownPercent > 30) {
-          flags.push(`Max drawdown (${drawdownPercent}%) exceeds 30% maximum allowed limit`);
-        } else if (drawdownPercent > 25) {
-          flags.push(`Caution: Max drawdown (${drawdownPercent}%) is between 25% and 30%`);
+        if (drawdownPercent > settings.maxAllowedDrawdownPercent) {
+          flags.push(
+            `Max drawdown (${drawdownPercent}%) exceeds ${settings.maxAllowedDrawdownPercent}% maximum allowed limit`
+          );
+        } else if (drawdownPercent > settings.maxAllowedDrawdownPercent - 5) {
+          flags.push(
+            `Caution: Max drawdown (${drawdownPercent}%) is near the ${settings.maxAllowedDrawdownPercent}% threshold`
+          );
         }
       }
 
@@ -140,7 +148,10 @@ export async function POST(req: NextRequest) {
         netProfit90d: Math.round((equity - balance) * 100) / 100,
         activeWeeks: Math.min(12, Math.max(1, Math.ceil(totalTrades / 4))),
         martingaleDetected: false,
-        passedAutomatedChecks: isLiveAccount && totalTrades >= 20 && drawdownPercent <= 30,
+        passedAutomatedChecks:
+          isLiveAccount &&
+          totalTrades >= settings.minTrades90Days &&
+          drawdownPercent <= settings.maxAllowedDrawdownPercent,
         flags,
         auditedAt: new Date().toISOString(),
       };
@@ -159,8 +170,8 @@ export async function POST(req: NextRequest) {
       existingStrategy.mt5Server.toLowerCase() === mt5Server.trim().toLowerCase();
 
     if (existingStrategy && isSameMT5Account && existingStrategy.verifiedStatus === 'VERIFIED') {
-      // Check Live Drawdown Circuit Breaker (> 30% max allowed drawdown)
-      if (drawdownPercent > 30) {
+      // Check Live Drawdown Circuit Breaker
+      if (drawdownPercent > settings.maxAllowedDrawdownPercent) {
         targetStatus = 'PAUSED';
         isPublic = false;
       } else {

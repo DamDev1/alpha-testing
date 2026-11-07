@@ -36,7 +36,11 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
     );
   });
 
-  const sorted = [...filtered].sort((a, b) => (b.gainPercent || 0) - (a.gainPercent || 0));
+  const sorted = [...filtered].sort((a, b) => {
+    if (a.isFeatured && !b.isFeatured) return -1;
+    if (!a.isFeatured && b.isFeatured) return 1;
+    return (b.gainPercent || 0) - (a.gainPercent || 0);
+  });
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -113,11 +117,16 @@ function TraderCard({
               {strategy.traderName.slice(0, 2).toUpperCase()}
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-sm font-semibold text-alpha-black">
                   {strategy.traderName}
                 </span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-alpha-navy" />
+                {strategy.isFeatured && (
+                  <span className="px-1.5 py-0.5 rounded bg-alpha-orange/25 text-alpha-navy text-[10px] font-bold uppercase">
+                    Featured
+                  </span>
+                )}
               </div>
               <span className="text-xs text-alpha-navy/70 block">
                 {strategy.strategyTitle}

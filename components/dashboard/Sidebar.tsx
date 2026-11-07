@@ -87,7 +87,10 @@ export default function DashboardSidebar({
   ];
 
   const adminLinks: NavLinkItem[] = [
-    { tab: 'overview', label: 'Verification Center', href: '/admin', icon: ShieldCheck, badge: pendingVerificationCount },
+    { tab: 'overview', label: 'Overview', href: '/admin', icon: Grid2X2 },
+    { tab: 'setup', label: 'Traders', href: '/admin/traders', icon: ShieldCheck, badge: pendingVerificationCount },
+    { tab: 'subscribers', label: 'Copy Traders', href: '/admin/copy-traders', icon: UsersRound },
+    { tab: 'overview', label: 'Platform Rules', href: '/admin/rules', icon: Settings },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
   ];
 
@@ -150,8 +153,8 @@ export default function DashboardSidebar({
             {links.map((link) => {
               const Icon = link.icon;
               const isActive =
-                link.href === '/dashboard'
-                  ? pathname === '/dashboard'
+                link.href === '/dashboard' || link.href === '/admin'
+                  ? pathname === link.href
                   : pathname.startsWith(link.href) && link.label !== 'Wallet';
 
               return (
@@ -193,22 +196,12 @@ export default function DashboardSidebar({
               href={isTrader ? '/earnings' : '/my-subscription'}
               className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
             >
-              <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
-                  {isTrader ? 'Trader Wallet' : 'Copier Wallet'}
-                </span>
-                <span className="font-mono text-sm font-bold text-alpha-navy">
-                  ${walletBalance.toFixed(2)}
-                </span>
-              </div>
-              <div className="text-right">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
-                  30D Escrow
-                </span>
-                <span className="font-mono text-xs font-semibold text-alpha-navy">
-                  ${escrowBalance.toFixed(2)}
-                </span>
-              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
+                {isTrader ? 'Trader Wallet' : 'Copier Wallet'}
+              </span>
+              <span className="font-mono text-sm font-bold text-alpha-navy">
+                ${walletBalance.toFixed(2)}
+              </span>
             </Link>
           )}
 
@@ -246,60 +239,65 @@ export default function DashboardSidebar({
       </aside>
 
       {/* Mobile Bottom Navigation */}
-      {!isAdmin && (
-        <nav
-          aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-alpha-border bg-alpha-white pb-[env(safe-area-inset-bottom)] lg:hidden"
-        >
-          <div className="flex gap-1 px-3 py-1.5">
-            {(isTrader
-              ? [
-                  { label: 'Home', href: '/dashboard', icon: House },
-                  { label: 'Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
-                  { label: 'Copiers', href: '/my-subscribers', icon: UsersRound },
-                  { label: 'Earnings', href: '/earnings', icon: CircleDollarSign },
-                  { label: 'Settings', href: '/settings', icon: UserRound },
-                ]
-              : [
-                  { label: 'Home', href: '/dashboard', icon: House },
-                  { label: 'Discover', href: '/browse-traders', icon: Search },
-                  { label: 'Positions', href: '/live-trades', icon: ChartNoAxesCombined },
-                  { label: 'History', href: '/trade-history', icon: Clock3 },
-                  { label: 'Profile', href: '/settings', icon: UserRound },
-                ]
-            ).map(({ href, icon: Icon, label }) => {
-              const active =
-                href === '/dashboard'
-                  ? pathname === '/dashboard'
-                  : pathname.startsWith(href);
-              return (
-                <Link
-                  key={label}
-                  href={href}
-                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 transition-colors ${
-                    active ? 'text-alpha-navy' : 'text-alpha-navy/70 hover:text-alpha-navy'
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-alpha-border bg-alpha-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <div className="flex gap-1 px-3 py-1.5">
+          {(isAdmin
+            ? [
+                { label: 'Overview', href: '/admin', icon: Grid2X2 },
+                { label: 'Traders', href: '/admin/traders', icon: ShieldCheck },
+                { label: 'Copiers', href: '/admin/copy-traders', icon: UsersRound },
+                { label: 'Rules', href: '/admin/rules', icon: Settings },
+              ]
+            : isTrader
+            ? [
+                { label: 'Home', href: '/dashboard', icon: House },
+                { label: 'Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
+                { label: 'Copiers', href: '/my-subscribers', icon: UsersRound },
+                { label: 'Earnings', href: '/earnings', icon: CircleDollarSign },
+                { label: 'Settings', href: '/settings', icon: UserRound },
+              ]
+            : [
+                { label: 'Home', href: '/dashboard', icon: House },
+                { label: 'Discover', href: '/browse-traders', icon: Search },
+                { label: 'Positions', href: '/live-trades', icon: ChartNoAxesCombined },
+                { label: 'History', href: '/trade-history', icon: Clock3 },
+                { label: 'Profile', href: '/settings', icon: UserRound },
+              ]
+          ).map(({ href, icon: Icon, label }) => {
+            const active =
+              href === '/dashboard' || href === '/admin'
+                ? pathname === href
+                : pathname.startsWith(href);
+            return (
+              <Link
+                key={label}
+                href={href}
+                className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 transition-colors ${
+                  active ? 'text-alpha-navy' : 'text-alpha-navy/70 hover:text-alpha-navy'
+                }`}
+              >
+                <span className="flex h-6 items-center justify-center">
+                  <Icon
+                    aria-hidden="true"
+                    className="size-5"
+                    strokeWidth={active ? 2 : 1.75}
+                  />
+                </span>
+                <span
+                  className={`text-[10px] leading-normal tracking-[0.015em] ${
+                    active ? 'font-semibold' : 'font-medium'
                   }`}
                 >
-                  <span className="flex h-6 items-center justify-center">
-                    <Icon
-                      aria-hidden="true"
-                      className="size-5"
-                      strokeWidth={active ? 2 : 1.75}
-                    />
-                  </span>
-                  <span
-                    className={`text-[10px] leading-normal tracking-[0.015em] ${
-                      active ? 'font-semibold' : 'font-medium'
-                    }`}
-                  >
-                    {label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
-      )}
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 }

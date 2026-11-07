@@ -148,7 +148,7 @@ export default function RealTraderDashboard({
             ${walletBalance.toFixed(2)}
           </p>
           <p className="text-xs text-alpha-navy/70">
-            +${escrowBalance.toFixed(2)} in 30D escrow
+            Withdraw-only subscriber earnings
           </p>
         </Link>
 
