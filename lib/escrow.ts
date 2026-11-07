@@ -1,6 +1,7 @@
 import Strategy from '@/models/Strategy';
 import Subscription from '@/models/Subscription';
 import User from '@/models/User';
+import WalletTransaction from '@/models/WalletTransaction';
 import { dispatchNotification } from '@/lib/notifications';
 
 /**
@@ -135,6 +136,18 @@ export async function settleSubscriptionGuarantee(
     if (copier) {
       copier.walletBalance = Number(((copier.walletBalance || 0) + fullFee).toFixed(2));
       await copier.save();
+
+      await WalletTransaction.create({
+        userId: String(sub.copierUserId),
+        userRole: 'COPIER',
+        type: 'REFUND',
+        direction: 'CREDIT',
+        amount: fullFee,
+        balanceAfter: copier.walletBalance,
+        description: `100% Subscription Refund from ${sub.traderName} (${refundNote})`,
+        reference: `SUB-REFUND-${String(sub._id)}`,
+        status: 'COMPLETED',
+      });
     }
 
     // Deduct from Real Trader's walletBalance
@@ -143,6 +156,18 @@ export async function settleSubscriptionGuarantee(
       if (trader) {
         trader.walletBalance = Math.max(0, Number(((trader.walletBalance || 0) - traderCut).toFixed(2)));
         await trader.save();
+
+        await WalletTransaction.create({
+          userId: String(traderUserId),
+          userRole: 'TRADER',
+          type: 'SUBSCRIBER_REFUND_DEDUCTION',
+          direction: 'DEBIT',
+          amount: traderCut,
+          balanceAfter: trader.walletBalance,
+          description: `Subscriber refund deduction (${sub.strategyTitle} refunded to Copy Trader Wallet)`,
+          reference: `TRADER-REFUND-${String(sub._id)}`,
+          status: 'COMPLETED',
+        });
       }
     }
 

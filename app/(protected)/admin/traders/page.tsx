@@ -158,7 +158,7 @@ export default function AdminTradersPage() {
                         </div>
 
                         <Link
-                          href={`/dashboard/traders/${strat.id}`}
+                          href={`/admin/dashboard/traders/${strat.id}`}
                           className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1.5 shrink-0"
                         >
                           <span>Inspect Full Profile</span>
@@ -166,7 +166,25 @@ export default function AdminTradersPage() {
                         </Link>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono-nums">
+                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 font-mono-nums">
+                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
+                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
+                            Connected With
+                          </span>
+                          <span className="text-sm font-bold text-alpha-black mt-0.5 block">
+                            ${(strat.initialBalance ?? strat.balance ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+
+                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
+                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
+                            Current Balance
+                          </span>
+                          <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
+                            ${(strat.equity ?? strat.balance ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
                             Server Check
@@ -196,19 +214,10 @@ export default function AdminTradersPage() {
 
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Win Rate
+                            Win Rate &amp; Gain
                           </span>
                           <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
-                            {winRate.toFixed(1)}% (PF {profitFactor})
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Net Gain (90D)
-                          </span>
-                          <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
-                            +{(strat.gainPercent || 0).toFixed(1)}%
+                            {winRate.toFixed(0)}% (+{(strat.gainPercent || 0).toFixed(1)}%)
                           </span>
                         </div>
                       </div>
@@ -287,42 +296,45 @@ export default function AdminTradersPage() {
                 <table className="w-full text-left text-xs font-mono-nums">
                   <thead>
                     <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                      <th className="pb-2.5">Trader &amp; Strategy</th>
+                      <th className="pb-2.5">Trader</th>
                       <th className="pb-2.5">MT5 Server</th>
+                      <th className="pb-2.5">Connected With</th>
+                      <th className="pb-2.5">Current Balance</th>
                       <th className="pb-2.5">90D Gain</th>
                       <th className="pb-2.5">Drawdown</th>
-                      <th className="pb-2.5">Monthly Fee</th>
                       <th className="pb-2.5">Copiers</th>
                       <th className="pb-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-alpha-border">
-                    {verified.map((strat) => (
+                    {verified.map((strat) => {
+                      const initBal = strat.initialBalance ?? strat.balance ?? 0;
+                      const currBal = strat.equity ?? strat.balance ?? 0;
+                      return (
                       <tr key={strat.id} className="hover:bg-alpha-border/20 transition-colors">
                         <td className="py-3 font-sans">
                           <div className="flex items-center gap-1.5">
                             <Link
-                              href={`/dashboard/traders/${strat.id}`}
+                              href={`/admin/dashboard/traders/${strat.id}`}
                               className="font-semibold text-alpha-black hover:underline"
                             >
                               {strat.traderName}
                             </Link>
-                            {strat.isFeatured && (
-                              <span className="px-1.5 py-0.5 rounded bg-alpha-orange/25 text-alpha-navy text-[10px] font-bold uppercase">
-                                Featured
-                              </span>
-                            )}
                           </div>
-                          <span className="text-[11px] text-alpha-navy/70">{strat.strategyTitle}</span>
                         </td>
                         <td className="py-3 text-alpha-navy/70">{strat.mt5Server} (#{strat.mt5Login})</td>
+                        <td className="py-3 font-semibold text-alpha-black">
+                          ${initBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-3 font-bold text-alpha-navy">
+                          ${currBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
                         <td className="py-3 font-bold text-alpha-navy">+{(strat.gainPercent || 0).toFixed(1)}%</td>
                         <td className="py-3 text-alpha-black">{(strat.drawdownPercent || 0).toFixed(1)}%</td>
-                        <td className="py-3 font-bold text-alpha-black">${strat.monthlyPrice}</td>
                         <td className="py-3 text-alpha-navy">{strat.subscribersCount || 0}</td>
                         <td className="py-3 text-right font-sans">
                           <div className="inline-flex items-center gap-2">
-                            <button
+                            {/* <button
                               onClick={() => toggleFeatured(strat.id)}
                               className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
                                 strat.isFeatured
@@ -332,9 +344,9 @@ export default function AdminTradersPage() {
                             >
                               <Star className="w-3 h-3" />
                               <span>{strat.isFeatured ? 'Featured' : 'Feature'}</span>
-                            </button>
+                            </button> */}
 
-                            <button
+                            {/* <button
                               onClick={() =>
                                 pauseStrategy(
                                   strat.id,
@@ -345,7 +357,7 @@ export default function AdminTradersPage() {
                             >
                               <PauseCircle className="w-3.5 h-3.5" />
                               <span>Auto-Pause &amp; Refund</span>
-                            </button>
+                            </button> */}
 
                             <button
                               onClick={() => deleteStrategy(strat.id)}
@@ -357,7 +369,8 @@ export default function AdminTradersPage() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>

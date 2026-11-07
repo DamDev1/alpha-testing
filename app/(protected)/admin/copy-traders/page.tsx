@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
-import { Badge, Button, Card, Modal, ModalFooter, Input, Spinner } from '@/components/ui';
+import { Badge, Card, Spinner } from '@/components/ui';
 import { User, Subscription } from '@/types';
 import {
   Users,
   Search,
-  PlusCircle,
   Ban,
   Eye,
   CheckCircle2,
@@ -28,12 +27,6 @@ export default function AdminCopyTradersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  // Wallet Adjustment Modal
-  const [selectedUserForWallet, setSelectedUserForWallet] = useState<User | null>(null);
-  const [walletDelta, setWalletDelta] = useState<string>('');
-  const [walletReason, setWalletReason] = useState<string>('');
-  const [adjustingWallet, setAdjustingWallet] = useState(false);
 
   const fetchCopyTraders = useCallback(async () => {
     setLoadingData(true);
@@ -107,41 +100,6 @@ export default function AdminCopyTradersPage() {
       });
     } finally {
       setActionBusyId(null);
-    }
-  };
-
-  const handleSubmitWalletAdjustment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedUserForWallet) return;
-    setAdjustingWallet(true);
-    setFeedback(null);
-    try {
-      const res = await fetch('/api/admin/overview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'ADJUST_USER_WALLET',
-          targetUserId: selectedUserForWallet.id,
-          amount: Number(walletDelta),
-          reason: walletReason || 'Manual Admin wallet credit',
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to adjust wallet');
-      }
-      setFeedback({ type: 'success', text: data.message });
-      setSelectedUserForWallet(null);
-      setWalletDelta('');
-      setWalletReason('');
-      await fetchCopyTraders();
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to adjust wallet',
-      });
-    } finally {
-      setAdjustingWallet(false);
     }
   };
 
@@ -232,7 +190,6 @@ export default function AdminCopyTradersPage() {
                       <th className="pb-2.5">Copy Trader</th>
                       <th className="pb-2.5">Connected Traders</th>
                       <th className="pb-2.5">Wallet Balance</th>
-                      <th className="pb-2.5">30D Escrow</th>
                       <th className="pb-2.5">Status</th>
                       <th className="pb-2.5 text-right">Actions</th>
                     </tr>
@@ -276,10 +233,6 @@ export default function AdminCopyTradersPage() {
                             ${(copier.walletBalance || 0).toFixed(2)}
                           </td>
 
-                          <td className="py-3.5 text-alpha-black">
-                            ${(copier.escrowBalance || 0).toFixed(2)}
-                          </td>
-
                           <td className="py-3.5 font-sans">
                             {copier.isSuspended ? (
                               <Badge variant="loss" size="xs">
@@ -306,18 +259,6 @@ export default function AdminCopyTradersPage() {
                               </Link>
 
                               <button
-                                onClick={() => {
-                                  setSelectedUserForWallet(copier);
-                                  setWalletDelta('');
-                                  setWalletReason('');
-                                }}
-                                className="px-2.5 py-1 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy hover:bg-alpha-border/30 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                              >
-                                <PlusCircle className="w-3 h-3" />
-                                <span>Wallet</span>
-                              </button>
-
-                              <button
                                 onClick={() => handleToggleSuspendUser(copier)}
                                 disabled={actionBusyId === copier.id}
                                 className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
@@ -341,55 +282,6 @@ export default function AdminCopyTradersPage() {
           </Card>
         </div>
       </main>
-
-      {/* Credit / Adjust Wallet Modal */}
-      <Modal
-        isOpen={Boolean(selectedUserForWallet)}
-        onClose={() => setSelectedUserForWallet(null)}
-        title={`Adjust Wallet — ${selectedUserForWallet?.name || ''}`}
-        description={`Current Wallet Balance: $${(selectedUserForWallet?.walletBalance || 0).toFixed(2)}`}
-      >
-        <form onSubmit={handleSubmitWalletAdjustment} className="space-y-4 text-xs">
-          <Input
-            label="Adjustment Amount ($ USD — positive to credit, negative to deduct)"
-            type="number"
-            step="0.01"
-            required
-            placeholder="e.g. 50.00"
-            value={walletDelta}
-            onChange={(e) => setWalletDelta(e.target.value)}
-          />
-
-          <Input
-            label="Reason / Note"
-            type="text"
-            placeholder="e.g. Confirmed deposit or bonus credit"
-            value={walletReason}
-            onChange={(e) => setWalletReason(e.target.value)}
-          />
-
-          <ModalFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setSelectedUserForWallet(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={adjustingWallet}
-              disabled={!walletDelta || Number(walletDelta) === 0}
-            >
-              Apply Wallet Adjustment
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
     </div>
   );
 }
-

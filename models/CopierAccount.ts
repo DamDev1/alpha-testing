@@ -8,6 +8,7 @@ export interface ICopierAccount extends Document {
   encryptedPassword?: string;
   iv?: string;
   tag?: string;
+  initialBalance?: number;
   balance?: number;
   equity?: number;
   marginFree?: number;
@@ -38,6 +39,7 @@ const CopierAccountSchema = new Schema<ICopierAccount>(
     encryptedPassword: { type: String },
     iv: { type: String },
     tag: { type: String },
+    initialBalance: { type: Number, default: 0 },
     balance: { type: Number, default: 0 },
     equity: { type: Number, default: 0 },
     marginFree: { type: Number, default: 0 },

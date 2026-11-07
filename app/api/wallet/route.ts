@@ -3,9 +3,11 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Strategy from '@/models/Strategy';
 import PayoutRequest from '@/models/PayoutRequest';
+import WalletTransaction from '@/models/WalletTransaction';
 import { verifyToken } from '@/lib/auth';
 import { settleSubscriptionGuarantee } from '@/lib/escrow';
 import { dispatchNotification } from '@/lib/notifications';
+import { getUserWalletHistory } from '@/lib/walletHistory';
 
 export async function GET(req: NextRequest) {
   try {
@@ -29,6 +31,7 @@ export async function GET(req: NextRequest) {
         role: 'ADMIN',
         notifications: [],
         payoutRequests: [],
+        walletHistory: [],
       });
     }
 
@@ -59,6 +62,11 @@ export async function GET(req: NextRequest) {
       processedAt: p.processedAt ? p.processedAt.toISOString() : undefined,
     }));
 
+    const walletHistory = await getUserWalletHistory(
+      String(user._id),
+      user.role === 'TRADER' ? 'TRADER' : 'COPIER'
+    );
+
     return NextResponse.json({
       walletBalance: user.walletBalance || 0,
       escrowBalance: user.escrowBalance || 0,
@@ -66,6 +74,7 @@ export async function GET(req: NextRequest) {
       role: user.role,
       notifications: user.notifications || [],
       payoutRequests,
+      walletHistory,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch wallet';
@@ -143,20 +152,35 @@ export async function POST(req: NextRequest) {
       user.walletBalance = Number(((user.walletBalance || 0) + fundAmount).toFixed(2));
       await user.save();
 
+      await WalletTransaction.create({
+        userId: String(user._id),
+        userRole: 'COPIER',
+        type: 'DEPOSIT',
+        direction: 'CREDIT',
+        amount: fundAmount,
+        balanceAfter: user.walletBalance,
+        description: 'Funded Copy Trader Subscription Wallet',
+        reference: `DEP-${Date.now()}`,
+        status: 'COMPLETED',
+      });
+
       await dispatchNotification({
         userId: String(user._id),
         email: user.email,
         title: '💳 Subscription Wallet Funded',
-        message: `$${fundAmount.toFixed(2)} added to your Copy Trader Subscription Wallet. Use this balance to subscribe to Verified Traders with 30-Day Win-Guarantee protection.`,
+        message: `$${fundAmount.toFixed(2)} added to your Copy Trader Subscription Wallet. Use this balance to subscribe to Verified Traders.`,
         traderName: 'AlphaSync Wallet',
         type: 'SUB_RENEW',
         profit: fundAmount,
       });
 
+      const walletHistory = await getUserWalletHistory(String(user._id), 'COPIER');
+
       return NextResponse.json({
         success: true,
         walletBalance: user.walletBalance,
         escrowBalance: user.escrowBalance || 0,
+        walletHistory,
         message: `Successfully funded $${fundAmount.toFixed(2)} to your Subscription Wallet!`,
       });
     }
@@ -177,7 +201,7 @@ export async function POST(req: NextRequest) {
       if (withdrawAmount <= 0 || withdrawAmount > (user.walletBalance || 0)) {
         return NextResponse.json(
           {
-            error: `Insufficient unlocked balance ($${(user.walletBalance || 0).toFixed(2)} available). Escrowed subscriber fees unlock after completing a winning 30-day cycle.`,
+            error: `Insufficient unlocked balance ($${(user.walletBalance || 0).toFixed(2)} available).`,
           },
           { status: 400 }
         );
@@ -215,6 +239,18 @@ export async function POST(req: NextRequest) {
         status: 'PENDING',
       });
 
+      await WalletTransaction.create({
+        userId: String(user._id),
+        userRole: 'TRADER',
+        type: 'WITHDRAWAL_REQUEST',
+        direction: 'DEBIT',
+        amount: withdrawAmount,
+        balanceAfter: user.walletBalance,
+        description: `Withdrawal requested to ${bankName} (${accountNumber})`,
+        reference: `PAYOUT-${String(payoutReq._id)}`,
+        status: 'PENDING',
+      });
+
       await dispatchNotification({
         userId: String(user._id),
         email: user.email,
@@ -225,12 +261,15 @@ export async function POST(req: NextRequest) {
         profit: withdrawAmount,
       });
 
+      const walletHistory = await getUserWalletHistory(String(user._id), 'TRADER');
+
       return NextResponse.json({
         success: true,
         walletBalance: user.walletBalance,
         escrowBalance: user.escrowBalance || 0,
         totalWithdrawn: user.totalWithdrawn || 0,
         payoutRequestId: String(payoutReq._id),
+        walletHistory,
         message: `Withdrawal request of $${withdrawAmount.toFixed(2)} submitted for Admin payout approval!`,
       });
     }

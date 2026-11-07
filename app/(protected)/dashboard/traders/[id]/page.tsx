@@ -59,6 +59,12 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   const [reviewsList, setReviewsList] = useState<CopierReview[]>([]);
 
   useEffect(() => {
+    if (user?.role === 'ADMIN' && traderId) {
+      router.replace(`/admin/dashboard/traders/${traderId}`);
+    }
+  }, [user, traderId, router]);
+
+  useEffect(() => {
     if (trader?.reviews) {
       setReviewsList(trader.reviews);
     } else {

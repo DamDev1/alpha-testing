@@ -32,7 +32,7 @@ export default function MySubscriptionPage() {
   const {
     subscriptions,
     walletBalance,
-    escrowBalance,
+    walletHistory,
     fundCopierWallet,
     settleSubscriptionGuaranteeCycle,
     updateSubscriptionRiskSettings,
@@ -382,6 +382,86 @@ export default function MySubscriptionPage() {
               </Card>
             )}
           </div>
+
+          {/* ── COPY TRADER WALLET TRANSACTION HISTORY ── */}
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+              <div>
+                <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-profit" />
+                  <span>Copy Trader Wallet History ({walletHistory.length})</span>
+                </h3>
+                <p className="text-[11px] text-theme-muted mt-0.5">
+                  All wallet deposits, strategy subscription payments, and 100% subscription refunds.
+                </p>
+              </div>
+              <Badge variant="cyan" size="xs">
+                Fund-Only Wallet
+              </Badge>
+            </div>
+
+            {walletHistory.length === 0 ? (
+              <div className="text-center py-8 text-xs text-theme-muted">
+                No wallet transactions yet. Click &ldquo;Fund Subscription Wallet&rdquo; above to add credits.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead>
+                    <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
+                      <th className="py-2.5 font-bold">Date</th>
+                      <th className="py-2.5 font-bold">Type</th>
+                      <th className="py-2.5 font-bold">Description</th>
+                      <th className="py-2.5 font-bold">Status</th>
+                      <th className="py-2.5 font-bold text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-theme-subtle">
+                    {walletHistory.map((tx) => (
+                      <tr key={tx.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
+                        <td className="py-3 text-theme-muted font-mono-nums">
+                          {new Date(tx.createdAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-3">
+                          <Badge
+                            variant={
+                              tx.type === 'DEPOSIT'
+                                ? 'profit'
+                                : tx.type === 'REFUND'
+                                ? 'cyan'
+                                : 'neutral'
+                            }
+                            size="xs"
+                          >
+                            {tx.type === 'DEPOSIT'
+                              ? 'WALLET FUNDED'
+                              : tx.type === 'REFUND'
+                              ? 'REFUND CREDIT'
+                              : 'SUBSCRIPTION FEE'}
+                          </Badge>
+                        </td>
+                        <td className="py-3 font-medium text-theme-primary">{tx.description}</td>
+                        <td className="py-3">
+                          <Badge variant="profit" size="xs">
+                            {tx.status}
+                          </Badge>
+                        </td>
+                        <td className="py-3 text-right font-mono-nums font-bold">
+                          <span className={tx.direction === 'CREDIT' ? 'text-profit' : 'text-theme-primary'}>
+                            {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
 
           {/* ── PAST & REFUNDED SUBSCRIPTIONS ── */}
           {pastSubs.length > 0 && (

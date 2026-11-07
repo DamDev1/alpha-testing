@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Spinner } from '@/components/ui';
 
@@ -12,12 +12,13 @@ export default function ProtectedLayout({
 }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!isLoading && !user) {
-      router.replace('/login');
+      router.replace(pathname.startsWith('/admin') ? '/admin/login' : '/login');
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, user, router, pathname]);
 
   // Show smooth loader while checking auth
   if (isLoading) {

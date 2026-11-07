@@ -9,6 +9,9 @@ export interface ISubscription extends Document {
   traderUserId?: mongoose.Types.ObjectId;
   mt5Server: string;
   mt5Login: string;
+  initialBalance?: number;
+  currentBalance?: number;
+  currentEquity?: number;
   lotSize: number; // Copier custom fixed lot size
   lotSizingMode?: 'PROPORTIONAL' | 'FIXED';
   lotMultiplier?: number;
@@ -71,6 +74,18 @@ const SubscriptionSchema = new Schema<ISubscription>(
     mt5Login: {
       type: String,
       required: true,
+    },
+    initialBalance: {
+      type: Number,
+      default: 0,
+    },
+    currentBalance: {
+      type: Number,
+      default: 0,
+    },
+    currentEquity: {
+      type: Number,
+      default: 0,
     },
     lotSize: {
       type: Number,

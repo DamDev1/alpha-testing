@@ -9,6 +9,7 @@ import {
   VerificationStatus,
   CopyNotification,
   PayoutRequestItem,
+  WalletTransactionItem,
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -28,6 +29,7 @@ interface TradingContextType {
   escrowBalance: number;
   totalWithdrawn: number;
   payoutRequests: PayoutRequestItem[];
+  walletHistory: WalletTransactionItem[];
   fundCopierWallet: (amount: number) => Promise<void>;
   withdrawTraderEarnings: (amount?: number) => Promise<void>;
   settleSubscriptionGuaranteeCycle: (
@@ -140,6 +142,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const [escrowBalance, setEscrowBalance] = useState<number>(user?.escrowBalance || 0);
   const [totalWithdrawn, setTotalWithdrawn] = useState<number>(user?.totalWithdrawn || 0);
   const [payoutRequests, setPayoutRequests] = useState<PayoutRequestItem[]>([]);
+  const [walletHistory, setWalletHistory] = useState<WalletTransactionItem[]>([]);
 
   // Notifications and micro-toasts state
   const [notifications, setNotifications] = useState<CopyNotification[]>([]);
@@ -161,6 +164,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         if (typeof data.escrowBalance === 'number') setEscrowBalance(data.escrowBalance);
         if (typeof data.totalWithdrawn === 'number') setTotalWithdrawn(data.totalWithdrawn);
         if (Array.isArray(data.payoutRequests)) setPayoutRequests(data.payoutRequests);
+        if (Array.isArray(data.walletHistory)) setWalletHistory(data.walletHistory);
         if (Array.isArray(data.notifications) && data.notifications.length > 0) {
           setNotifications((prev) => {
             const existingIds = new Set(prev.map((n) => n.id));
@@ -673,6 +677,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       escrowBalance,
       totalWithdrawn,
       payoutRequests,
+      walletHistory,
       fundCopierWallet,
       withdrawTraderEarnings,
       settleSubscriptionGuaranteeCycle,
@@ -707,6 +712,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       escrowBalance,
       totalWithdrawn,
       payoutRequests,
+      walletHistory,
       notifications,
       activeToast,
       clearActiveToast,

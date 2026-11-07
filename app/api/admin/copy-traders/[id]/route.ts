@@ -4,8 +4,10 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import CopierAccount from '@/models/CopierAccount';
 import Subscription from '@/models/Subscription';
+import Strategy from '@/models/Strategy';
 import TradeLog from '@/models/TradeLog';
 import { verifyToken } from '@/lib/auth';
+import { getUserWalletHistory } from '@/lib/walletHistory';
 
 function requireAdmin(req: NextRequest) {
   const token = req.cookies.get('token')?.value;
@@ -66,6 +68,7 @@ export async function GET(
       accountName: a.accountName || `MT5 #${a.login}`,
       server: a.server,
       login: a.login,
+      initialBalance: a.initialBalance || a.balance || 0,
       balance: a.balance || 0,
       equity: a.equity || 0,
       currency: a.currency || 'USD',
@@ -76,27 +79,44 @@ export async function GET(
       status: a.status || 'ONLINE',
     }));
 
-    const subscriptions = subsDocs.map((s) => ({
-      id: String(s._id),
-      copierUserId: String(s.copierUserId),
-      copierEmail: s.copierEmail,
-      strategyId: String(s.strategyId),
-      strategyTitle: s.strategyTitle,
-      traderName: s.traderName,
-      mt5Server: s.mt5Server,
-      mt5Login: s.mt5Login,
-      lotSize: s.lotSize,
-      lotSizingMode: s.lotSizingMode || 'PROPORTIONAL',
-      lotMultiplier: s.lotMultiplier || 1.0,
-      monthlyPrice: s.monthlyPrice,
-      platformFee: s.platformFee,
-      traderPayout: s.traderPayout,
-      status: s.status,
-      escrowStatus: s.escrowStatus || 'LOCKED',
-      startDate: s.startDate.toISOString(),
-      expiryDate: s.expiryDate.toISOString(),
-      flutterwaveRef: s.flutterwaveRef,
-    }));
+    const accountByLogin = new Map(
+      accounts.map((a) => [String(a.login).trim(), a])
+    );
+
+    const subscriptions = subsDocs.map((s) => {
+      const matchedAcc = accountByLogin.get(String(s.mt5Login).trim());
+      const initialBalance =
+        s.initialBalance || matchedAcc?.initialBalance || matchedAcc?.balance || 0;
+      const currentBalance =
+        matchedAcc?.balance ?? s.currentBalance ?? initialBalance;
+      const currentEquity =
+        matchedAcc?.equity ?? s.currentEquity ?? currentBalance;
+
+      return {
+        id: String(s._id),
+        copierUserId: String(s.copierUserId),
+        copierEmail: s.copierEmail,
+        strategyId: String(s.strategyId),
+        strategyTitle: s.strategyTitle,
+        traderName: s.traderName,
+        mt5Server: s.mt5Server,
+        mt5Login: s.mt5Login,
+        initialBalance,
+        currentBalance,
+        currentEquity,
+        lotSize: s.lotSize,
+        lotSizingMode: s.lotSizingMode || 'PROPORTIONAL',
+        lotMultiplier: s.lotMultiplier || 1.0,
+        monthlyPrice: s.monthlyPrice,
+        platformFee: s.platformFee,
+        traderPayout: s.traderPayout,
+        status: s.status,
+        escrowStatus: s.escrowStatus || 'LOCKED',
+        startDate: s.startDate.toISOString(),
+        expiryDate: s.expiryDate.toISOString(),
+        flutterwaveRef: s.flutterwaveRef,
+      };
+    });
 
     let openPositions: any[] = [];
     if (snapshot && Array.isArray(snapshot.positions) && snapshot.positions.length > 0) {
@@ -133,7 +153,7 @@ export async function GET(
       }));
     }
 
-    const tradeHistory = closedLogs.map((log: any) => {
+    let tradeHistory = closedLogs.map((log: any) => {
       const rawProfit =
         log.profit !== undefined && log.profit !== null
           ? Number(log.profit)
@@ -160,6 +180,38 @@ export async function GET(
       };
     });
 
+    // If no direct TradeLog rows yet, pull replicated trades from connected Strategy documents
+    if (tradeHistory.length === 0 && subsDocs.length > 0) {
+      const strategyIds = subsDocs
+        .map((s) => s.strategyId)
+        .filter((sid) => Boolean(sid));
+      const connectedStrategies = await Strategy.find({ _id: { $in: strategyIds } }).lean();
+
+      const syncedTrades: typeof tradeHistory = [];
+      for (const strat of connectedStrategies) {
+        const recent = Array.isArray(strat.recentTrades) ? strat.recentTrades : [];
+        recent.forEach((t: any, idx: number) => {
+          syncedTrades.push({
+            id: t.id || `${String(strat._id)}_${idx}`,
+            ticket: Number(t.id) || 880000 + idx,
+            traderName: strat.traderName,
+            strategyTitle: strat.strategyTitle,
+            symbol: t.symbol,
+            type: t.type,
+            lots: t.lots,
+            openPrice: t.openPrice,
+            closePrice: t.closePrice,
+            profit: Number(Number(t.profit || 0).toFixed(2)),
+            openTime: t.closeTime || '',
+            closeTime: t.closeTime || '',
+          });
+        });
+      }
+      if (syncedTrades.length > 0) {
+        tradeHistory = syncedTrades;
+      }
+    }
+
     const totalProfit = Number(
       tradeHistory
         .filter((t) => t.profit > 0)
@@ -179,6 +231,8 @@ export async function GET(
       tradeHistory.length > 0
         ? Number(((winsCount / tradeHistory.length) * 100).toFixed(1))
         : 0;
+
+    const walletHistory = await getUserWalletHistory(String(userDoc._id), 'COPIER');
 
     return NextResponse.json({
       user: {
@@ -203,6 +257,7 @@ export async function GET(
       subscriptions,
       openPositions,
       tradeHistory,
+      walletHistory,
       summary: {
         totalProfit,
         totalLoss,

@@ -155,7 +155,10 @@ export default function DashboardSidebar({
               const isActive =
                 link.href === '/dashboard' || link.href === '/admin'
                   ? pathname === link.href
-                  : pathname.startsWith(link.href) && link.label !== 'Wallet';
+                  : (pathname.startsWith(link.href) ||
+                      (link.href === '/admin/traders' &&
+                        pathname.startsWith('/admin/dashboard/traders'))) &&
+                    link.label !== 'Wallet';
 
               return (
                 <button

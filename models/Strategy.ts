@@ -15,6 +15,7 @@ export interface IStrategy extends Document {
   rejectionReason?: string;
   isPublic?: boolean;
   isFeatured: boolean;
+  initialBalance?: number;
   balance?: number;
   equity?: number;
   gainPercent?: number;
@@ -134,6 +135,7 @@ const StrategySchema = new Schema<IStrategy>(
       type: Boolean,
       default: false,
     },
+    initialBalance: { type: Number, default: 0 },
     balance: { type: Number, default: 0 },
     equity: { type: Number, default: 0 },
     gainPercent: { type: Number, default: 0 },

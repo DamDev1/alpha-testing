@@ -4,6 +4,7 @@ import Subscription from '@/models/Subscription';
 import Strategy from '@/models/Strategy';
 import User from '@/models/User';
 import CopierAccount from '@/models/CopierAccount';
+import WalletTransaction from '@/models/WalletTransaction';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
@@ -33,32 +34,61 @@ export async function GET(req: NextRequest) {
 
     const subs = await Subscription.find(filter).sort({ createdAt: -1 }).lean();
 
-    const formatted = subs.map((s) => ({
-      id: String(s._id),
-      copierUserId: String(s.copierUserId),
-      copierEmail: s.copierEmail,
-      strategyId: String(s.strategyId),
-      strategyTitle: s.strategyTitle,
-      traderName: s.traderName,
-      mt5Server: s.mt5Server,
-      mt5Login: s.mt5Login,
-      lotSize: s.lotSize,
-      lotSizingMode: s.lotSizingMode,
-      lotMultiplier: s.lotMultiplier,
-      emergencyStopEquity: s.emergencyStopEquity,
-      maxOpenTrades: s.maxOpenTrades,
-      monthlyPrice: s.monthlyPrice,
-      platformFee: s.platformFee,
-      traderPayout: s.traderPayout,
-      status: s.status,
-      escrowStatus: s.escrowStatus || 'LOCKED',
-      cycleNetProfit: s.cycleNetProfit || 0,
-      refundedAt: s.refundedAt ? new Date(s.refundedAt).toISOString() : undefined,
-      refundReason: s.refundReason,
-      startDate: s.startDate.toISOString(),
-      expiryDate: s.expiryDate.toISOString(),
-      flutterwaveRef: s.flutterwaveRef,
-    }));
+    // Enrich with latest live balance/equity from CopierAccount
+    const copierIds = Array.from(
+      new Set(subs.map((s) => String(s.copierUserId)).filter(Boolean))
+    );
+    const copierAccounts = await CopierAccount.find({
+      userId: { $in: copierIds },
+    }).lean();
+
+    const accountMap = new Map<string, { initialBalance: number; balance: number; equity: number }>();
+    for (const acc of copierAccounts) {
+      const key = `${String(acc.userId)}_${String(acc.login).trim()}`;
+      accountMap.set(key, {
+        initialBalance: acc.initialBalance || acc.balance || 0,
+        balance: acc.balance || 0,
+        equity: acc.equity || acc.balance || 0,
+      });
+    }
+
+    const formatted = subs.map((s) => {
+      const key = `${String(s.copierUserId)}_${String(s.mt5Login).trim()}`;
+      const liveAcc = accountMap.get(key);
+      const initialBalance = s.initialBalance || liveAcc?.initialBalance || liveAcc?.balance || 0;
+      const currentBalance = liveAcc?.balance ?? s.currentBalance ?? initialBalance;
+      const currentEquity = liveAcc?.equity ?? s.currentEquity ?? currentBalance;
+
+      return {
+        id: String(s._id),
+        copierUserId: String(s.copierUserId),
+        copierEmail: s.copierEmail,
+        strategyId: String(s.strategyId),
+        strategyTitle: s.strategyTitle,
+        traderName: s.traderName,
+        mt5Server: s.mt5Server,
+        mt5Login: s.mt5Login,
+        initialBalance,
+        currentBalance,
+        currentEquity,
+        lotSize: s.lotSize,
+        lotSizingMode: s.lotSizingMode,
+        lotMultiplier: s.lotMultiplier,
+        emergencyStopEquity: s.emergencyStopEquity,
+        maxOpenTrades: s.maxOpenTrades,
+        monthlyPrice: s.monthlyPrice,
+        platformFee: s.platformFee,
+        traderPayout: s.traderPayout,
+        status: s.status,
+        escrowStatus: s.escrowStatus || 'LOCKED',
+        cycleNetProfit: s.cycleNetProfit || 0,
+        refundedAt: s.refundedAt ? new Date(s.refundedAt).toISOString() : undefined,
+        refundReason: s.refundReason,
+        startDate: s.startDate.toISOString(),
+        expiryDate: s.expiryDate.toISOString(),
+        flutterwaveRef: s.flutterwaveRef,
+      };
+    });
 
     return NextResponse.json({ subscriptions: formatted });
   } catch (error: unknown) {
@@ -229,6 +259,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const copierConnectedBalance = liveBrokerData.balance || 0;
+    const copierConnectedEquity = liveBrokerData.equity || copierConnectedBalance;
+
     const subscription = await Subscription.create({
       copierUserId: user.userId,
       copierEmail: user.email,
@@ -238,6 +271,9 @@ export async function POST(req: NextRequest) {
       traderUserId: strategy.userId,
       mt5Server: mt5Server || strategy.mt5Server,
       mt5Login: mt5Login ? String(mt5Login) : 'Pending MT5 setup',
+      initialBalance: copierConnectedBalance,
+      currentBalance: copierConnectedBalance,
+      currentEquity: copierConnectedEquity,
       lotSize: lotSize ? Number(lotSize) : 0.05,
       lotSizingMode: lotSizingMode || 'PROPORTIONAL',
       lotMultiplier: lotMultiplier ? Number(lotMultiplier) : 1.0,
@@ -256,6 +292,37 @@ export async function POST(req: NextRequest) {
       expiryDate,
       flutterwaveRef: flutterwaveRef || (payWithWallet ? `WALLET-SUB-${Date.now()}` : `FLW-SUB-${Date.now()}`),
     });
+
+    // Record Copy Trader Wallet Debit if paid via Wallet
+    if (payWithWallet) {
+      await WalletTransaction.create({
+        userId: String(user.userId),
+        userRole: 'COPIER',
+        type: 'SUBSCRIPTION_PAYMENT',
+        direction: 'DEBIT',
+        amount: monthlyPrice,
+        balanceAfter: copierUser.walletBalance || 0,
+        description: `Subscribed to ${strategy.traderName} (${strategy.strategyTitle})`,
+        reference: `SUB-PAY-${String(subscription._id)}`,
+        status: 'COMPLETED',
+      });
+    }
+
+    // Record Real Trader Wallet Earning Credit
+    if (strategy.userId) {
+      const updatedTrader = await User.findById(strategy.userId).lean();
+      await WalletTransaction.create({
+        userId: String(strategy.userId),
+        userRole: 'TRADER',
+        type: 'SUBSCRIBER_EARNING',
+        direction: 'CREDIT',
+        amount: traderPayout,
+        balanceAfter: updatedTrader?.walletBalance || traderPayout,
+        description: `Subscriber payout credit from ${strategy.strategyTitle} (MT5 #${mt5Login})`,
+        reference: `TRADER-EARN-${String(subscription._id)}`,
+        status: 'COMPLETED',
+      });
+    }
 
     // Notify Copy Trader & Real Trader (In-App + Email)
     await dispatchNotification({
@@ -286,6 +353,9 @@ export async function POST(req: NextRequest) {
 
     // Create or update CopierAccount card
     if (existingAccount) {
+      if (!existingAccount.initialBalance || existingAccount.initialBalance <= 0) {
+        existingAccount.initialBalance = copierConnectedBalance;
+      }
       existingAccount.encryptedPassword = encryptedCreds.encrypted;
       existingAccount.iv = encryptedCreds.iv;
       existingAccount.tag = encryptedCreds.tag;
@@ -306,8 +376,9 @@ export async function POST(req: NextRequest) {
         encryptedPassword: encryptedCreds.encrypted,
         iv: encryptedCreds.iv,
         tag: encryptedCreds.tag,
-        balance: liveBrokerData.balance || 0,
-        equity: liveBrokerData.equity || 0,
+        initialBalance: copierConnectedBalance,
+        balance: copierConnectedBalance,
+        equity: copierConnectedEquity,
         currency: liveBrokerData.currency || 'USD',
         leverage: liveBrokerData.leverage || 500,
         connectedStrategyId: strategy._id,

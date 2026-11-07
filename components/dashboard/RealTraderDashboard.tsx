@@ -35,6 +35,10 @@ export default function RealTraderDashboard({
 
   const status = myStrategy?.verifiedStatus;
   const subscribersCount = myStrategy?.subscribersCount || 0;
+  const initialBalance = myStrategy?.initialBalance || myStrategy?.balance || 0;
+  const currentBalance = myStrategy?.balance || 0;
+  const currentEquity = myStrategy?.equity || currentBalance;
+  const balanceDelta = Number((currentBalance - initialBalance).toFixed(2));
   const gainPercent = myStrategy?.gainPercent || 0;
   const drawdownPercent = myStrategy?.drawdownPercent || 0;
   const winRatePercent = myStrategy?.winRatePercent || 0;
@@ -192,7 +196,24 @@ export default function RealTraderDashboard({
             </Link>
           </div>
 
-          <div className="grid gap-4 border-t border-alpha-border pt-4 sm:grid-cols-3">
+          <div className="grid gap-4 border-t border-alpha-border pt-4 sm:grid-cols-5">
+            <div>
+              <p className="text-xs text-alpha-navy/70">Connected Balance</p>
+              <p className="mt-1 text-lg font-semibold font-mono text-alpha-navy">
+                ${initialBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-alpha-navy/70">Current Balance</p>
+              <p className="mt-1 text-lg font-semibold font-mono text-alpha-navy">
+                ${currentEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              {myStrategy && (
+                <p className="text-[11px] font-mono font-semibold text-alpha-navy/75">
+                  {balanceDelta >= 0 ? `+$${balanceDelta.toLocaleString()}` : `-$${Math.abs(balanceDelta).toLocaleString()}`} since connected
+                </p>
+              )}
+            </div>
             <div>
               <p className="text-xs text-alpha-navy/70">Win Rate (90D)</p>
               <p className="mt-1 text-lg font-semibold text-alpha-navy">

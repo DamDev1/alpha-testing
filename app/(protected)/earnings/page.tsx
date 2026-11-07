@@ -27,9 +27,9 @@ export default function EarningsPage() {
     subscriptions,
     strategies,
     walletBalance,
-    escrowBalance,
     totalWithdrawn,
     payoutRequests,
+    walletHistory,
     withdrawTraderEarnings,
     settleSubscriptionGuaranteeCycle,
   } = useTrading();
@@ -247,6 +247,95 @@ export default function EarningsPage() {
                 </p>
               </div>
             </div>
+          </Card>
+
+          {/* ── REAL TRADER WALLET TRANSACTION HISTORY ── */}
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+              <div>
+                <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-profit" />
+                  <span>Real Trader Wallet History ({walletHistory.length})</span>
+                </h3>
+                <p className="text-[11px] text-theme-muted mt-0.5">
+                  Real Traders cannot fund their wallet. Your balance only increases from subscriber payouts and decreases on bank withdrawals or subscriber refunds.
+                </p>
+              </div>
+              <Badge variant="profit" size="xs">
+                Withdraw-Only Wallet
+              </Badge>
+            </div>
+
+            {walletHistory.length === 0 ? (
+              <div className="text-center py-8 text-xs text-theme-muted">
+                No wallet transactions recorded yet. You earn payouts automatically when Copy Traders subscribe to your strategy.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead>
+                    <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
+                      <th className="py-2.5 font-bold">Date</th>
+                      <th className="py-2.5 font-bold">Type</th>
+                      <th className="py-2.5 font-bold">Description</th>
+                      <th className="py-2.5 font-bold">Status</th>
+                      <th className="py-2.5 font-bold text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-theme-subtle">
+                    {walletHistory.map((tx) => (
+                      <tr key={tx.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
+                        <td className="py-3 text-theme-muted font-mono-nums">
+                          {new Date(tx.createdAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-3">
+                          <Badge
+                            variant={
+                              tx.type === 'SUBSCRIBER_EARNING'
+                                ? 'profit'
+                                : tx.type === 'SUBSCRIBER_REFUND_DEDUCTION'
+                                ? 'warning'
+                                : 'cyan'
+                            }
+                            size="xs"
+                          >
+                            {tx.type === 'SUBSCRIBER_EARNING'
+                              ? 'SUBSCRIBER PAYOUT'
+                              : tx.type === 'SUBSCRIBER_REFUND_DEDUCTION'
+                              ? 'REFUND DEDUCTION'
+                              : 'BANK WITHDRAWAL'}
+                          </Badge>
+                        </td>
+                        <td className="py-3 font-medium text-theme-primary">{tx.description}</td>
+                        <td className="py-3">
+                          <Badge
+                            variant={
+                              tx.status === 'COMPLETED'
+                                ? 'profit'
+                                : tx.status === 'REJECTED'
+                                ? 'loss'
+                                : 'warning'
+                            }
+                            size="xs"
+                          >
+                            {tx.status}
+                          </Badge>
+                        </td>
+                        <td className="py-3 text-right font-mono-nums font-bold">
+                          <span className={tx.direction === 'CREDIT' ? 'text-profit' : 'text-theme-primary'}>
+                            {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
 
           {/* ── PAYOUT REQUEST HISTORY ── */}

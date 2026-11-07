@@ -130,39 +130,60 @@ export default function MySubscribersPage() {
                   <thead>
                     <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
                       <th className="py-2.5 font-bold">Subscriber</th>
-                      <th className="py-2.5 font-bold">Strategy</th>
                       <th className="py-2.5 font-bold">MT5 Broker Account</th>
+                      <th className="py-2.5 font-bold">Connected Capital</th>
+                      <th className="py-2.5 font-bold">Current Balance</th>
                       <th className="py-2.5 font-bold">Sizing Mode</th>
                       <th className="py-2.5 font-bold">Subscribed Date</th>
                       <th className="py-2.5 font-bold text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-theme-subtle font-mono-nums">
-                    {activeSubs.map((sub, idx) => (
-                      <tr key={sub.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                        <td className="py-3 font-bold text-theme-primary font-sans flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center font-bold text-xs">
-                            C{idx + 1}
-                          </div>
-                          <span>Copier #{sub.copierUserId?.slice(-6) || '200218'}</span>
-                        </td>
-                        <td className="py-3 text-theme-secondary font-sans">{sub.strategyTitle}</td>
-                        <td className="py-3 text-theme-muted">
-                          {sub.mt5Server}
-                        </td>
-                        <td className="py-3 text-cyan font-bold">
-                          {sub.lotSizingMode || 'PROPORTIONAL'} ({sub.lotMultiplier || 1.0}x)
-                        </td>
-                        <td className="py-3 text-theme-muted">
-                          {sub.startDate ? new Date(sub.startDate).toLocaleDateString() : 'N/A'}
-                        </td>
-                        <td className="py-3 text-right">
-                          <Badge variant="profit" pulse size="xs">
-                            Replicating
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
+                    {activeSubs.map((sub, idx) => {
+                      const initCap = sub.initialBalance || 0;
+                      const currCap = sub.currentEquity ?? sub.currentBalance ?? initCap;
+                      const diff = Number((currCap - initCap).toFixed(2));
+                      return (
+                        <tr key={sub.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
+                          <td className="py-3 font-bold text-theme-primary font-sans flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center font-bold text-xs">
+                              C{idx + 1}
+                            </div>
+                            <div>
+                              <span className="block">Copier #{sub.copierUserId?.slice(-6) || '200218'}</span>
+                              <span className="text-[10px] text-theme-muted font-normal">{sub.strategyTitle}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 text-theme-muted">
+                            {sub.mt5Server} (#{sub.mt5Login})
+                          </td>
+                          <td className="py-3 font-bold text-theme-primary">
+                            ${initCap.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3">
+                            <span className="font-bold text-profit block">
+                              ${currCap.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            {initCap > 0 && (
+                              <span className="text-[10px] text-theme-muted">
+                                {diff >= 0 ? `+$${diff.toLocaleString()}` : `-$${Math.abs(diff).toLocaleString()}`}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 text-cyan font-bold">
+                            {sub.lotSizingMode || 'PROPORTIONAL'} ({sub.lotMultiplier || 1.0}x)
+                          </td>
+                          <td className="py-3 text-theme-muted">
+                            {sub.startDate ? new Date(sub.startDate).toLocaleDateString() : 'N/A'}
+                          </td>
+                          <td className="py-3 text-right">
+                            <Badge variant="profit" pulse size="xs">
+                              Replicating
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

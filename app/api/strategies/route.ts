@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
       isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
       isFeatured: s.isFeatured,
       createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
+      initialBalance: s.initialBalance || s.balance || 0,
       balance: s.balance || 0,
       equity: s.equity || 0,
       gainPercent: s.gainPercent || 0,

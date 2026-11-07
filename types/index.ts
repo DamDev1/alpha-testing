@@ -48,6 +48,28 @@ export interface PayoutRequestItem {
   processedAt?: string;
 }
 
+export interface WalletTransactionItem {
+  id: string;
+  userId: string;
+  userRole: 'COPIER' | 'TRADER';
+  type:
+    | 'DEPOSIT'
+    | 'SUBSCRIPTION_PAYMENT'
+    | 'REFUND'
+    | 'SUBSCRIBER_EARNING'
+    | 'SUBSCRIBER_REFUND_DEDUCTION'
+    | 'WITHDRAWAL_REQUEST'
+    | 'WITHDRAWAL_PAID'
+    | 'WITHDRAWAL_REJECTED';
+  direction: 'CREDIT' | 'DEBIT';
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  reference?: string;
+  status: 'COMPLETED' | 'PENDING' | 'REJECTED';
+  createdAt: string;
+}
+
 export interface PlatformSettingsConfig {
   platformFeePercent: number;
   maxCopiersPerTrader: number;
@@ -92,6 +114,7 @@ export interface TraderStrategy {
   isFeatured: boolean;
   createdAt: string;
   // Metrics populated upon MT5 connection verification
+  initialBalance?: number;
   balance?: number;
   equity?: number;
   gainPercent?: number;
@@ -119,6 +142,9 @@ export interface Subscription {
   traderName: string;
   mt5Server: string;
   mt5Login: string;
+  initialBalance?: number;
+  currentBalance?: number;
+  currentEquity?: number;
   lotSizingMode?: LotSizingMode; // Proportional auto-scale vs Fixed lot
   lotSize: number; // Copier's custom fixed lot size or baseline
   lotMultiplier?: number; // e.g., 1.0x (100% balance proportion), 0.5x conservative

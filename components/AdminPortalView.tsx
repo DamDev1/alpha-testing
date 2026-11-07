@@ -16,7 +16,6 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
-  Wallet,
   Users,
   Settings,
   Building,
@@ -27,8 +26,6 @@ export default function AdminPortalView() {
   const {
     strategies,
     subscriptions: contextSubscriptions,
-    settleSubscriptionGuaranteeCycle,
-    refreshData,
   } = useTrading();
 
   const [users, setUsers] = useState<User[]>([]);
@@ -68,9 +65,6 @@ export default function AdminPortalView() {
   const verifiedTraders = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
   const copyTraders = users.filter((u) => u.role === 'COPIER');
   const pendingPayouts = payoutRequests.filter((p) => p.status === 'PENDING');
-  const lockedEscrows = subsList.filter(
-    (s) => s.status === 'ACTIVE' && (!s.escrowStatus || s.escrowStatus === 'LOCKED')
-  );
   const activeSubs = subsList.filter((s) => s.status === 'ACTIVE');
   const platformRevenue = activeSubs.reduce((sum, s) => sum + (s.platformFee || 0), 0);
 
@@ -102,34 +96,6 @@ export default function AdminPortalView() {
     }
   };
 
-  const handleSettleEscrow = async (subId: string, didWin: boolean) => {
-    setActionBusyId(subId);
-    setFeedback(null);
-    try {
-      await settleSubscriptionGuaranteeCycle(
-        subId,
-        didWin,
-        didWin
-          ? 'Admin released 30-day escrow payout to Verified Trader'
-          : 'Admin refunded 30-day escrow fee to Copy Trader Wallet'
-      );
-      setFeedback({
-        type: 'success',
-        text: didWin
-          ? 'Escrow payout unlocked and credited to Real Trader Withdraw-Only Wallet.'
-          : 'Escrow refunded 100% back to Copy Trader Subscription Wallet.',
-      });
-      await Promise.all([fetchAdminOverview(), refreshData()]);
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to settle escrow',
-      });
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
   return (
     <div className="space-y-6 pb-20 md:pb-12 max-w-6xl mx-auto">
       {/* Header */}
@@ -139,7 +105,7 @@ export default function AdminPortalView() {
             Admin Overview
           </h1>
           <p className="text-xs text-alpha-navy/70 mt-1">
-            Platform metrics, Real Trader bank payout queue, and 30-day win-guarantee escrows.
+            Platform metrics and Real Trader bank payout approval queue.
           </p>
         </div>
 
@@ -378,87 +344,6 @@ export default function AdminPortalView() {
                 )}
               </div>
             ))}
-          </div>
-        )}
-      </Card>
-
-      {/* Active 30-Day Escrow Subscriptions */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-alpha-navy" />
-              <span>30-Day Win-Guarantee Escrow Subscriptions ({lockedEscrows.length} Locked)</span>
-            </h2>
-            <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-              Release escrowed subscriber fees to the Real Trader or refund 100% to the Copy Trader&apos;s wallet.
-            </p>
-          </div>
-        </div>
-
-        {subsList.length === 0 ? (
-          <div className="text-center py-8 text-xs text-alpha-navy/70">
-            No subscriptions recorded on the platform yet.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {subsList.map((sub) => {
-              const isLocked =
-                sub.status === 'ACTIVE' && (!sub.escrowStatus || sub.escrowStatus === 'LOCKED');
-              return (
-                <div
-                  key={sub.id}
-                  className="p-4 rounded-xl border border-alpha-border bg-alpha-border/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-alpha-black">
-                        {sub.copierEmail} &rarr; {sub.traderName} ({sub.strategyTitle})
-                      </span>
-                      <Badge
-                        variant={
-                          sub.escrowStatus === 'RELEASED_TO_TRADER'
-                            ? 'profit'
-                            : sub.escrowStatus === 'REFUNDED_TO_COPIER'
-                            ? 'loss'
-                            : 'warning'
-                        }
-                        size="xs"
-                      >
-                        {sub.escrowStatus || 'LOCKED'}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-alpha-navy/70 font-mono-nums mt-1">
-                      Fee: <strong>${sub.monthlyPrice.toFixed(2)}</strong> (Trader Cut: $
-                      {(sub.traderPayout || sub.monthlyPrice * 0.9).toFixed(2)} / Platform: $
-                      {(sub.platformFee || sub.monthlyPrice * 0.1).toFixed(2)}) &bull; MT5 #{sub.mt5Login} &bull; Expires{' '}
-                      {new Date(sub.expiryDate).toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  {isLocked && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        isLoading={actionBusyId === sub.id}
-                        onClick={() => handleSettleEscrow(sub.id, false)}
-                      >
-                        Force Refund to Copier
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="xs"
-                        isLoading={actionBusyId === sub.id}
-                        onClick={() => handleSettleEscrow(sub.id, true)}
-                      >
-                        Release Payout to Trader
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         )}
       </Card>

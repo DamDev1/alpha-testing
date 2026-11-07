@@ -141,8 +141,12 @@ export async function GET(req: NextRequest) {
               leverage = live.leverage || leverage;
               currency = live.currency || currency;
 
-              // Save to CopierAccount
+              // Save to CopierAccount (preserve initialBalance)
               await CopierAccount.findByIdAndUpdate(acc._id, {
+                initialBalance:
+                  acc.initialBalance && acc.initialBalance > 0
+                    ? acc.initialBalance
+                    : live.balance,
                 balance: live.balance,
                 equity: live.equity,
                 marginFree: live.equity,
@@ -150,6 +154,17 @@ export async function GET(req: NextRequest) {
                 leverage,
                 lastSyncTime: new Date(),
               });
+
+              // Also update linked Subscription's currentBalance & currentEquity
+              await Subscription.updateMany(
+                { copierUserId: decoded.userId, mt5Login: String(acc.login) },
+                {
+                  $set: {
+                    currentBalance: live.balance,
+                    currentEquity: live.equity ?? live.balance,
+                  },
+                }
+              );
 
               // Save to copier_snapshots
               await snapshotCollection?.updateOne(
@@ -193,6 +208,7 @@ export async function GET(req: NextRequest) {
           accountName: acc.accountName || `Account #${acc.login}`,
           server: acc.server,
           login: acc.login,
+          initialBalance: acc.initialBalance || balance,
           balance,
           equity,
           marginFree,
@@ -311,6 +327,7 @@ export async function POST(req: NextRequest) {
       encryptedPassword: enc.encrypted,
       iv: enc.iv,
       tag: enc.tag,
+      initialBalance: liveBrokerData.balance || 0,
       balance: liveBrokerData.balance || 0,
       equity: liveBrokerData.equity || 0,
       currency: liveBrokerData.currency || 'USD',

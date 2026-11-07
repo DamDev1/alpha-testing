@@ -183,6 +183,11 @@ export async function POST(req: NextRequest) {
     let savedStrategy;
 
     if (existingStrategy) {
+      const preservedInitialBalance =
+        isSameMT5Account && existingStrategy.initialBalance && existingStrategy.initialBalance > 0
+          ? existingStrategy.initialBalance
+          : balance;
+
       existingStrategy.strategyTitle = strategyTitle;
       existingStrategy.description = description || '';
       existingStrategy.mt5Server = mt5Server;
@@ -192,6 +197,7 @@ export async function POST(req: NextRequest) {
       existingStrategy.payoutAccount = payoutAccount || '';
       existingStrategy.verifiedStatus = targetStatus;
       existingStrategy.isPublic = isPublic;
+      existingStrategy.initialBalance = preservedInitialBalance;
       existingStrategy.balance = balance;
       existingStrategy.equity = equity;
       existingStrategy.gainPercent = gainPercent;
@@ -231,6 +237,7 @@ export async function POST(req: NextRequest) {
         verifiedStatus: 'PENDING_REVIEW',
         isPublic: false,
         isFeatured: false,
+        initialBalance: balance,
         balance,
         equity,
         gainPercent,
@@ -284,6 +291,7 @@ export async function POST(req: NextRequest) {
           monthlyPrice: savedStrategy.monthlyPrice,
           verifiedStatus: savedStrategy.verifiedStatus,
           isPublic: savedStrategy.isPublic,
+          initialBalance: savedStrategy.initialBalance || savedStrategy.balance,
           balance: savedStrategy.balance,
           equity: savedStrategy.equity,
           gainPercent: savedStrategy.gainPercent,
