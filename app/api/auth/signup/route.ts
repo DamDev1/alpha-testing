@@ -19,6 +19,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (role === 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Admin accounts cannot be created via public registration.' },
+        { status: 403 }
+      );
+    }
+
     const normalizedEmail = email.toLowerCase().trim();
 
     // Check if user already exists

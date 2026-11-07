@@ -30,6 +30,10 @@ export default function DashboardPage() {
   const [currentTab, setCurrentTab] = useState<DashboardTab>('overview');
 
   useEffect(() => {
+    if (user?.role === 'ADMIN') {
+      router.replace('/admin');
+      return;
+    }
     if (currentTab === 'copier-mt5') {
       router.push('/my-mt5-accounts');
     } else if (currentTab === 'setup') {
@@ -39,7 +43,7 @@ export default function DashboardPage() {
     } else if (currentTab === 'earnings') {
       router.push('/earnings');
     }
-  }, [currentTab, router]);
+  }, [currentTab, user, router]);
 
   // Subscribe modal state
   const [selectedStrategy, setSelectedStrategy] = useState<TraderStrategy | null>(null);

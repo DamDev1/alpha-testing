@@ -44,23 +44,13 @@ export default function RealTraderDashboard({ currentTab: _currentTab = 'overvie
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-            Real Trader Portal
-          </h1>
-          <p className="text-sm text-theme-muted mt-1">
-            Welcome, {user?.name || 'Trader'}. Connect your read-only MT5 investor account, complete your 90-day verification, and withdraw subscriber payouts.
-          </p>
-        </div>
-
-        <Link
-          href="/admin"
-          className="px-3.5 py-2 rounded-xl surface-elevated border border-theme-subtle text-xs font-bold text-warning hover:text-theme-primary inline-flex items-center gap-1.5 shrink-0 transition-colors"
-        >
-          <ShieldCheck className="w-4 h-4 text-warning" />
-          <span>Admin Verification Center</span>
-        </Link>
+      <div>
+        <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+          Real Trader Portal
+        </h1>
+        <p className="text-sm text-theme-muted mt-1">
+          Welcome, {user?.name || 'Trader'}. Connect your read-only MT5 investor account, complete your 90-day verification, and withdraw subscriber payouts.
+        </p>
       </div>
 
       {/* Quick Stats Grid */}

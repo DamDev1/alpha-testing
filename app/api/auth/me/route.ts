@@ -16,6 +16,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ user: null });
     }
 
+    if (payload.role === 'ADMIN' && payload.userId === 'admin_master') {
+      return NextResponse.json({
+        user: {
+          id: 'admin_master',
+          name: payload.name || 'Platform Admin',
+          email: payload.email,
+          role: 'ADMIN',
+          walletBalance: 0,
+          escrowBalance: 0,
+          totalWithdrawn: 0,
+          notifications: [],
+        },
+      });
+    }
+
     await connectToDatabase();
     const user = await User.findById(payload.userId);
 

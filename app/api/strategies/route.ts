@@ -14,18 +14,17 @@ export async function GET(req: NextRequest) {
 
     let filter: Record<string, unknown> = { verifiedStatus: 'VERIFIED' };
 
-    if (statusParam === 'pending') {
-      filter = { verifiedStatus: 'PENDING_REVIEW' };
-    } else if (statusParam === 'all') {
-      if (user?.role === 'ADMIN') {
+    if (user?.role === 'ADMIN') {
+      if (statusParam === 'pending') {
+        filter = { verifiedStatus: 'PENDING_REVIEW' };
+      } else if (statusParam === 'all') {
         filter = {};
-      } else if (user?.userId) {
-        // Traders see all verified strategies PLUS their own unlisted (PENDING_REVIEW / REJECTED / PAUSED) strategy
-        // Admin panel also accesses status=all
-        filter = {};
-      } else {
-        filter = { verifiedStatus: 'VERIFIED' };
       }
+    } else if (user?.userId && user.role === 'TRADER') {
+      // Real Traders see verified public strategies PLUS only their own strategy (even if PENDING_REVIEW / REJECTED / PAUSED)
+      filter = {
+        $or: [{ verifiedStatus: 'VERIFIED' }, { userId: user.userId }],
+      };
     }
 
     const strategies = await Strategy.find(filter)

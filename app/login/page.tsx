@@ -18,7 +18,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace('/dashboard');
+      router.replace(user.role === 'ADMIN' ? '/admin' : '/dashboard');
     }
   }, [user, isLoading, router]);
 
@@ -39,7 +39,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push('/dashboard');
+    router.push(result.role === 'ADMIN' ? '/admin' : '/dashboard');
   };
 
   // If loading session or already authenticated, display loader while redirecting

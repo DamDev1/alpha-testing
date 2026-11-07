@@ -1,14 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
+import { verifyToken } from '@/lib/auth';
 import { dispatchNotification } from '@/lib/notifications';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
+
+function requireAdmin(req: NextRequest) {
+  const token = req.cookies.get('token')?.value;
+  if (!token) return null;
+  const user = verifyToken(token);
+  if (!user || user.role !== 'ADMIN') return null;
+  return user;
+}
 
 async function handleAdminAction(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const admin = requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json(
+        { error: 'Forbidden: Dedicated Admin login required' },
+        { status: 403 }
+      );
+    }
+
     const { id } = await context.params;
     const body = await req.json();
     const { action, rejectionReason } = body;
@@ -123,10 +140,17 @@ export async function POST(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const admin = requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json(
+        { error: 'Forbidden: Dedicated Admin login required' },
+        { status: 403 }
+      );
+    }
     const { id } = await context.params;
     await connectToDatabase();
     await Strategy.findByIdAndDelete(id);

@@ -1,19 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
-import { comparePassword, signToken } from '@/lib/auth';
+import { comparePassword, hashPassword, signToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
-    try {
-      await connectToDatabase();
-    } catch {
-      return NextResponse.json(
-        { error: 'Database is not connected. Please verify your MONGODB_URI in .env.local to access your real account.' },
-        { status: 503 }
-      );
-    }
-
     const body = await req.json();
     const { email, password } = body;
 
@@ -26,7 +17,77 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Find user including password
+    // 1. Check dedicated Admin credentials from environment variables
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@alphasync.io').toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@2026';
+
+    if (normalizedEmail === adminEmail && password === adminPassword) {
+      let adminId = 'admin_master';
+      let adminName = 'Platform Admin';
+
+      try {
+        await connectToDatabase();
+        let adminUser = await User.findOne({ email: adminEmail });
+        if (!adminUser) {
+          const passwordHash = await hashPassword(adminPassword);
+          adminUser = await User.create({
+            name: 'Platform Admin',
+            email: adminEmail,
+            password: passwordHash,
+            role: 'ADMIN',
+          });
+        } else if (adminUser.role !== 'ADMIN') {
+          adminUser.role = 'ADMIN';
+          await adminUser.save();
+        }
+        adminId = String(adminUser._id);
+        adminName = adminUser.name;
+      } catch {
+        // Allow Admin login even if MongoDB is temporarily unreachable
+      }
+
+      const token = signToken({
+        userId: adminId,
+        email: adminEmail,
+        name: adminName,
+        role: 'ADMIN',
+      });
+
+      const response = NextResponse.json({
+        success: true,
+        user: {
+          id: adminId,
+          name: adminName,
+          email: adminEmail,
+          role: 'ADMIN',
+          walletBalance: 0,
+          escrowBalance: 0,
+          totalWithdrawn: 0,
+          notifications: [],
+        },
+      });
+
+      response.cookies.set('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+
+      return response;
+    }
+
+    // 2. Standard User (COPIER / TRADER) authentication via MongoDB
+    try {
+      await connectToDatabase();
+    } catch {
+      return NextResponse.json(
+        { error: 'Database is not connected. Please verify your MONGODB_URI in .env.local to access your real account.' },
+        { status: 503 }
+      );
+    }
+
     const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user) {

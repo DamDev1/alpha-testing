@@ -44,6 +44,7 @@ export default function DashboardSidebar({
   const router = useRouter();
 
   const isTrader = user?.role === 'TRADER';
+  const isAdmin = user?.role === 'ADMIN';
 
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
@@ -56,7 +57,6 @@ export default function DashboardSidebar({
     { tab: 'subscriptions', label: 'Subscriptions & Wallet', icon: <DollarSign className="w-4.5 h-4.5" />, badge: activeSubsCount, href: '/my-subscription' },
     { tab: 'trades', label: 'Live Trades', icon: <Activity className="w-4.5 h-4.5" />, badge: activeTradesCount, href: '/live-trades' },
     { tab: 'trades', label: 'Trade History', icon: <Clock className="w-4.5 h-4.5" />, href: '/trade-history' },
-    { tab: 'overview', label: 'Verify Traders (Admin)', icon: <ShieldCheck className="w-4.5 h-4.5 text-warning" />, badge: pendingVerificationCount, href: '/admin' },
   ];
 
   const traderLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
@@ -64,10 +64,14 @@ export default function DashboardSidebar({
     { tab: 'setup', label: 'My Strategy & MT5', icon: <Settings className="w-4.5 h-4.5" />, href: '/my-strategy' },
     { tab: 'subscribers', label: 'My Subscribers', icon: <Users className="w-4.5 h-4.5" />, href: '/my-subscribers' },
     { tab: 'earnings', label: 'Earnings & Wallet', icon: <DollarSign className="w-4.5 h-4.5" />, href: '/earnings' },
-    { tab: 'overview', label: 'Verify Traders (Admin)', icon: <ShieldCheck className="w-4.5 h-4.5 text-warning" />, badge: pendingVerificationCount, href: '/admin' },
   ];
 
-  const links = isTrader ? traderLinks : copierLinks;
+  const adminLinks: { tab: DashboardTab; label: string; icon: React.ReactNode; badge?: number; href: string }[] = [
+    { tab: 'overview', label: 'Verification Center', icon: <ShieldCheck className="w-4.5 h-4.5 text-warning" />, badge: pendingVerificationCount, href: '/admin' },
+    { tab: 'browse', label: 'Public Marketplace', icon: <Users className="w-4.5 h-4.5" />, href: '/browse-traders' },
+  ];
+
+  const links = isAdmin ? adminLinks : isTrader ? traderLinks : copierLinks;
 
   const handleNav = (link: { tab: DashboardTab; href: string }) => {
     router.push(link.href);
@@ -148,46 +152,48 @@ export default function DashboardSidebar({
 
         {/* Bottom: Wallet Summary & User Profile */}
         <div className="p-3 border-t border-theme-subtle space-y-2.5">
-          <Link
-            href={isTrader ? '/earnings' : '/my-subscription'}
-            className="surface-elevated rounded-xl p-2.5 border border-theme-subtle flex items-center justify-between hover:border-[var(--profit)] transition-colors block"
-          >
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center shrink-0">
-                <Wallet className="w-3.5 h-3.5" />
+          {!isAdmin && (
+            <Link
+              href={isTrader ? '/earnings' : '/my-subscription'}
+              className="surface-elevated rounded-xl p-2.5 border border-theme-subtle flex items-center justify-between hover:border-[var(--profit)] transition-colors block"
+            >
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-profit/15 text-profit flex items-center justify-center shrink-0">
+                  <Wallet className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-theme-muted block">
+                    {isTrader ? 'Withdraw-Only Wallet' : 'Fund-Only Wallet'}
+                  </span>
+                  <span className="text-xs font-black font-mono-nums text-profit">
+                    ${walletBalance.toFixed(2)}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-theme-muted block">
-                  {isTrader ? 'Withdraw-Only Wallet' : 'Fund-Only Wallet'}
-                </span>
-                <span className="text-xs font-black font-mono-nums text-profit">
-                  ${walletBalance.toFixed(2)}
+              <div className="text-right">
+                <span className="text-[9px] uppercase font-bold text-theme-muted block">30D Escrow</span>
+                <span className="text-[11px] font-bold font-mono-nums text-cyan">
+                  ${escrowBalance.toFixed(2)}
                 </span>
               </div>
-            </div>
-            <div className="text-right">
-              <span className="text-[9px] uppercase font-bold text-theme-muted block">30D Escrow</span>
-              <span className="text-[11px] font-bold font-mono-nums text-cyan">
-                ${escrowBalance.toFixed(2)}
-              </span>
-            </div>
-          </Link>
+            </Link>
+          )}
 
           <div className="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2.5">
-            <Link href="/settings" className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity">
+            <Link href={isAdmin ? '/admin' : '/settings'} className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-xs text-black shrink-0 shadow-sm">
-                {user?.name?.slice(0, 2).toUpperCase() || (isTrader ? 'RT' : 'CT')}
+                {user?.name?.slice(0, 2).toUpperCase() || (isAdmin ? 'AD' : isTrader ? 'RT' : 'CT')}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-theme-primary truncate leading-tight">
-                  {user?.name || (isTrader ? 'Master Trader' : 'Copy Trader')}
+                  {user?.name || (isAdmin ? 'Platform Admin' : isTrader ? 'Master Trader' : 'Copy Trader')}
                 </p>
                 <Badge
-                  variant={isTrader ? 'profit' : 'cyan'}
+                  variant={isAdmin ? 'warning' : isTrader ? 'profit' : 'cyan'}
                   size="xs"
                   className="mt-0.5"
                 >
-                  {isTrader ? 'Real Trader' : 'Copy Trader'}
+                  {isAdmin ? 'System Admin' : isTrader ? 'Real Trader' : 'Copy Trader'}
                 </Badge>
               </div>
             </Link>

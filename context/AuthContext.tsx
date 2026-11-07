@@ -7,7 +7,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password?: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password?: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>;
   signup: (data: { name: string; email: string; role: UserRole; password?: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateUserMT5: (server: string, login: string, accountType: 'INVESTOR' | 'MASTER') => void;
@@ -156,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (
     email: string,
     password?: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; role?: UserRole; error?: string }> => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => {
@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
         setUser(loggedUser);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedUser));
-        return { success: true };
+        return { success: true, role: loggedUser.role };
       }
 
       return {
