@@ -645,9 +645,9 @@ export default function AdminCopierPortfolioPage() {
                     >
                       <defs>
                         <linearGradient id="copierChartFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#14213d" stopOpacity="0.22" />
+                          <stop offset="0%" stopColor="var(--color-alpha-navy)" stopOpacity="0.22" />
                           <stop offset="70%" stopColor="#fca311" stopOpacity="0.06" />
-                          <stop offset="100%" stopColor="#14213d" stopOpacity="0.0" />
+                          <stop offset="100%" stopColor="var(--color-alpha-navy)" stopOpacity="0.0" />
                         </linearGradient>
                       </defs>
 
@@ -662,7 +662,7 @@ export default function AdminCopierPortfolioPage() {
                               y1={y}
                               x2={svgW - padX}
                               y2={y}
-                              stroke="#e5e5e5"
+                              stroke="var(--color-alpha-border)"
                               strokeDasharray="4 4"
                               strokeWidth="1"
                             />
@@ -670,7 +670,8 @@ export default function AdminCopierPortfolioPage() {
                               x={svgW - padX}
                               y={y - 5}
                               textAnchor="end"
-                              className="fill-[#14213d]/50 text-[9px] font-mono"
+                              fill="var(--text-muted)"
+                              className="text-[9px] font-mono"
                             >
                               ${labelVal.toFixed(0)}
                             </text>
@@ -685,7 +686,7 @@ export default function AdminCopierPortfolioPage() {
                       <path
                         d={linePath}
                         fill="none"
-                        stroke="#14213d"
+                        stroke="var(--color-alpha-navy)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -701,8 +702,8 @@ export default function AdminCopierPortfolioPage() {
                             cx={getX(i)}
                             cy={getY(val)}
                             r={isHovered ? 5.5 : 3}
-                            fill={isHovered ? '#fca311' : '#14213d'}
-                            stroke="#ffffff"
+                            fill={isHovered ? '#fca311' : 'var(--color-alpha-navy)'}
+                            stroke="var(--color-alpha-white)"
                             strokeWidth="1.5"
                           />
                         );
@@ -761,7 +762,7 @@ export default function AdminCopierPortfolioPage() {
                             cy="55"
                             r={ringRadius}
                             fill="none"
-                            stroke="#e5e5e5"
+                            stroke="var(--color-alpha-border)"
                             strokeWidth="10"
                           />
                           <circle
@@ -769,7 +770,7 @@ export default function AdminCopierPortfolioPage() {
                             cy="55"
                             r={ringRadius}
                             fill="none"
-                            stroke="#14213d"
+                            stroke="var(--color-alpha-navy)"
                             strokeWidth="10"
                             strokeDasharray={ringCircumference}
                             strokeDashoffset={ringOffset}

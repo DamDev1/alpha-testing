@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input, Card, Badge } from '@/components/ui';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Settings,
@@ -55,6 +56,7 @@ export default function SettingsPage() {
             <span className="text-theme-muted text-xs">/</span>
             <span className="text-xs font-bold text-theme-primary">Settings</span>
           </div>
+          <ThemeToggle showLabel />
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">

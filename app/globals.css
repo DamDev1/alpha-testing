@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
-@theme inline {
-  --color-alpha-white: var(--alpha-white);
-  --color-alpha-border: var(--alpha-border);
-  --color-alpha-navy: var(--alpha-navy);
-  --color-alpha-black: var(--alpha-black);
-  --color-alpha-orange: var(--alpha-orange);
+@theme {
+  --color-alpha-white: #ffffff;
+  --color-alpha-border: #e5e5e5;
+  --color-alpha-navy: #14213d;
+  --color-alpha-black: #000000;
+  --color-alpha-orange: #fca311;
 }
 
 /* ==========================================================================
@@ -13,7 +13,13 @@
    ========================================================================== */
 
 :root {
-  /* Core Alpha Palette (Light Mode) */
+  /* Tailwind @theme variable overrides for Light Mode */
+  --color-alpha-white: #ffffff;
+  --color-alpha-border: #e5e5e5;
+  --color-alpha-navy: #14213d;
+  --color-alpha-black: #000000;
+  --color-alpha-orange: #fca311;
+
   --alpha-white: #ffffff;
   --alpha-border: #e5e5e5;
   --alpha-navy: #14213d;
@@ -64,11 +70,19 @@
 }
 
 html.dark {
-  /* Core Alpha Palette (Dark Mode) */
+  color-scheme: dark;
+
+  /* Tailwind @theme variable overrides for Dark Mode */
+  --color-alpha-white: #111827;
+  --color-alpha-border: #1e293b;
+  --color-alpha-navy: #e2e8f0;
+  --color-alpha-black: #ffffff;
+  --color-alpha-orange: #fca311;
+
   --alpha-white: #111827;
-  --alpha-border: #1f2937;
+  --alpha-border: #1e293b;
   --alpha-navy: #e2e8f0;
-  --alpha-black: #f8fafc;
+  --alpha-black: #ffffff;
   --alpha-orange: #fca311;
 
   /* Surface & Backgrounds */
@@ -78,12 +92,12 @@ html.dark {
   --bg-overlay: rgba(0, 0, 0, 0.72);
 
   /* Borders & Dividers */
-  --border-subtle: #1f2937;
+  --border-subtle: #1e293b;
   --border-medium: #334155;
   --border-focus: #fca311;
 
   /* Typography / Text Hierarchy */
-  --text-primary: #f8fafc;
+  --text-primary: #ffffff;
   --text-secondary: #e2e8f0;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
@@ -114,10 +128,22 @@ html.dark {
   --gradient-accent: linear-gradient(135deg, #fca311, #38bdf8);
 }
 
-/* Preserve contrast for buttons & badges that pair bg-alpha-navy with light text in Dark Mode */
+/* Preserve contrast for elements using bg-alpha-navy or bg-alpha-orange in Dark Mode */
+html.dark .bg-alpha-navy {
+  background-color: #1e293b;
+}
+
 html.dark .bg-alpha-navy.text-alpha-white {
   background-color: #fca311;
   color: #090d16;
+}
+
+html.dark .bg-alpha-navy .text-alpha-white {
+  color: #ffffff;
+}
+
+html.dark .bg-alpha-navy .text-alpha-white\/70 {
+  color: rgba(255, 255, 255, 0.75);
 }
 
 html.dark .bg-alpha-navy.text-alpha-orange {
@@ -126,7 +152,8 @@ html.dark .bg-alpha-navy.text-alpha-orange {
   border: 1px solid #334155;
 }
 
-html.dark .bg-alpha-orange.text-alpha-navy {
+html.dark .bg-alpha-orange.text-alpha-navy,
+html.dark .bg-alpha-orange .text-alpha-navy {
   color: #090d16;
 }
 

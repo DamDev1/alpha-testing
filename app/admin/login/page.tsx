@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input, Card, Spinner, Badge } from '@/components/ui';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 import { ArrowLeft, ShieldCheck, AlertCircle, Lock, Mail } from 'lucide-react';
 
 export default function AdminLoginPage() {
@@ -67,9 +68,12 @@ export default function AdminLoginPage() {
           Back to Home
         </Link>
 
-        <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-          Restricted Admin Access
-        </Badge>
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle showLabel />
+          <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+            Restricted Admin Access
+          </Badge>
+        </div>
       </div>
 
       <div className="max-w-md w-full mx-auto my-8">

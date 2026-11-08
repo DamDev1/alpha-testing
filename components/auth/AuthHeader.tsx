@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function AuthHeader() {
   return (
@@ -12,6 +13,7 @@ export default function AuthHeader() {
         >
           AlphaSync
         </Link>
+        <ThemeToggle showLabel />
       </div>
     </header>
   );
