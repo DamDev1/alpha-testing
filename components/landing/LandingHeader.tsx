@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { UserRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LandingBrand from './LandingBrand';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 const navigation = [
   { label: 'Explore Traders', href: '#user-types' },
@@ -34,6 +35,7 @@ export default function LandingHeader() {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <ThemeToggle />
           {isLoggedIn ? (
             <Link
               href={dashboardHref}

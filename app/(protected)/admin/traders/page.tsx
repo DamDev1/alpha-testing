@@ -334,30 +334,7 @@ export default function AdminTradersPage() {
                         <td className="py-3 text-alpha-navy">{strat.subscribersCount || 0}</td>
                         <td className="py-3 text-right font-sans">
                           <div className="inline-flex items-center gap-2">
-                            {/* <button
-                              onClick={() => toggleFeatured(strat.id)}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                                strat.isFeatured
-                                  ? 'bg-alpha-orange/25 border-alpha-orange text-alpha-black'
-                                  : 'bg-alpha-white border-alpha-border text-alpha-navy hover:bg-alpha-border/30'
-                              }`}
-                            >
-                              <Star className="w-3 h-3" />
-                              <span>{strat.isFeatured ? 'Featured' : 'Feature'}</span>
-                            </button> */}
-
-                            {/* <button
-                              onClick={() =>
-                                pauseStrategy(
-                                  strat.id,
-                                  `Drawdown circuit breaker triggered — strategy auto-paused and copiers refunded`
-                                )
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-alpha-orange/20 border border-alpha-orange text-alpha-black text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:bg-alpha-orange/30 transition-colors"
-                            >
-                              <PauseCircle className="w-3.5 h-3.5" />
-                              <span>Auto-Pause &amp; Refund</span>
-                            </button> */}
+                            
 
                             <button
                               onClick={() => deleteStrategy(strat.id)}

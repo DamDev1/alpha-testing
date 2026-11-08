@@ -1,19 +1,25 @@
 @import "tailwindcss";
 
-@theme {
-  --color-alpha-white: #ffffff;
-  --color-alpha-border: #e5e5e5;
-  --color-alpha-navy: #14213d;
-  --color-alpha-black: #000000;
-  --color-alpha-orange: #fca311;
+@theme inline {
+  --color-alpha-white: var(--alpha-white);
+  --color-alpha-border: var(--alpha-border);
+  --color-alpha-navy: var(--alpha-navy);
+  --color-alpha-black: var(--alpha-black);
+  --color-alpha-orange: var(--alpha-orange);
 }
 
 /* ==========================================================================
-   ALPHASYNC DESIGN SYSTEM — Clean Institutional Palette
-   Alpha White (#ffffff) • Alpha Navy (#14213d) • Alpha Orange (#fca311)
+   ALPHASYNC DESIGN SYSTEM — Light & Dark Institutional Palette
    ========================================================================== */
 
 :root {
+  /* Core Alpha Palette (Light Mode) */
+  --alpha-white: #ffffff;
+  --alpha-border: #e5e5e5;
+  --alpha-navy: #14213d;
+  --alpha-black: #000000;
+  --alpha-orange: #fca311;
+
   /* Surface & Backgrounds */
   --bg-base: #fafafa;
   --bg-surface: #ffffff;
@@ -57,6 +63,73 @@
   --gradient-accent: linear-gradient(135deg, #14213d, #fca311);
 }
 
+html.dark {
+  /* Core Alpha Palette (Dark Mode) */
+  --alpha-white: #111827;
+  --alpha-border: #1f2937;
+  --alpha-navy: #e2e8f0;
+  --alpha-black: #f8fafc;
+  --alpha-orange: #fca311;
+
+  /* Surface & Backgrounds */
+  --bg-base: #090d16;
+  --bg-surface: #111827;
+  --bg-elevated: #1e293b;
+  --bg-overlay: rgba(0, 0, 0, 0.72);
+
+  /* Borders & Dividers */
+  --border-subtle: #1f2937;
+  --border-medium: #334155;
+  --border-focus: #fca311;
+
+  /* Typography / Text Hierarchy */
+  --text-primary: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+
+  /* Financial & Brand Indicators */
+  --profit: #34d399;
+  --profit-tint: rgba(52, 211, 153, 0.14);
+  --profit-border: rgba(52, 211, 153, 0.3);
+
+  --cyan: #38bdf8;
+  --cyan-tint: rgba(56, 189, 248, 0.12);
+  --cyan-border: rgba(56, 189, 248, 0.28);
+
+  --loss: #f87171;
+  --loss-tint: rgba(248, 113, 113, 0.12);
+  --loss-border: rgba(248, 113, 113, 0.3);
+
+  --warning: #fbbf24;
+  --warning-tint: rgba(251, 191, 36, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.32);
+
+  /* Primary Interactive Controls */
+  --cta-bg: #fca311;
+  --cta-text: #090d16;
+  --cta-hover: #fbbf24;
+
+  /* Accent gradient */
+  --gradient-accent: linear-gradient(135deg, #fca311, #38bdf8);
+}
+
+/* Preserve contrast for buttons & badges that pair bg-alpha-navy with light text in Dark Mode */
+html.dark .bg-alpha-navy.text-alpha-white {
+  background-color: #fca311;
+  color: #090d16;
+}
+
+html.dark .bg-alpha-navy.text-alpha-orange {
+  background-color: #1e293b;
+  color: #fca311;
+  border: 1px solid #334155;
+}
+
+html.dark .bg-alpha-orange.text-alpha-navy {
+  color: #090d16;
+}
+
 /* ==========================================================================
    GLOBAL BASE STYLES
    ========================================================================== */
@@ -76,8 +149,8 @@ html {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #14213d;
-  background-color: #ffffff;
+  color: var(--text-secondary);
+  background-color: var(--bg-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -86,8 +159,8 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #ffffff;
-  color: #14213d;
+  background-color: var(--bg-base);
+  color: var(--text-secondary);
   overflow-x: hidden;
 }
 
@@ -199,7 +272,7 @@ body {
 }
 
 .surface-glass {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--bg-surface);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
@@ -289,17 +362,17 @@ body {
   border-radius: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: rgba(20, 33, 61, 0.7);
+  color: var(--text-muted);
   transition: all 0.15s ease;
 }
 
 .sidebar-link:hover {
-  color: #14213d;
-  background-color: rgba(229, 229, 229, 0.5);
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
 }
 
 .sidebar-link.active {
-  color: #ffffff;
-  background-color: #14213d;
+  color: #090d16;
+  background-color: #fca311;
   font-weight: 600;
 }

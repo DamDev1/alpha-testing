@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 import {
   ArrowLeftRight,
   BrainCircuit,
@@ -114,13 +115,16 @@ export default function DashboardSidebar({
             AlphaSync
           </span>
         </Link>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Toggle menu"
-          className="p-2 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy cursor-pointer"
-        >
-          {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Toggle menu"
+            className="p-2 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy cursor-pointer"
+          >
+            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Overlay */}
@@ -147,6 +151,7 @@ export default function DashboardSidebar({
                 AlphaSync
               </span>
             </Link>
+            <ThemeToggle />
           </div>
 
           <nav aria-label="Dashboard navigation" className="flex flex-col gap-1 p-3">
