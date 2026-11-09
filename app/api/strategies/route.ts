@@ -8,23 +8,34 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const url = new URL(req.url);
-    const statusParam = url.searchParams.get('status');
+    const statusParam = url.searchParams.get('status')?.toLowerCase().trim();
     const token = req.cookies.get('token')?.value;
-    const user = token ? verifyToken(token) : null;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+    const user = actualToken ? verifyToken(actualToken) : null;
 
     let filter: Record<string, unknown> = { verifiedStatus: 'VERIFIED' };
 
     if (user?.role === 'ADMIN') {
       if (statusParam === 'pending') {
         filter = { verifiedStatus: 'PENDING_REVIEW' };
-      } else if (statusParam === 'all') {
+      } else if (statusParam === 'verified') {
+        filter = { verifiedStatus: 'VERIFIED' };
+      } else if (statusParam === 'paused') {
+        filter = { verifiedStatus: 'PAUSED' };
+      } else if (statusParam === 'rejected') {
+        filter = { verifiedStatus: 'REJECTED' };
+      } else {
+        // 'all' or no specific filter: Admin sees all strategies across the platform
         filter = {};
       }
     } else if (user?.userId && user.role === 'TRADER') {
-      // Real Traders see verified public strategies PLUS only their own strategy (even if PENDING_REVIEW / REJECTED / PAUSED)
+      // Real Traders see verified public strategies PLUS their own strategy (even if PENDING_REVIEW / REJECTED / PAUSED)
       filter = {
         $or: [{ verifiedStatus: 'VERIFIED' }, { userId: user.userId }],
       };
+    } else {
+      filter = { verifiedStatus: 'VERIFIED' };
     }
 
     const strategies = await Strategy.find(filter)

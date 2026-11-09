@@ -5,7 +5,8 @@
 export const queryKeys = {
   strategies: {
     all: ['strategies'] as const,
-    list: (status: string = 'all') => ['strategies', 'list', status] as const,
+    list: (status: string = 'all', userRole?: string) =>
+      ['strategies', 'list', status, userRole || 'guest'] as const,
     detail: (id: string) => ['strategies', 'detail', id] as const,
     reviews: (id: string) => ['strategies', 'reviews', id] as const,
   },

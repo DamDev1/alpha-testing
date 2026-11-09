@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Subscription from '@/models/Subscription';
+import Strategy from '@/models/Strategy';
 import PayoutRequest from '@/models/PayoutRequest';
 import PlatformSettings, { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { dispatchNotification } from '@/lib/notifications';
 
 function requireAdmin(req: NextRequest) {
-  const token = req.cookies.get('token')?.value;
+  const cookieToken = req.cookies.get('token')?.value;
+  const authHeader = req.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const token = cookieToken || bearerToken;
   if (!token) return null;
   const user = verifyToken(token);
   if (!user || user.role !== 'ADMIN') return null;
@@ -27,12 +31,13 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
-    const [usersDocs, payoutDocs, subsDocs, settings] = await Promise.all([
+    const [usersDocs, payoutDocs, subsDocs, strategiesDocs, settings] = await Promise.all([
       User.find({ role: { $in: ['COPIER', 'TRADER'] } })
         .sort({ createdAt: -1 })
         .lean(),
       PayoutRequest.find({}).sort({ createdAt: -1 }).lean(),
       Subscription.find({}).sort({ createdAt: -1 }).lean(),
+      Strategy.find({}).sort({ createdAt: -1 }).lean(),
       getPlatformSettings(),
     ]);
 
@@ -89,10 +94,39 @@ export async function GET(req: NextRequest) {
       flutterwaveRef: s.flutterwaveRef,
     }));
 
+    const strategies = strategiesDocs.map((s) => ({
+      id: String(s._id),
+      userId: String(s.userId),
+      traderName: s.traderName,
+      strategyTitle: s.strategyTitle,
+      description: s.description,
+      mt5Server: s.mt5Server,
+      mt5Login: s.mt5Login,
+      monthlyPrice: s.monthlyPrice,
+      payoutBank: s.payoutBank,
+      payoutAccount: s.payoutAccount,
+      verifiedStatus: s.verifiedStatus,
+      rejectionReason: s.rejectionReason,
+      isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
+      isFeatured: Boolean(s.isFeatured),
+      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
+      initialBalance: s.initialBalance || s.balance || 0,
+      balance: s.balance || 0,
+      equity: s.equity || 0,
+      gainPercent: s.gainPercent || 0,
+      drawdownPercent: s.drawdownPercent || 0,
+      winRatePercent: s.winRatePercent || 0,
+      totalTrades: s.totalTrades || 0,
+      subscribersCount: s.subscribersCount || 0,
+      auditScorecard: s.auditScorecard || undefined,
+      lastTrade: s.lastTrade || null,
+    }));
+
     return NextResponse.json({
       users,
       payoutRequests,
       subscriptions,
+      strategies,
       settings,
     });
   } catch (error: unknown) {

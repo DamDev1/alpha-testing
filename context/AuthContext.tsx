@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '@/types';
+import { getQueryClient } from '@/lib/queryClient';
 
 interface AuthContextType {
   user: User | null;
@@ -209,6 +210,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
         setUser(loggedUser);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedUser));
+        try {
+          getQueryClient().clear();
+        } catch {
+          // ignore
+        }
         return { success: true, role: loggedUser.role };
       }
 
@@ -240,6 +246,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     localStorage.removeItem(STORAGE_KEY);
+    try {
+      getQueryClient().clear();
+    } catch {
+      // ignore
+    }
   };
 
   const updateUserMT5 = (server: string, login: string, accountType: 'INVESTOR' | 'MASTER') => {

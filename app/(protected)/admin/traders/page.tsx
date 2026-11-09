@@ -21,6 +21,7 @@ import {
   PauseCircle,
   RotateCcw,
   Star,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function AdminTradersPage() {
@@ -33,9 +34,20 @@ export default function AdminTradersPage() {
     pauseStrategy,
     toggleFeatured,
     deleteStrategy,
+    refreshData,
   } = useTrading();
 
   const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshData();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isLoading) {
@@ -43,9 +55,11 @@ export default function AdminTradersPage() {
         router.replace('/admin/login');
       } else if (user.role !== 'ADMIN') {
         router.replace('/dashboard');
+      } else {
+        refreshData();
       }
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, router, refreshData]);
 
   if (isLoading || !user || user.role !== 'ADMIN') {
     return (
@@ -78,9 +92,19 @@ export default function AdminTradersPage() {
             <span className="font-bold text-alpha-black">Real Traders</span>
           </div>
 
-          <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-            {pending.length} Pending &bull; {verified.length} Approved
-          </Badge>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="p-1.5 rounded-lg border border-alpha-border text-alpha-navy/70 hover:text-alpha-black hover:bg-alpha-border/30 transition-colors disabled:opacity-50 cursor-pointer"
+              title="Refresh Queue"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            </button>
+            <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+              {pending.length} Pending &bull; {verified.length} Approved
+            </Badge>
+          </div>
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-20">
@@ -94,6 +118,15 @@ export default function AdminTradersPage() {
                 Review 90-day MT5 Investor Password audits waiting for approval, and manage approved traders on Browse Traders.
               </p>
             </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />}
+            >
+              {isRefreshing ? 'Syncing...' : 'Refresh Queue'}
+            </Button>
           </div>
 
           {/* ── 1. PENDING TRADERS WAITING TO BE APPROVED ── */}

@@ -12,7 +12,10 @@ interface RouteContext {
 }
 
 function requireAdmin(req: NextRequest) {
-  const token = req.cookies.get('token')?.value;
+  const cookieToken = req.cookies.get('token')?.value;
+  const authHeader = req.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const token = cookieToken || bearerToken;
   if (!token) return null;
   const user = verifyToken(token);
   if (!user || user.role !== 'ADMIN') return null;

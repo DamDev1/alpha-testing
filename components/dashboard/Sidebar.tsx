@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import TraderSidebar from '@/components/trader/TraderSidebar';
+import CopierSidebar from '@/components/copier/CopierSidebar';
 import {
   ArrowLeftRight,
   BrainCircuit,
@@ -63,6 +65,14 @@ export default function DashboardSidebar({
 
   const isTrader = user?.role === 'TRADER';
   const isAdmin = user?.role === 'ADMIN';
+
+  if (isTrader) {
+    return <TraderSidebar />;
+  }
+
+  if (!isAdmin) {
+    return <CopierSidebar setCurrentTab={setCurrentTab} />;
+  }
 
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;

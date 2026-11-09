@@ -126,7 +126,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
 
   // ── ⚡ POWERED BY TANSTACK QUERY ──
   // Automatically handles background cache, deduping, and visibility-change pausing!
-  const { data: strategies = [] } = useStrategies('all');
+  const { data: strategies = [] } = useStrategies('all', user?.role);
   const { data: subscriptions = [] } = useSubscriptions(isLoggedIn);
   const { data: openPositions = [] } = useOpenPositions({
     enabled: isLoggedIn,
@@ -189,8 +189,10 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       setEscrowBalance(user.escrowBalance || 0);
       setTotalWithdrawn(user.totalWithdrawn || 0);
       syncWalletAndNotifications();
+      queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all });
     }
-  }, [user, syncWalletAndNotifications]);
+  }, [user, syncWalletAndNotifications, queryClient]);
 
   // Full manual refresh
   const refreshData = useCallback(async () => {
@@ -261,7 +263,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       // offline fallback
     }
 
-    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.map((s) =>
         s.id === strategyId ? { ...s, verifiedStatus: 'VERIFIED' as VerificationStatus, isPublic: true } : s
       )
@@ -287,7 +289,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       // offline fallback
     }
 
-    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.map((s) =>
         s.id === strategyId
           ? { ...s, verifiedStatus: 'REJECTED' as VerificationStatus, isPublic: false, rejectionReason: reason }
@@ -314,7 +316,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       // offline fallback
     }
 
-    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.map((s) =>
         s.id === strategyId
           ? { ...s, verifiedStatus: 'PAUSED' as VerificationStatus, isPublic: false, rejectionReason: pauseReason }
@@ -419,7 +421,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       // optimistic fallback
     }
 
-    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.map((s) => (s.id === strategyId ? { ...s, isFeatured: !s.isFeatured } : s))
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
@@ -435,7 +437,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       // optimistic fallback
     }
 
-    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all'), (old = []) =>
+    queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.filter((s) => s.id !== strategyId)
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });

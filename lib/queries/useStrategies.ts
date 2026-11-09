@@ -5,9 +5,9 @@ import { TraderStrategy, CopierReview } from '@/types';
 import { queryKeys } from './keys';
 
 // ── GET ALL STRATEGIES ──
-export function useStrategies(status: string = 'all') {
+export function useStrategies(status: string = 'all', userRole?: string) {
   return useQuery({
-    queryKey: queryKeys.strategies.list(status),
+    queryKey: queryKeys.strategies.list(status, userRole),
     queryFn: async (): Promise<TraderStrategy[]> => {
       const res = await fetch(`/api/strategies?status=${encodeURIComponent(status)}`);
       if (!res.ok) {
@@ -16,7 +16,7 @@ export function useStrategies(status: string = 'all') {
       const data = await res.json();
       return Array.isArray(data.strategies) ? data.strategies : [];
     },
-    staleTime: 30 * 1000, // 30s cache freshness
+    staleTime: 10 * 1000, // 10s freshness
   });
 }
 

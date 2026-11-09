@@ -9,6 +9,7 @@ import {
   PayoutRequestItem,
   PlatformSettingsConfig,
   Subscription,
+  TraderStrategy,
 } from '@/types';
 import {
   ShieldCheck,
@@ -31,6 +32,7 @@ export default function AdminPortalView() {
   const [users, setUsers] = useState<User[]>([]);
   const [payoutRequests, setPayoutRequests] = useState<PayoutRequestItem[]>([]);
   const [allSubscriptions, setAllSubscriptions] = useState<Subscription[]>([]);
+  const [adminStrategies, setAdminStrategies] = useState<TraderStrategy[]>([]);
   const [settings, setSettings] = useState<PlatformSettingsConfig>({
     platformFeePercent: 10,
     maxCopiersPerTrader: 5,
@@ -48,6 +50,7 @@ export default function AdminPortalView() {
         if (Array.isArray(data.users)) setUsers(data.users);
         if (Array.isArray(data.payoutRequests)) setPayoutRequests(data.payoutRequests);
         if (Array.isArray(data.subscriptions)) setAllSubscriptions(data.subscriptions);
+        if (Array.isArray(data.strategies)) setAdminStrategies(data.strategies);
         if (data.settings) setSettings(data.settings);
       }
     } catch {
@@ -60,9 +63,10 @@ export default function AdminPortalView() {
   }, [fetchAdminOverview]);
 
   const subsList = allSubscriptions.length > 0 ? allSubscriptions : contextSubscriptions;
+  const strategyList = adminStrategies.length > 0 ? adminStrategies : strategies;
 
-  const pendingTraders = strategies.filter((s) => s.verifiedStatus === 'PENDING_REVIEW');
-  const verifiedTraders = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
+  const pendingTraders = strategyList.filter((s) => s.verifiedStatus === 'PENDING_REVIEW');
+  const verifiedTraders = strategyList.filter((s) => s.verifiedStatus === 'VERIFIED');
   const copyTraders = users.filter((u) => u.role === 'COPIER');
   const pendingPayouts = payoutRequests.filter((p) => p.status === 'PENDING');
   const activeSubs = subsList.filter((s) => s.status === 'ACTIVE');

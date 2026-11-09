@@ -150,7 +150,7 @@ export default function MyStrategyPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-                  Master Strategy & 90-Day Verification
+                  Master Strategy
                 </h1>
                 <p className="text-xs text-theme-muted mt-0.5">
                   Connect with your Read-Only MT5 Investor Password. We audit your past 3 months of trade history before listing you publicly.
@@ -173,7 +173,7 @@ export default function MyStrategyPage() {
                 </Badge>
               ) : myStrategy ? (
                 <Badge variant="warning" icon={<Clock className="w-3.5 h-3.5" />}>
-                  Pending 90-Day Review (Unlisted)
+                  Under Review
                 </Badge>
               ) : (
                 <Badge variant="cyan" icon={<Lock className="w-3.5 h-3.5" />}>
@@ -396,7 +396,7 @@ export default function MyStrategyPage() {
                   isLoading={saving}
                   leftIcon={<Save className="w-4 h-4" />}
                 >
-                  {myStrategy ? 'Sync 90-Day History & Save Settings' : 'Connect Investor Account & Submit for 90-Day Audit'}
+                  {myStrategy ? 'Sync 90-Day History & Save Settings' : 'Create Strategy'}
                 </Button>
               </div>
             </Card>
