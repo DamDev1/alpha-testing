@@ -63,10 +63,10 @@ export default function MySubscribersPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/my-subscription"
+              href="/wallet"
               className="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-muted hover:text-theme-primary border border-theme-subtle transition-colors"
             >
-              My Subscriptions (Copying)
+              Wallet &amp; Subscriptions
             </Link>
             <Link
               href="/earnings"
@@ -203,10 +203,10 @@ export default function MySubscribersPage() {
                     <span>Configure Master Strategy</span>
                   </Link>
                   <Link
-                    href="/my-subscription"
+                    href="/wallet"
                     className="px-4 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle inline-flex items-center gap-1.5"
                   >
-                    <span>View Traders You're Copying</span>
+                    <span>View Traders You&apos;re Copying</span>
                   </Link>
                 </div>
               </Card>

@@ -51,7 +51,7 @@ const onboardingSteps = [
       'Set your copy amount, stop level, and trade limits before activating.',
     Icon: Shield,
     active: false,
-    href: '/my-subscription',
+    href: '/wallet',
   },
 ];
 
@@ -236,7 +236,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
               <Link
-                href="/my-subscription"
+                href="/wallet"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-alpha-border bg-alpha-white px-4 py-2.5 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-border/40"
               >
                 Wallet: ${walletBalance.toFixed(2)}

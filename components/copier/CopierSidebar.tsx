@@ -9,7 +9,6 @@ import ThemeToggle from '@/components/ui/ThemeToggle';
 import { DashboardTab } from '@/components/dashboard/Sidebar';
 import {
   ArrowLeftRight,
-  BrainCircuit,
   CandlestickChart,
   Grid2X2,
   History,
@@ -52,11 +51,10 @@ export default function CopierSidebar({
   const copierLinks: CopierNavLinkItem[] = [
     { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
-    { tab: 'subscriptions', label: 'My Strategies', href: '/my-subscription', icon: BrainCircuit, badge: activeSubsCount },
+    { tab: 'wallet', label: 'Wallet', href: '/wallet', icon: Wallet, badge: activeSubsCount },
     { tab: 'copier-mt5', label: 'MT5 Accounts', href: '/my-mt5-accounts', icon: Server },
     { tab: 'trades', label: 'Positions', href: '/live-trades', icon: CandlestickChart, badge: activeTradesCount },
     { tab: 'trades', label: 'Trade History', href: '/trade-history', icon: History },
-    { tab: 'subscriptions', label: 'Wallet', href: '/my-subscription', icon: Wallet },
     { tab: 'overview', label: 'Settings', href: '/settings', icon: Settings },
   ];
 
@@ -131,7 +129,7 @@ export default function CopierSidebar({
               const isActive =
                 link.href === '/dashboard'
                   ? pathname === '/dashboard' || pathname === '/copier/dashboard'
-                  : pathname.startsWith(link.href) && link.label !== 'Wallet';
+                  : pathname.startsWith(link.href);
 
               return (
                 <button
@@ -168,7 +166,7 @@ export default function CopierSidebar({
         {/* Bottom Fund-Only Copier Wallet & Profile */}
         <div className="border-t border-alpha-border p-3 space-y-2.5">
           <Link
-            href="/my-subscription"
+            href="/wallet"
             className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
           >
             <div>

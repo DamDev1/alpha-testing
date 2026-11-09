@@ -90,11 +90,11 @@ export default function BrowseTradersPage() {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/my-subscription"
+              href="/wallet"
               className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors"
             >
               <DollarSign className="w-3.5 h-3.5 text-profit" />
-              <span>My Subscriptions</span>
+              <span>Wallet &amp; Subscriptions</span>
             </Link>
           </div>
         </header>
@@ -300,7 +300,7 @@ export default function BrowseTradersPage() {
             setSelectedStrategyForSubscribe(null);
           }}
           onSuccess={() => {
-            router.push('/my-subscription');
+            router.push('/wallet');
           }}
         />
       )}

@@ -36,6 +36,7 @@ export type DashboardTab =
   | 'copier-mt5'
   | 'browse'
   | 'subscriptions'
+  | 'wallet'
   | 'trades'
   | 'setup'
   | 'earnings'
@@ -81,11 +82,10 @@ export default function DashboardSidebar({
   const copierLinks: NavLinkItem[] = [
     { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
-    { tab: 'subscriptions', label: 'My Strategies', href: '/my-subscription', icon: BrainCircuit, badge: activeSubsCount },
+    { tab: 'wallet', label: 'Wallet', href: '/wallet', icon: Wallet, badge: activeSubsCount },
     { tab: 'copier-mt5', label: 'MT5 Accounts', href: '/my-mt5-accounts', icon: Server },
     { tab: 'trades', label: 'Positions', href: '/live-trades', icon: CandlestickChart, badge: activeTradesCount },
     { tab: 'trades', label: 'Trade History', href: '/trade-history', icon: History },
-    { tab: 'subscriptions', label: 'Wallet', href: '/my-subscription', icon: Wallet },
     { tab: 'overview', label: 'Settings', href: '/settings', icon: Settings },
   ];
 
@@ -170,10 +170,9 @@ export default function DashboardSidebar({
               const isActive =
                 link.href === '/dashboard' || link.href === '/admin'
                   ? pathname === link.href
-                  : (pathname.startsWith(link.href) ||
-                      (link.href === '/admin/traders' &&
-                        pathname.startsWith('/admin/dashboard/traders'))) &&
-                    link.label !== 'Wallet';
+                  : pathname.startsWith(link.href) ||
+                    (link.href === '/admin/traders' &&
+                      pathname.startsWith('/admin/dashboard/traders'));
 
               return (
                 <button
@@ -211,7 +210,7 @@ export default function DashboardSidebar({
         <div className="border-t border-alpha-border p-3 space-y-2.5">
           {!isAdmin && (
             <Link
-              href={isTrader ? '/earnings' : '/my-subscription'}
+              href={isTrader ? '/earnings' : '/wallet'}
               className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
             >
               <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
