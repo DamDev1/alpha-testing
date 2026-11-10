@@ -7,6 +7,7 @@ export interface IPlatformSettings extends Document {
   maxCopiersPerTrader: number;
   maxAllowedDrawdownPercent: number;
   minTrades90Days: number;
+  usdToNgnRate: number;
   updatedAt: Date;
 }
 
@@ -17,6 +18,7 @@ const PlatformSettingsSchema = new Schema<IPlatformSettings>(
     maxCopiersPerTrader: { type: Number, default: 5, min: 1, max: 100 },
     maxAllowedDrawdownPercent: { type: Number, default: 30, min: 5, max: 80 },
     minTrades90Days: { type: Number, default: 20, min: 1, max: 500 },
+    usdToNgnRate: { type: Number, default: 1600, min: 100 },
   },
   { timestamps: true }
 );
@@ -35,6 +37,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
         maxCopiersPerTrader: 5,
         maxAllowedDrawdownPercent: 30,
         minTrades90Days: 20,
+        usdToNgnRate: 1600,
       });
     }
     return {
@@ -42,6 +45,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       maxCopiersPerTrader: doc.maxCopiersPerTrader,
       maxAllowedDrawdownPercent: doc.maxAllowedDrawdownPercent,
       minTrades90Days: doc.minTrades90Days,
+      usdToNgnRate: doc.usdToNgnRate || 1600,
     };
   } catch {
     return {
@@ -49,6 +53,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       maxCopiersPerTrader: 5,
       maxAllowedDrawdownPercent: 30,
       minTrades90Days: 20,
+      usdToNgnRate: 1600,
     };
   }
 }

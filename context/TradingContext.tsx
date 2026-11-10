@@ -30,7 +30,16 @@ interface TradingContextType {
   totalWithdrawn: number;
   payoutRequests: PayoutRequestItem[];
   walletHistory: WalletTransactionItem[];
-  fundCopierWallet: (amount: number) => Promise<void>;
+  fundCopierWallet: (
+    amount: number,
+    details?: {
+      paymentRef?: string;
+      currency?: string;
+      paidAmount?: number;
+      transaction_id?: string;
+      tx_ref?: string;
+    }
+  ) => Promise<void>;
   withdrawTraderEarnings: (amount?: number) => Promise<void>;
   settleSubscriptionGuaranteeCycle: (
     subscriptionId: string,
@@ -335,11 +344,20 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const fundCopierWallet = async (amount: number) => {
+  const fundCopierWallet = async (
+    amount: number,
+    details?: {
+      paymentRef?: string;
+      currency?: string;
+      paidAmount?: number;
+      transaction_id?: string;
+      tx_ref?: string;
+    }
+  ) => {
     const res = await fetch('/api/wallet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'FUND_COPIER_WALLET', amount }),
+      body: JSON.stringify({ action: 'FUND_COPIER_WALLET', amount, ...(details || {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -463,7 +481,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     const strategy = strategies.find((s) => s.id === data.strategyId);
     if (!strategy) throw new Error('Strategy not found.');
 
-    const flwRef = data.flutterwaveRef || (data.payWithWallet ? `WALLET-${Date.now()}` : `FLW-TX-${Math.floor(10000000 + Math.random() * 90000000)}`);
+    const flwRef = data.flutterwaveRef || `WALLET-${Date.now()}`;
 
     const res = await fetch('/api/subscriptions', {
       method: 'POST',
@@ -479,7 +497,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
         emergencyStopEquity: data.emergencyStopEquity,
         maxOpenTrades: data.maxOpenTrades,
         flutterwaveRef: flwRef,
-        payWithWallet: data.payWithWallet,
+        payWithWallet: true,
       }),
     });
 

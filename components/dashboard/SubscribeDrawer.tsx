@@ -1,28 +1,25 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, LotSizingMode } from '@/types';
 import { useCopierAccounts } from '@/lib/queries';
-import { Button, Input, Card, Badge } from '@/components/ui';
+import { Button } from '@/components/ui';
 import {
   X,
-  Lock,
   ArrowRight,
   Zap,
   CheckCircle2,
-  DollarSign,
   Shield,
   Sliders,
   AlertTriangle,
-  Server,
-  CreditCard,
-  Building,
-  RefreshCw,
   ChevronLeft,
   AlertCircle,
   Wallet,
+  Lock,
+  ExternalLink,
 } from 'lucide-react';
 
 interface SubscribeDrawerProps {
@@ -44,13 +41,11 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const { user } = useAuth();
   const { subscribeToStrategy, walletBalance } = useTrading();
 
-  // Wizard Step State: 1 = Payment Checkout, 2 = Drop MT5 Logins & Risk
+  // Wizard Step State: 1 = Wallet Checkout, 2 = MT5 Logins & Risk Controls
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Payment State
-  const [paying, setPaying] = useState(false);
+  // Payment State (All payments debit directly from Copy Trader Wallet)
   const [paymentTxId, setPaymentTxId] = useState('');
-  const [paidViaWallet, setPaidViaWallet] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // MT5 Credentials State (Copier's MT5 Account to receive trades)
@@ -74,20 +69,6 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const savedAccounts = accountsData?.accounts || [];
   const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
 
-  // Dynamic Flutterwave v3 checkout script injection
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const scriptId = 'flutterwave-checkout-v3-script';
-      if (!document.getElementById(scriptId)) {
-        const script = document.createElement('script');
-        script.id = scriptId;
-        script.src = 'https://checkout.flutterwave.com/v3.js';
-        script.async = true;
-        document.body.appendChild(script);
-      }
-    }
-  }, []);
-
   // Pre-fill copier MT5 accounts if available
   useEffect(() => {
     if (isOpen && savedAccounts.length > 0 && selectedAccountId === 'new') {
@@ -102,129 +83,35 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const isFullCapacity = (strategy.subscribersCount || 0) >= 5;
   const traderRevenue = (strategy.monthlyPrice * 0.9).toFixed(2);
   const platformRevenue = (strategy.monthlyPrice * 0.1).toFixed(2);
-  const hasEnoughWalletBalance = walletBalance >= strategy.monthlyPrice;
+  const hasEnoughWalletBalance = (walletBalance || 0) >= strategy.monthlyPrice;
+  const deficit = Math.max(0, strategy.monthlyPrice - (walletBalance || 0));
 
-  // Step 1A: Pay directly with Copy Trader Subscription Wallet Balance (including refunded credits!)
-  const handleWalletCheckout = () => {
+  // Step 1: Proceed with Wallet Checkout (Strictly blocked if balance is insufficient)
+  const handleProceedToMT5 = () => {
     if (isFullCapacity) {
       setErrorMsg('This strategy has reached its 5-copier maximum capacity.');
       return;
     }
     if (!hasEnoughWalletBalance) {
       setErrorMsg(
-        `Insufficient Subscription Wallet balance ($${walletBalance.toFixed(2)} available; $${strategy.monthlyPrice} required).`
+        `Insufficient Subscription Wallet balance ($${walletBalance.toFixed(2)} available; $${strategy.monthlyPrice} required). Please fund your wallet first.`
       );
       return;
     }
     setErrorMsg('');
-    setPaidViaWallet(true);
     setPaymentTxId(`WALLET-ESCROW-${Date.now()}`);
     setStep(2);
   };
 
-  // Step 1B: Trigger Flutterwave Checkout Modal
-  const handleFlutterwaveCheckout = () => {
-    if (isFullCapacity) {
-      setErrorMsg('This strategy has reached its 5-copier maximum capacity.');
+  // Step 2: Finalize MT5 Linking & Activate Subscription (Deducts from Wallet)
+  const handleCompleteSubscription = async () => {
+    if (!hasEnoughWalletBalance) {
+      setErrorMsg(
+        `Insufficient Subscription Wallet balance ($${walletBalance.toFixed(2)} available; $${strategy.monthlyPrice} required). Please fund your wallet first.`
+      );
       return;
     }
 
-    setErrorMsg('');
-    setPaidViaWallet(false);
-    setPaying(true);
-
-    const publicKey = process.env.NEXT_PUBLIC_FLUTTERWAVE_PUBLIC_KEY;
-    const txRef = `ALPHASYNC-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    if (
-      typeof window !== 'undefined' &&
-      typeof (window as any).FlutterwaveCheckout === 'function' &&
-      publicKey &&
-      publicKey.trim().length > 0
-    ) {
-      try {
-        (window as any).FlutterwaveCheckout({
-          public_key: publicKey.trim(),
-          tx_ref: txRef,
-          amount: strategy.monthlyPrice,
-          currency: 'USD',
-          payment_options: 'card, banktransfer, ussd',
-          customer: {
-            email: user?.email || 'copier@alphasync.io',
-            name: user?.name || 'AlphaSync Copier',
-          },
-          customizations: {
-            title: 'AlphaSync Copier Subscription',
-            description: `30-day copy trading access to ${strategy.strategyTitle}`,
-            logo: 'https://alphasync.io/favicon.ico',
-          },
-          callback: async function (response: any) {
-            try {
-              const verifyRes = await fetch('/api/payments/flutterwave-verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  transaction_id: response.transaction_id,
-                  tx_ref: response.tx_ref || txRef,
-                  strategyId: strategy.id,
-                }),
-              });
-
-              const verifyData = await verifyRes.json();
-              if (verifyRes.ok && verifyData.verified) {
-                setPaymentTxId(response.tx_ref || txRef);
-                setPaying(false);
-                setStep(2);
-              } else {
-                setPaying(false);
-                setErrorMsg(verifyData.error || 'Payment verification failed at gateway.');
-              }
-            } catch {
-              setPaying(false);
-              setErrorMsg('Network error verifying payment with gateway.');
-            }
-          },
-          onclose: function () {
-            setPaying(false);
-          },
-        });
-        return;
-      } catch (err) {
-        console.warn('Flutterwave modal failed, continuing to sandbox verification', err);
-      }
-    }
-
-    // Sandbox / Test fallback if Flutterwave keys are not yet added to .env.local
-    setTimeout(async () => {
-      try {
-        const verifyRes = await fetch('/api/payments/flutterwave-verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tx_ref: txRef,
-            strategyId: strategy.id,
-          }),
-        });
-
-        const verifyData = await verifyRes.json();
-        if (verifyRes.ok && verifyData.verified) {
-          setPaymentTxId(txRef);
-          setPaying(false);
-          setStep(2);
-        } else {
-          setPaying(false);
-          setErrorMsg(verifyData.error || 'Failed to authorize test payment.');
-        }
-      } catch {
-        setPaymentTxId(txRef);
-        setPaying(false);
-        setStep(2);
-      }
-    }, 1200);
-  };
-
-  // Step 2: Finalize MT5 Linking & Activate Subscription
-  const handleCompleteSubscription = async () => {
     if (!server.trim() || !login.trim() || !password.trim()) {
       setErrorMsg('Please enter your MT5 Broker Server, Login ID, and Master Password.');
       return;
@@ -246,8 +133,8 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
         lotMultiplier: lotMultiplier,
         emergencyStopEquity: enableEquityStop ? emergencyEquityStop : undefined,
         maxOpenTrades: maxOpenTrades,
-        flutterwaveRef: paymentTxId || `FLW-${Date.now()}`,
-        payWithWallet: paidViaWallet,
+        flutterwaveRef: paymentTxId || `WALLET-SUB-${Date.now()}`,
+        payWithWallet: true,
       });
 
       setLinking(false);
@@ -313,7 +200,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                 {step > 1 ? <CheckCircle2 className="w-3.5 h-3.5" /> : '1'}
               </span>
               <span className={step === 1 ? 'text-theme-primary font-bold' : 'text-theme-muted'}>
-                1. Flutterwave Checkout
+                1. Wallet Checkout
               </span>
             </div>
 
@@ -341,9 +228,9 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
               <CheckCircle2 className="w-8 h-8 text-profit" />
             </div>
             <div>
-              <h3 className="text-base font-black text-theme-primary">Payment & MT5 Sync Complete!</h3>
+              <h3 className="text-base font-black text-theme-primary">Subscription Activated!</h3>
               <p className="text-xs text-theme-muted mt-1 max-w-sm mx-auto">
-                Your account is now copying trades from <strong>{strategy.traderName}</strong>. The Cloud VPS will mirror all executions in real-time.
+                Deducted <strong>${strategy.monthlyPrice}.00</strong> from your Subscription Wallet. Your account is now mirroring trades from <strong>{strategy.traderName}</strong>.
               </p>
               {paymentTxId && (
                 <span className="inline-block mt-3 px-3 py-1 rounded-lg surface-elevated font-mono-nums text-[11px] text-theme-muted">
@@ -354,7 +241,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
           </div>
         ) : (
           <>
-            {/* ── STEP 1: PAYMENT CHECKOUT ── */}
+            {/* ── STEP 1: WALLET CHECKOUT ── */}
             {step === 1 && (
               <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
                 
@@ -378,8 +265,13 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                 {/* Order Summary Card */}
                 <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
-                    <span className="text-theme-muted">Strategy</span>
+                    <span className="text-theme-muted">Selected Strategy</span>
                     <span className="font-bold text-theme-primary">{strategy.strategyTitle}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
+                    <span className="text-theme-muted">Trader</span>
+                    <span className="text-theme-primary font-semibold">{strategy.traderName}</span>
                   </div>
 
                   <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
@@ -388,89 +280,103 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   </div>
 
                   <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
-                    <span className="text-theme-muted">Revenue Split Breakdown</span>
+                    <span className="text-theme-muted">Revenue Split</span>
                     <span className="text-theme-muted font-mono-nums text-[11px]">
                       90% Trader (${traderRevenue}) • 10% Platform (${platformRevenue})
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs uppercase font-bold text-theme-primary">Total Locked in 30D Escrow</span>
+                    <span className="text-xs uppercase font-bold text-theme-primary">Monthly Subscription Fee</span>
                     <span className="text-2xl font-black font-mono-nums text-profit">
                       ${strategy.monthlyPrice}.00
                     </span>
                   </div>
                 </div>
 
-                {/* Copy Trader Subscription Wallet Option */}
-                <div className="p-4 rounded-2xl surface-elevated border border-profit/30 bg-gradient-to-r from-profit/10 to-transparent space-y-2.5">
+                {/* Subscription Wallet Status Card */}
+                <div
+                  className={`p-4 rounded-2xl surface-elevated border space-y-3 ${
+                    hasEnoughWalletBalance
+                      ? 'border-profit/30 bg-gradient-to-r from-profit/10 to-transparent'
+                      : 'border-loss/30 bg-gradient-to-r from-loss/10 to-transparent'
+                  }`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-profit" />
+                      <Wallet className={`w-4 h-4 ${hasEnoughWalletBalance ? 'text-profit' : 'text-loss'}`} />
                       <span className="text-xs font-bold text-theme-primary">
                         Your Subscription Wallet Balance
                       </span>
                     </div>
-                    <span className="text-sm font-black font-mono-nums text-profit">
-                      ${walletBalance.toFixed(2)}
+                    <span
+                      className={`text-base font-black font-mono-nums ${
+                        hasEnoughWalletBalance ? 'text-profit' : 'text-loss'
+                      }`}
+                    >
+                      ${(walletBalance || 0).toFixed(2)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-theme-muted leading-relaxed">
-                    <strong>1-Month Win-Guarantee:</strong> Your fee is held in 30-day escrow. If <strong>{strategy.traderName}</strong> does not win in the next 1 month, 100% of this fee is refunded to your Subscription Wallet so you can subscribe to another verified trader.
-                  </p>
-                  {hasEnoughWalletBalance && (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      onClick={handleWalletCheckout}
-                      disabled={isFullCapacity}
-                      icon={<Wallet className="w-4 h-4" />}
-                      className="w-full mt-1"
-                    >
-                      Pay ${strategy.monthlyPrice} from Subscription Wallet
-                    </Button>
+
+                  {hasEnoughWalletBalance ? (
+                    <div className="space-y-2 pt-1 border-t border-theme-subtle">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-theme-muted">Fee to Deduct from Wallet:</span>
+                        <span className="font-mono-nums font-bold text-loss">-${strategy.monthlyPrice}.00</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-theme-muted">Wallet Balance After Payment:</span>
+                        <span className="font-mono-nums font-bold text-profit">
+                          ${((walletBalance || 0) - strategy.monthlyPrice).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl surface-card text-[11px] text-theme-muted flex items-start gap-2 mt-2">
+                        <Shield className="w-4 h-4 text-profit shrink-0 mt-0.5" />
+                        <span>
+                          <strong>30-Day Win-Guarantee:</strong> Fee is held in escrow. If {strategy.traderName} does not win within 30 days, 100% of this fee is refunded to your wallet.
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 pt-1 border-t border-theme-subtle">
+                      <div className="p-3 rounded-xl badge-loss flex items-start gap-2.5 text-xs">
+                        <AlertTriangle className="w-4 h-4 text-loss shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-bold text-loss">Insufficient Wallet Balance</p>
+                          <p className="text-[11px] text-theme-muted leading-relaxed">
+                            You need <strong>${strategy.monthlyPrice}.00</strong> to subscribe, but your wallet only has <strong>${(walletBalance || 0).toFixed(2)}</strong> (Short by <strong>${deficit.toFixed(2)}</strong>). You cannot subscribe until your wallet is funded.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Direct navigation to Wallet page */}
+                      <Link
+                        href="/wallet"
+                        onClick={handleCloseModal}
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl badge-profit font-bold text-xs hover:opacity-90 transition-opacity"
+                      >
+                        <Wallet className="w-4 h-4" />
+                        <span>Go to Wallet to Fund Account</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
                   )}
                 </div>
 
-                {/* Flutterwave Payment Badge */}
-                <div className="p-4 rounded-2xl surface-elevated border border-[#f5a623]/30 bg-gradient-to-r from-[#f5a623]/10 to-transparent space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="w-5 h-5 text-[#f5a623]" />
-                      <span className="text-sm font-bold text-theme-primary">
-                        Flutterwave Payment Gateway
-                      </span>
-                    </div>
-                    <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-[#f5a623]/20 text-[#f5a623] font-black">
-                      Verified
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-theme-muted leading-relaxed">
-                    Supports <strong>Debit/Credit Cards (Visa, Mastercard, Verve)</strong>, <strong>Bank Transfers</strong>, <strong>Apple Pay / Google Pay</strong>, and <strong>USSD</strong>. Transactions are 256-bit encrypted.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl surface-elevated text-[11px] text-theme-muted flex items-start gap-2">
-                  <Shield className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-                  <span>
-                    Zero installation needed. Immediately after completing payment, Step 2 allows you to connect your MT5 account logins to begin copying trades instantly.
-                  </span>
-                </div>
-
-                {/* Flutterwave Payment Button */}
+                {/* Action Button: Disabled if insufficient balance or full capacity */}
                 <div className="pt-2">
                   <Button
                     type="button"
-                    variant={hasEnoughWalletBalance ? 'secondary' : 'primary'}
+                    variant="primary"
                     size="lg"
-                    onClick={handleFlutterwaveCheckout}
-                    disabled={paying || isFullCapacity}
-                    isLoading={paying}
-                    icon={!paying ? <Lock className="w-4 h-4" /> : undefined}
-                    className="w-full"
+                    onClick={handleProceedToMT5}
+                    disabled={!hasEnoughWalletBalance || isFullCapacity}
+                    icon={hasEnoughWalletBalance ? <ArrowRight className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                    className={`w-full ${!hasEnoughWalletBalance ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
-                    Pay ${strategy.monthlyPrice} with Flutterwave
+                    {hasEnoughWalletBalance
+                      ? `Proceed to Connect MT5 (Deduct $${strategy.monthlyPrice}.00 from Wallet)`
+                      : `Cannot Subscribe — Insufficient Balance ($${(walletBalance || 0).toFixed(2)} / $${strategy.monthlyPrice}.00)`}
                   </Button>
                 </div>
               </div>
@@ -480,11 +386,11 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
             {step === 2 && (
               <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
                 
-                {/* Payment Confirmation Pill */}
+                {/* Wallet Payment Authorized Pill */}
                 <div className="p-3 rounded-xl badge-profit flex items-center justify-between text-xs font-semibold">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-profit" />
-                    <span>Flutterwave Payment Confirmed (${strategy.monthlyPrice}/mo)</span>
+                    <span>Wallet Payment Authorized: ${strategy.monthlyPrice}.00</span>
                   </div>
                   <span className="font-mono-nums text-[10px] opacity-80">{paymentTxId}</span>
                 </div>
@@ -498,7 +404,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
                 <div className="text-left">
                   <h3 className="text-sm font-bold text-theme-primary">
-                    Drop Your MT5 Copier Account Logins
+                    Connect Copier MT5 Account
                   </h3>
                   <p className="text-xs text-theme-muted mt-0.5">
                     Trades from <strong>{strategy.traderName}</strong> will execute directly on this MT5 account.
@@ -746,12 +652,12 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     variant="primary"
                     size="md"
                     onClick={handleCompleteSubscription}
-                    disabled={linking || !server.trim() || !login.trim() || !password.trim()}
+                    disabled={linking || !hasEnoughWalletBalance || !server.trim() || !login.trim() || !password.trim()}
                     isLoading={linking}
                     icon={!linking ? <Zap className="w-3.5 h-3.5" /> : undefined}
                     className="flex-1"
                   >
-                    Complete Link & Start Copying
+                    Confirm & Start Copying (${strategy.monthlyPrice}.00 from Wallet)
                   </Button>
                 </div>
 

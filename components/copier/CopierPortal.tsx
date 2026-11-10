@@ -20,6 +20,7 @@ import {
   AlertCircle,
   Bell,
   CheckCircle2,
+  Compass,
   Info,
   Link2,
   X,
@@ -61,13 +62,13 @@ export default function CopierPortal() {
       <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen flex flex-col">
         {/* Top Header Bar */}
         <header className="sticky top-14 lg:top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-alpha-border bg-alpha-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-semibold tracking-tight text-alpha-black">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               Copy Trader Overview
             </h1>
-            <span className="hidden h-4 w-px bg-alpha-border sm:block" />
-            <span className="hidden sm:inline-flex rounded-full bg-alpha-border/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-alpha-navy">
-              Automated Trade Replication
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Automated Replication
             </span>
           </div>
 
@@ -76,23 +77,31 @@ export default function CopierPortal() {
               type="button"
               onClick={() => setIsNotificationOpen(true)}
               aria-label="View notifications"
-              className="relative flex size-9 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/50 cursor-pointer"
+              className="relative flex size-9 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer shadow-xs"
             >
               <Bell aria-hidden="true" className="size-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-alpha-orange px-1 text-[10px] font-bold text-alpha-navy">
+                <span className="absolute -right-1 -top-1 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-alpha-orange px-1 text-[10px] font-bold text-alpha-navy shadow-xs">
                   {unreadCount}
                 </span>
               )}
             </button>
 
-            {accounts.length === 0 && (
+            {accounts.length === 0 ? (
               <Link
                 href="/my-mt5-accounts"
-                className="flex h-9 items-center gap-2 rounded-lg bg-alpha-orange px-3 text-xs font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 sm:px-4"
+                className="flex h-9 items-center gap-2 rounded-lg bg-alpha-orange px-3.5 text-xs font-bold text-alpha-navy transition hover:bg-alpha-orange/90 shadow-xs sm:px-4"
               >
                 <Link2 aria-hidden="true" className="size-4" />
                 <span>Connect MT5</span>
+              </Link>
+            ) : (
+              <Link
+                href="/browse-traders"
+                className="flex h-9 items-center gap-2 rounded-lg bg-alpha-navy text-alpha-white px-3.5 text-xs font-bold transition hover:bg-slate-800 shadow-xs sm:px-4"
+              >
+                <Compass aria-hidden="true" className="size-4" />
+                <span>Marketplace</span>
               </Link>
             )}
           </div>

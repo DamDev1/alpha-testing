@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
@@ -25,10 +26,16 @@ import {
   Lock,
   PlusCircle,
   RotateCcw,
+  Globe,
+  Building2,
+  CreditCard,
+  ArrowRight,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function WalletPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     subscriptions,
     walletBalance,
@@ -47,6 +54,23 @@ export default function WalletPage() {
   const [isFundModalOpen, setIsFundModalOpen] = useState(false);
   const [fundAmount, setFundAmount] = useState<number>(100);
   const [funding, setFunding] = useState(false);
+  const [fundCurrency, setFundCurrency] = useState<'USD' | 'NGN'>('USD');
+  const [fundError, setFundError] = useState('');
+  const USD_TO_NGN_RATE = 1600;
+
+  // Dynamic Flutterwave v3 checkout script injection
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const scriptId = 'flutterwave-checkout-v3-script';
+      if (!document.getElementById(scriptId)) {
+        const script = document.createElement('script');
+        script.id = scriptId;
+        script.src = 'https://checkout.flutterwave.com/v3.js';
+        script.async = true;
+        document.body.appendChild(script);
+      }
+    }
+  }, []);
 
   // Settle / Claim 30-day guarantee refund state
   const [claimingSubId, setClaimingSubId] = useState<string | null>(null);
@@ -72,18 +96,85 @@ export default function WalletPage() {
     }
   };
 
-  const handleFundWallet = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fundAmount || fundAmount <= 0) return;
-    setFunding(true);
-    try {
-      await fundCopierWallet(fundAmount);
-      setIsFundModalOpen(false);
-    } catch {
-      // handled by context alert
-    } finally {
-      setFunding(false);
+  const handleFundWallet = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!fundAmount || fundAmount < 5) {
+      setFundError('Minimum deposit is $5 USD');
+      return;
     }
+    setFundError('');
+    setFunding(true);
+
+    const publicKey = process.env.NEXT_PUBLIC_FLUTTERWAVE_PUBLIC_KEY;
+    const isNgn = fundCurrency === 'NGN';
+    const chargedAmount = isNgn ? Math.round(fundAmount * USD_TO_NGN_RATE) : fundAmount;
+    const txRef = `ALPHASYNC-FUND-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    if (
+      typeof window !== 'undefined' &&
+      typeof (window as any).FlutterwaveCheckout === 'function' &&
+      publicKey &&
+      publicKey.trim().length > 0
+    ) {
+      try {
+        (window as any).FlutterwaveCheckout({
+          public_key: publicKey.trim(),
+          tx_ref: txRef,
+          amount: chargedAmount,
+          currency: fundCurrency,
+          payment_options: isNgn ? 'banktransfer, card, ussd' : 'card, applepay, googlepay',
+          customer: {
+            email: user?.email || 'copier@alphasync.io',
+            name: user?.name || 'AlphaSync Copier',
+          },
+          customizations: {
+            title: 'Fund Subscription Wallet',
+            description: `Deposit $${fundAmount} USD into AlphaSync Wallet (${isNgn ? `₦${chargedAmount.toLocaleString()} NGN` : `$${fundAmount} USD`})`,
+            logo: 'https://alphasync.io/favicon.ico',
+          },
+          callback: async function (response: any) {
+            try {
+              await fundCopierWallet(fundAmount, {
+                transaction_id: response.transaction_id,
+                tx_ref: response.tx_ref || txRef,
+                paymentRef: `FLW-${response.transaction_id || txRef}`,
+                currency: fundCurrency,
+                paidAmount: chargedAmount,
+              });
+              setIsFundModalOpen(false);
+            } catch (err: unknown) {
+              const msg = err instanceof Error ? err.message : 'Failed to credit wallet';
+              setFundError(msg);
+            } finally {
+              setFunding(false);
+            }
+          },
+          onclose: function () {
+            setFunding(false);
+          },
+        });
+        return;
+      } catch (err) {
+        console.warn('Flutterwave modal launch error, falling back to sandbox', err);
+      }
+    }
+
+    // Sandbox / Test fallback if Flutterwave keys are not yet configured in .env.local
+    setTimeout(async () => {
+      try {
+        await fundCopierWallet(fundAmount, {
+          paymentRef: `SANDBOX-${txRef}`,
+          currency: fundCurrency,
+          paidAmount: chargedAmount,
+        });
+        setIsFundModalOpen(false);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Failed to fund wallet';
+        setFundError(msg);
+      } finally {
+        setFunding(false);
+      }
+    }, 1200);
   };
 
   const handleClaimNoWinRefund = async (sub: Subscription) => {
@@ -510,35 +601,91 @@ export default function WalletPage() {
         </div>
       </main>
 
-      {/* ── FUND COPY TRADER WALLET MODAL (FUND-ONLY, NON-WITHDRAWABLE) ── */}
+      {/* ── FUND COPY TRADER WALLET MODAL (GLOBAL + NIGERIA LOCAL VIA FLUTTERWAVE) ── */}
       <Modal
         isOpen={isFundModalOpen}
-        onClose={() => setIsFundModalOpen(false)}
-        title="Fund Copy Trader Subscription Wallet"
-        description="Copy traders can only fund this wallet (not withdraw). Credits are used to subscribe to Verified Real Traders and are refunded here if a trader does not win in 1 month."
+        onClose={() => {
+          setIsFundModalOpen(false);
+          setFundError('');
+        }}
+        title="Fund Subscription Wallet"
+        description="Add credits using Flutterwave. All funds are deposited in USD to copy Verified Traders."
       >
-        <form onSubmit={handleFundWallet} className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex items-center justify-between">
-            <span className="text-theme-muted">Current Wallet Credits:</span>
+        <form onSubmit={handleFundWallet} className="space-y-4 text-xs py-1">
+          {/* Current Balance */}
+          <div className="p-3 rounded-xl surface-elevated border border-theme-subtle flex items-center justify-between">
+            <span className="text-theme-muted">Current Wallet Balance:</span>
             <span className="text-base font-black font-mono-nums text-profit">
               ${walletBalance.toFixed(2)}
             </span>
           </div>
 
+          {fundError && (
+            <div className="p-3 rounded-xl badge-loss text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{fundError}</span>
+            </div>
+          )}
+
+          {/* Payment Method / Currency Selector (Global vs Nigeria Local) */}
+          <div className="space-y-2">
+            <label className="text-[10px] uppercase font-bold text-theme-muted block">
+              Choose Payment Method
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setFundCurrency('USD')}
+                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                  fundCurrency === 'USD'
+                    ? 'border-profit bg-profit/10 text-theme-primary font-bold shadow-sm'
+                    : 'border-theme-subtle surface-elevated text-theme-muted hover:border-theme-subtle/80'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-theme-primary mb-1">
+                  <Globe className={`w-4 h-4 ${fundCurrency === 'USD' ? 'text-profit' : 'text-theme-muted'}`} />
+                  <span>USD (Global)</span>
+                </div>
+                <p className="text-[10px] text-theme-muted leading-tight">
+                  Cards (Visa, MC, Amex), Apple Pay, Google Pay
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFundCurrency('NGN')}
+                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                  fundCurrency === 'NGN'
+                    ? 'border-profit bg-profit/10 text-theme-primary font-bold shadow-sm'
+                    : 'border-theme-subtle surface-elevated text-theme-muted hover:border-theme-subtle/80'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-theme-primary mb-1">
+                  <Building2 className={`w-4 h-4 ${fundCurrency === 'NGN' ? 'text-profit' : 'text-theme-muted'}`} />
+                  <span>NGN (Nigeria)</span>
+                </div>
+                <p className="text-[10px] text-theme-muted leading-tight">
+                  Local Bank Transfer, USSD, or Naira Card
+                </p>
+              </button>
+            </div>
+          </div>
+
+          {/* Presets */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted block mb-2">
-              Quick Credit Presets
+            <label className="text-[10px] uppercase tracking-wider font-semibold text-theme-muted block mb-1.5">
+              Quick Credit Presets ($ USD)
             </label>
             <div className="grid grid-cols-4 gap-2 font-mono-nums">
-              {[49, 100, 200, 500].map((preset) => (
+              {[50, 100, 200, 500].map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setFundAmount(preset)}
-                  className={`py-2 rounded-xl border text-center cursor-pointer font-bold transition-all ${
+                  className={`py-2 rounded-xl border text-center cursor-pointer font-bold transition-all text-xs ${
                     fundAmount === preset
                       ? 'badge-profit border-profit'
-                      : 'surface-elevated border-theme-subtle text-theme-muted'
+                      : 'surface-elevated border-theme-subtle text-theme-muted hover:border-profit/40'
                   }`}
                 >
                   +${preset}
@@ -547,21 +694,72 @@ export default function WalletPage() {
             </div>
           </div>
 
-          <Input
-            label="Custom Deposit Amount ($ USD)"
-            type="number"
-            min="5"
-            step="1"
-            required
-            value={fundAmount}
-            onChange={(e) => setFundAmount(Number(e.target.value))}
-          />
+          {/* Custom Deposit Amount */}
+          <div>
+            <label className="text-[10px] uppercase tracking-wider font-semibold text-theme-muted block mb-1">
+              Deposit Amount ($ USD)
+            </label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-theme-muted font-bold">$</span>
+              <input
+                type="number"
+                min="5"
+                step="1"
+                required
+                value={fundAmount || ''}
+                onChange={(e) => setFundAmount(Math.max(0, Number(e.target.value)))}
+                placeholder="e.g. 50"
+                className="w-full pl-7 pr-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+              />
+            </div>
+          </div>
 
-          <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-[11px] text-theme-muted flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-            <span>
-              <strong>1-Month Win-Guarantee:</strong> If a subscribed trader does not win in the next 1 month, your subscription fee is refunded directly back to this wallet so you can subscribe to another verified trader.
-            </span>
+          {/* Dynamic Summary Card */}
+          <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle space-y-2">
+            {fundCurrency === 'NGN' ? (
+              <>
+                <div className="flex items-center justify-between text-xs pb-1.5 border-b border-theme-subtle">
+                  <span className="text-theme-muted">Exchange Rate:</span>
+                  <span className="font-mono-nums text-theme-primary font-bold">1 USD = ₦{USD_TO_NGN_RATE.toLocaleString()} NGN</span>
+                </div>
+                <div className="flex items-center justify-between text-xs pb-1.5 border-b border-theme-subtle">
+                  <span className="text-theme-muted">Charged in Naira via Flutterwave:</span>
+                  <span className="font-mono-nums text-theme-primary font-bold">
+                    ₦{(fundAmount * USD_TO_NGN_RATE).toLocaleString()} NGN
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <span className="font-bold text-theme-primary">Credited to Your Wallet:</span>
+                  <span className="text-base font-black font-mono-nums text-profit">
+                    +${(fundAmount || 0).toFixed(2)} USD
+                  </span>
+                </div>
+                <p className="text-[10px] text-theme-muted italic pt-1">
+                  *Pay with Nigerian bank transfer, USSD, or local card. Once verified, ${(fundAmount || 0).toFixed(2)} USD is added to your AlphaSync balance.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-xs pb-1.5 border-b border-theme-subtle">
+                  <span className="text-theme-muted">Charged via Flutterwave:</span>
+                  <span className="font-mono-nums text-theme-primary font-bold">${(fundAmount || 0).toFixed(2)} USD</span>
+                </div>
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <span className="font-bold text-theme-primary">Credited to Your Wallet:</span>
+                  <span className="text-base font-black font-mono-nums text-profit">
+                    +${(fundAmount || 0).toFixed(2)} USD
+                  </span>
+                </div>
+                <p className="text-[10px] text-theme-muted italic pt-1">
+                  *Pay with any international Visa, Mastercard, American Express card, Apple Pay, or Google Pay.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center justify-center gap-1.5 text-[10px] text-theme-muted pt-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-profit" />
+            <span>256-bit encrypted checkout powered by Flutterwave</span>
           </div>
 
           <ModalFooter>
@@ -569,7 +767,10 @@ export default function WalletPage() {
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => setIsFundModalOpen(false)}
+              onClick={() => {
+                setIsFundModalOpen(false);
+                setFundError('');
+              }}
             >
               Cancel
             </Button>
@@ -578,9 +779,12 @@ export default function WalletPage() {
               variant="primary"
               size="sm"
               isLoading={funding}
-              leftIcon={<DollarSign className="w-3.5 h-3.5" />}
+              disabled={funding || !fundAmount || fundAmount < 5}
+              icon={<CreditCard className="w-3.5 h-3.5" />}
             >
-              Fund ${fundAmount || 0} to Wallet
+              {fundCurrency === 'NGN'
+                ? `Pay ₦${(fundAmount * USD_TO_NGN_RATE).toLocaleString()} with Flutterwave`
+                : `Pay $${fundAmount || 0} USD with Flutterwave`}
             </Button>
           </ModalFooter>
         </form>

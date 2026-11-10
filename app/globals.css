@@ -44,13 +44,13 @@
   --text-dim: rgba(20, 33, 61, 0.5);
 
   /* Financial & Brand Indicators */
-  --profit: #14213d;
-  --profit-tint: rgba(252, 163, 17, 0.18);
-  --profit-border: rgba(20, 33, 61, 0.2);
+  --profit: #059669;
+  --profit-tint: rgba(16, 185, 129, 0.12);
+  --profit-border: rgba(16, 185, 129, 0.25);
 
-  --cyan: #14213d;
-  --cyan-tint: rgba(20, 33, 61, 0.08);
-  --cyan-border: rgba(20, 33, 61, 0.2);
+  --cyan: #0284c7;
+  --cyan-tint: rgba(2, 132, 199, 0.10);
+  --cyan-border: rgba(2, 132, 199, 0.25);
 
   --loss: #dc2626;
   --loss-tint: rgba(220, 38, 38, 0.08);

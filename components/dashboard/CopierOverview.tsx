@@ -4,7 +4,9 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowDownRight,
   ArrowRight,
+  ArrowUpRight,
   CandlestickChart,
   Check,
   Compass,
@@ -12,14 +14,18 @@ import {
   RefreshCw,
   Search,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  TrendingUp,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { useCopierAccounts } from '@/lib/queries';
 import { TraderStrategy } from '@/types';
+import { Badge } from '@/components/ui';
 
 interface CopierOverviewProps {
   onNavigate: (tab: 'browse' | 'subscriptions' | 'trades' | 'copier-mt5') => void;
@@ -30,7 +36,7 @@ const onboardingSteps = [
     step: '01',
     title: 'Connect your MT5 account',
     description:
-      'Link your broker trading account so copied trades can run in your account.',
+      'Link your broker trading terminal so copied trades execute directly in your account.',
     Icon: Link2,
     active: true,
     href: '/my-mt5-accounts',
@@ -39,7 +45,7 @@ const onboardingSteps = [
     step: '02',
     title: 'Discover verified strategies',
     description:
-      'Compare master traders by return, drawdown, and risk profile.',
+      'Explore 90-day audited Real Traders by audited return, drawdown, and win rate.',
     Icon: Compass,
     active: false,
     href: '/browse-traders',
@@ -48,31 +54,12 @@ const onboardingSteps = [
     step: '03',
     title: 'Start copying with control',
     description:
-      'Set your copy amount, stop level, and trade limits before activating.',
-    Icon: Shield,
+      'Set custom lot sizing, emergency equity floor, and mirror trades with 30-Day Win-Guarantee protection.',
+    Icon: ShieldCheck,
     active: false,
     href: '/wallet',
   },
 ];
-
-function MetricCard({
-  children,
-  className = '',
-  id,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  id?: string;
-}) {
-  return (
-    <section
-      id={id}
-      className={`flex flex-col justify-between rounded-xl border border-alpha-border bg-alpha-white p-6 ${className}`}
-    >
-      {children}
-    </section>
-  );
-}
 
 function StrategyCard({
   strategy,
@@ -83,63 +70,72 @@ function StrategyCard({
 }) {
   const initials = strategy.traderName.slice(0, 2).toUpperCase();
   const isLowDd = (strategy.drawdownPercent || 0) <= 10;
+  const gain = strategy.gainPercent || 0;
 
   return (
-    <article className="flex flex-col rounded-xl border border-alpha-border bg-alpha-white p-5 transition-colors hover:border-alpha-navy">
+    <article className="flex flex-col rounded-2xl border border-alpha-border bg-alpha-white p-5 shadow-xs transition-all hover:border-slate-400 dark:hover:border-slate-600">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-alpha-border bg-alpha-border/50 text-sm font-bold text-alpha-navy">
+          <div className="size-11 shrink-0 rounded-xl bg-alpha-navy text-alpha-white flex items-center justify-center font-bold text-sm shadow-xs">
             {initials}
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-semibold text-alpha-black">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 {strategy.strategyTitle}
               </h3>
               <span
                 aria-label="Verified strategy"
-                className="inline-flex size-4 items-center justify-center rounded-full bg-alpha-navy text-alpha-white"
+                className="inline-flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white"
+                title="Verified 90-day MT5 audit"
               >
                 <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
               </span>
             </div>
-            <p className="text-xs text-alpha-navy/70">by {strategy.traderName}</p>
+            <p className="text-xs text-slate-500">by {strategy.traderName}</p>
           </div>
         </div>
-        <span className="rounded border border-alpha-border bg-alpha-border/50 px-2 py-0.5 text-[10px] font-semibold uppercase text-alpha-navy">
+
+        <Badge variant={isLowDd ? 'profit' : 'warning'} size="xs">
           {isLowDd ? 'Conservative' : 'Active'}
-        </span>
+        </Badge>
       </div>
 
-      <div className="my-2 grid grid-cols-3 gap-2 rounded-lg border border-alpha-border bg-alpha-border/25 p-3">
+      <div className="my-2 grid grid-cols-3 gap-2 rounded-xl border border-alpha-border bg-alpha-border/20 p-3 font-mono-nums">
         <div>
-          <span className="block text-[10px] text-alpha-navy/70">Return</span>
-          <span className="text-sm font-bold text-alpha-navy">
-            +{(strategy.gainPercent || 0).toFixed(1)}%
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+            90D Return
+          </span>
+          <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+            {gain >= 0 ? `+${gain.toFixed(1)}%` : `${gain.toFixed(1)}%`}
           </span>
         </div>
         <div className="border-x border-alpha-border px-2">
-          <span className="block text-[10px] text-alpha-navy/70">Drawdown</span>
-          <span className="text-sm font-semibold text-alpha-black">
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+            Drawdown
+          </span>
+          <span className="text-sm font-bold text-slate-900 dark:text-white">
             {(strategy.drawdownPercent || 0).toFixed(1)}%
           </span>
         </div>
         <div className="pl-1">
-          <span className="block text-[10px] text-alpha-navy/70">Win Rate</span>
-          <span className="text-sm font-semibold text-alpha-black">
-            {(strategy.winRatePercent || 0).toFixed(1)}%
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+            Win Rate
+          </span>
+          <span className="text-sm font-bold text-slate-900 dark:text-white">
+            {(strategy.winRatePercent || 0).toFixed(0)}%
           </span>
         </div>
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-alpha-border pt-3">
-        <span className="text-xs font-semibold text-alpha-navy">
-          ${strategy.monthlyPrice}/mo · {strategy.subscribersCount || 0} copiers
+        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-mono-nums">
+          ${strategy.monthlyPrice}/mo &bull; {strategy.subscribersCount || 0} copiers
         </span>
         <button
           type="button"
           onClick={() => onView(strategy.id)}
-          className="rounded-lg bg-alpha-navy px-4 py-1.5 text-xs font-medium text-alpha-white transition-colors hover:bg-alpha-black cursor-pointer"
+          className="rounded-lg bg-alpha-navy px-3.5 py-1.5 text-xs font-bold text-alpha-white transition hover:bg-slate-800 cursor-pointer shadow-xs"
         >
           View Strategy
         </button>
@@ -156,7 +152,6 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
     subscriptions,
     openPositions,
     walletBalance,
-    escrowBalance,
     refreshPositions,
   } = useTrading();
   const { data: accountsData } = useCopierAccounts();
@@ -170,6 +165,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
 
   const [search, setSearch] = useState('');
   const [buyOnly, setBuyOnly] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState('');
 
   const filteredStrategies = useMemo(() => {
@@ -201,70 +197,79 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
   );
   const hasConnectedMT5 = accounts.length > 0 || activeSubs.length > 0;
 
+  const handleRefreshTrades = async () => {
+    setRefreshing(true);
+    try {
+      await refreshPositions();
+      setUpdatedAt(new Date().toLocaleTimeString());
+    } finally {
+      setTimeout(() => setRefreshing(false), 400);
+    }
+  };
+
   if (!hasConnectedMT5) {
     return (
-      <div className="flex flex-col gap-6">
-        {/* Welcome & Onboarding */}
+      <div className="flex flex-col gap-6 animate-fade-in font-sans">
+        {/* Welcome & Onboarding Hero Card */}
         <section
           aria-labelledby="welcome-heading"
-          className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-7"
+          className="rounded-2xl border border-alpha-border bg-alpha-white p-6 sm:p-7 shadow-xs"
         >
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-alpha-border bg-alpha-border/35 px-3 py-1">
-                <span className="size-2 rounded-full bg-alpha-orange" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy">
-                  Copier account ready
+            <div className="max-w-2xl space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-alpha-border bg-alpha-border/30 px-3 py-1 text-xs">
+                <span className="size-2 rounded-full bg-alpha-orange animate-pulse" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  Copier Workspace Ready
                 </span>
               </div>
               <h1
                 id="welcome-heading"
-                className="text-2xl font-semibold tracking-tight text-alpha-black sm:text-3xl"
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
               >
-                Welcome, {user?.name?.split(' ')[0] || 'Trader'}. Connect your MT5 account to start copying.
+                Welcome, {user?.name?.split(' ')[0] || 'Trader'}. Automated Trade Replication.
               </h1>
-              <p className="mt-2 text-sm leading-relaxed text-alpha-navy/70">
-                Your capital stays with your broker. Connect your MT5 trading account, fund your subscription wallet, or explore verified strategies first.
+              <p className="text-xs sm:text-sm leading-relaxed text-slate-500">
+                Your capital stays securely in your broker MT5 terminal. Connect your MT5 account, fund your subscription wallet, and mirror audited strategies with 30-Day Win-Guarantee protection.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link
                 href="/my-mt5-accounts"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-alpha-orange px-5 py-2.5 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-alpha-orange px-5 py-2.5 text-xs font-bold text-alpha-navy hover:bg-alpha-orange/90 transition-colors shadow-xs"
               >
-                Connect MT5 Account
+                <span>Connect MT5 Account</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
               <Link
                 href="/wallet"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-alpha-border bg-alpha-white px-4 py-2.5 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-border/40"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-alpha-border bg-alpha-white px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-alpha-border/30 transition-colors shadow-xs"
               >
-                Wallet: ${walletBalance.toFixed(2)}
+                <Wallet className="size-3.5 text-amber-500" />
+                <span className="font-mono-nums">Wallet: ${walletBalance.toFixed(2)}</span>
               </Link>
             </div>
           </div>
 
+          {/* 3 Step Guidance Cards */}
           <div className="mt-6 grid grid-cols-1 gap-3 border-t border-alpha-border pt-6 md:grid-cols-3">
             {onboardingSteps.map(({ active, description, href, Icon, step, title }) => (
               <Link
                 key={step}
                 href={href}
-                className={`rounded-xl border p-4 transition-colors hover:border-alpha-navy ${
-                  active
-                    ? 'border-alpha-navy bg-alpha-white'
-                    : 'border-alpha-border bg-alpha-white/80'
-                }`}
+                className="group rounded-xl border border-alpha-border bg-alpha-white p-4.5 transition-all hover:border-slate-400 shadow-xs"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-alpha-border/60 text-alpha-navy">
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-alpha-border/40 text-alpha-navy dark:text-slate-200 group-hover:bg-alpha-navy group-hover:text-alpha-white transition-colors">
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/60">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     Step {step}
                   </span>
                 </div>
-                <h2 className="text-sm font-semibold text-alpha-black">{title}</h2>
-                <p className="mt-1 text-xs leading-relaxed text-alpha-navy/70">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
                   {description}
                 </p>
               </Link>
@@ -272,54 +277,64 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
           </div>
         </section>
 
-        {/* Empty Account Overview */}
+        {/* 2 Quick KPI Metric Cards */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
+          <Link
+            href="/wallet"
+            className="rounded-xl border border-alpha-border bg-alpha-white p-5 shadow-xs hover:border-slate-400 transition-colors"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/65">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Subscription Wallet
               </span>
-              <Wallet aria-hidden="true" className="size-4 text-alpha-navy/55" />
+              <div className="size-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                <Wallet aria-hidden="true" className="size-4" />
+              </div>
             </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-alpha-navy">
+            <p className="mt-2 text-3xl font-bold font-mono-nums text-slate-900 dark:text-white">
               ${walletBalance.toFixed(2)}
             </p>
-            <p className="mt-1 text-xs text-alpha-navy/65">
-              Fund-only · Refunded to your wallet if trader doesn&apos;t win
+            <p className="mt-1 text-xs text-slate-500">
+              Fund-only &bull; 100% refunded to your wallet if trader doesn&apos;t win in 1 month
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
+          <Link
+            href="/browse-traders"
+            className="rounded-xl border border-alpha-border bg-alpha-white p-5 shadow-xs hover:border-slate-400 transition-colors"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/65">
-                Active Strategies
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Active Mirroring Strategies
               </span>
-              <Sparkles aria-hidden="true" className="size-4 text-alpha-navy/55" />
+              <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <Sparkles aria-hidden="true" className="size-4" />
+              </div>
             </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-alpha-navy">
-              {activeSubs.length}
+            <p className="mt-2 text-3xl font-bold font-mono-nums text-slate-900 dark:text-white">
+              {activeSubs.length} <span className="text-sm font-normal text-slate-500 font-sans">Active</span>
             </p>
-            <p className="mt-1 text-xs text-alpha-navy/65">
-              Choose a verified master trader when you are ready
+            <p className="mt-1 text-xs text-slate-500">
+              Explore 90-day audited Real Traders on the marketplace
             </p>
-          </div>
+          </Link>
         </div>
 
-        {/* Verified Strategies Marketplace */}
+        {/* Verified Strategies Marketplace Section */}
         <section id="strategies" className="flex flex-col gap-4">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-base font-semibold tracking-tight text-alpha-black">
+              <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 Verified Strategies to Explore
               </h2>
-              <p className="text-xs text-alpha-navy/70">
-                90-day audited MT5 master traders available on the marketplace
+              <p className="text-xs text-slate-500">
+                90-day audited MT5 master traders ready for automated copying
               </p>
             </div>
             <div className="relative w-full sm:w-64">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-alpha-navy/60"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="search"
@@ -327,7 +342,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search strategies..."
                 aria-label="Search strategies"
-                className="h-9 w-full rounded-lg border border-alpha-border bg-alpha-white pl-9 pr-3 text-xs text-alpha-black placeholder:text-alpha-navy/60 focus:border-alpha-navy focus:outline-none"
+                className="h-9 w-full rounded-xl border border-alpha-border bg-alpha-white pl-9 pr-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-alpha-navy focus:outline-none"
               />
             </div>
           </div>
@@ -343,37 +358,37 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-alpha-border bg-alpha-white p-8 text-center">
-              <p className="text-sm font-semibold text-alpha-black">
-                No verified strategies yet
+            <div className="rounded-xl border border-alpha-border bg-alpha-white p-8 text-center shadow-xs">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                No verified strategies matching your query
               </p>
-              <p className="mt-1 text-xs text-alpha-navy/70">
-                Strategies will appear here once master traders pass the 90-day MT5 audit and admin verification.
+              <p className="mt-1 text-xs text-slate-500">
+                Try clearing your search keyword.
               </p>
             </div>
           )}
         </section>
 
-        {/* Empty Positions */}
+        {/* Empty Positions Callout */}
         <section
           id="positions"
           aria-labelledby="empty-positions-title"
-          className="rounded-xl border border-alpha-border bg-alpha-white p-6 text-center sm:p-8"
+          className="rounded-2xl border border-alpha-border bg-alpha-white p-6 sm:p-8 text-center shadow-xs"
         >
-          <div className="mx-auto flex size-11 items-center justify-center rounded-xl bg-alpha-border/50 text-alpha-navy">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-alpha-border/40 text-alpha-navy dark:text-slate-200">
             <CandlestickChart aria-hidden="true" className="size-5" />
           </div>
-          <h2 id="empty-positions-title" className="mt-3 text-base font-semibold text-alpha-black">
+          <h2 id="empty-positions-title" className="mt-3 text-base font-bold text-slate-900 dark:text-white">
             No copied positions yet
           </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-alpha-navy/70">
-            Once your MT5 account is connected and you start copying a strategy, live positions and P&amp;L will appear here.
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+            Once your MT5 account is connected and you activate a strategy, live positions and floating P&amp;L stream directly into this dashboard.
           </p>
           <Link
             href="/my-mt5-accounts"
-            className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-alpha-navy px-4 py-2 text-xs font-semibold text-alpha-white transition-colors hover:bg-alpha-black"
+            className="mt-4 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-alpha-navy px-4 py-2 text-xs font-bold text-alpha-white hover:bg-slate-800 transition-colors shadow-xs"
           >
-            Connect MT5 Account
+            <span>Connect MT5 Terminal</span>
             <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         </section>
@@ -381,149 +396,141 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
     );
   }
 
+  // Active connected view
   return (
-    <div className="flex flex-col gap-6">
-      {/* Top 3 Metric Cards */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <MetricCard className="xl:col-span-5">
-          <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-6 animate-fade-in font-sans">
+      {/* ── TOP 3 UNIFIED METRIC CARDS ── */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* Card 1: Total Equity & Floating PnL */}
+        <div className="xl:col-span-5 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+          <div>
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Total MT5 Equity
               </span>
-              <Wallet aria-hidden="true" className="size-5 text-alpha-navy/50" />
+              <div className="size-8 rounded-lg bg-alpha-border/40 text-alpha-navy dark:text-slate-200 flex items-center justify-center">
+                <Wallet aria-hidden="true" className="size-4" />
+              </div>
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight text-alpha-navy">
+            <div className="mt-2 flex items-baseline gap-2 font-mono-nums">
+              <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                 ${totalAccountEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <span className="text-xs text-alpha-navy/70">USD</span>
+              <span className="text-xs font-sans text-slate-500">USD</span>
             </div>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-alpha-border pt-5">
-            <div className="flex flex-col">
-              <span className="text-xs text-alpha-navy/70">Floating P&amp;L</span>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                <span className="text-sm font-semibold text-alpha-navy">
-                  {totalFloatingPnL >= 0
-                    ? `+$${totalFloatingPnL.toFixed(2)}`
-                    : `-$${Math.abs(totalFloatingPnL).toFixed(2)}`}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs text-alpha-navy/70">Subscription Wallet</span>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                <span className="text-sm font-semibold text-alpha-navy">
-                  ${walletBalance.toFixed(2)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </MetricCard>
 
-        <MetricCard className="xl:col-span-4">
-          <div className="flex flex-col gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-alpha-border pt-4 font-mono-nums">
+            <div>
+              <span className="text-xs text-slate-500 font-sans block">Floating Unrealized P&amp;L</span>
+              <span
+                className={`text-sm font-bold mt-0.5 block ${
+                  totalFloatingPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'
+                }`}
+              >
+                {totalFloatingPnL >= 0
+                  ? `+$${totalFloatingPnL.toFixed(2)}`
+                  : `-$${Math.abs(totalFloatingPnL).toFixed(2)}`}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500 font-sans block">Subscription Wallet</span>
+              <Link
+                href="/wallet"
+                className="text-sm font-bold text-slate-900 dark:text-white hover:underline mt-0.5 block"
+              >
+                ${walletBalance.toFixed(2)}
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Portfolio Deployment */}
+        <div className="xl:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Portfolio Deployment
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-alpha-border px-2 py-0.5 text-[10px] font-semibold text-alpha-navy">
-                <span className="size-1.5 rounded-full bg-alpha-orange" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Synchronized
               </span>
             </div>
             <div>
-              <div className="text-base font-semibold text-alpha-black">
+              <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                 {activeSubs.length} Active {activeSubs.length === 1 ? 'Strategy' : 'Strategies'}
               </div>
-              <p className="mt-0.5 text-xs text-alpha-navy/70">
-                Connected MT5 Accounts:{' '}
-                <strong className="font-semibold text-alpha-black">
-                  {accounts.length}
-                </strong>
+              <p className="mt-1 text-xs text-slate-500">
+                Connected Terminals: <strong className="font-semibold text-slate-800 dark:text-slate-200">{accounts.length} MT5</strong>
               </p>
             </div>
           </div>
-          <div className="flex flex-col gap-2 pt-4">
-            <div className="flex items-center justify-between text-xs text-alpha-navy/70">
-              <span>30-Day Win-Guarantee</span>
-              <span className="font-semibold text-alpha-black">Active</span>
-            </div>
-            <Link
-              href="/my-mt5-accounts"
-              className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-alpha-navy transition-colors hover:text-alpha-orange"
-            >
-              Manage MT5 Accounts
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </div>
-        </MetricCard>
 
-        <MetricCard id="risk" className="xl:col-span-3">
-          <div className="flex flex-col gap-3">
+          <div className="mt-5 border-t border-alpha-border pt-4 flex items-center justify-between text-xs">
+            <span className="text-slate-500">30-Day Win-Guarantee:</span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">Active Protection</span>
+          </div>
+        </div>
+
+        {/* Card 3: Safety Shield */}
+        <div className="xl:col-span-3 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Safety Shield
               </span>
-              <Shield aria-hidden="true" className="size-5 text-alpha-navy" />
+              <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <Shield aria-hidden="true" className="size-4" />
+              </div>
             </div>
             <div>
-              <div className="text-sm font-semibold text-alpha-black">
-                Risk Protection Active
+              <div className="text-base font-bold text-slate-900 dark:text-white mt-1">
+                Drawdown Floor Active
               </div>
-              <span className="text-xs text-alpha-navy/70">
-                Automated protective drawdown
-              </span>
+              <p className="text-xs text-slate-500 mt-0.5">Automated safety circuit breaker</p>
             </div>
           </div>
-          <div className="flex flex-col gap-2 border-t border-alpha-border pt-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-alpha-navy/70">Emergency Stop</span>
-              <span className="font-semibold text-alpha-black">
+
+          <div className="mt-5 border-t border-alpha-border pt-4 flex flex-col gap-1.5 text-xs font-mono-nums">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 font-sans">Emergency Floor:</span>
+              <span className="font-bold text-slate-900 dark:text-white">
                 ${activeSubs[0]?.emergencyStopEquity || 500}.00
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-alpha-navy/70">Open Trades</span>
-              <span className="font-semibold text-alpha-black">
-                {openPositions.length} Active
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 font-sans">Open Positions:</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {openPositions.length} Live
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('subscriptions')}
-              className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-alpha-navy transition-colors hover:text-alpha-orange cursor-pointer"
-            >
-              Manage Risk
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </button>
           </div>
-        </MetricCard>
+        </div>
       </div>
 
-      {/* Verified Strategies Section */}
+      {/* ── VERIFIED MARKETPLACE STRATEGIES ── */}
       <section id="strategies" className="flex flex-col gap-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-alpha-black">
+            <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
               Verified Marketplace Strategies
             </h2>
-            <p className="text-xs text-alpha-navy/70">
+            <p className="text-xs text-slate-500">
               Audited MT5 master traders available for automated copying
             </p>
           </div>
           <Link
             href="/browse-traders"
-            className="inline-flex items-center gap-1 text-sm font-medium text-alpha-black transition-colors hover:text-alpha-orange"
+            className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-white hover:text-alpha-orange transition-colors"
           >
-            Explore Marketplace
-            <ArrowRight aria-hidden="true" className="size-4" />
+            <span>Explore All Traders</span>
+            <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         </div>
 
         {verifiedStrategies.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {verifiedStrategies.slice(0, 6).map((strategy) => (
               <StrategyCard
                 key={strategy.id}
@@ -533,56 +540,56 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-alpha-border bg-alpha-white p-8 text-center">
-            <p className="text-sm font-semibold text-alpha-black">
+          <div className="rounded-xl border border-alpha-border bg-alpha-white p-8 text-center shadow-xs">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
               No verified strategies published yet
             </p>
-            <p className="mt-1 text-xs text-alpha-navy/70">
-              Verified master traders will appear here as soon as they complete the 90-day MT5 audit.
+            <p className="mt-1 text-xs text-slate-500">
+              Verified master traders will appear here as soon as they complete their 90-day MT5 audit.
             </p>
           </div>
         )}
       </section>
 
-      {/* Open Positions Table */}
+      {/* ── OPEN POSITIONS TABLE ── */}
       <section
         id="positions"
         aria-labelledby="positions-title"
-        className="mb-4 flex flex-col overflow-hidden rounded-xl border border-alpha-border bg-alpha-white"
+        className="mb-4 flex flex-col overflow-hidden rounded-2xl border border-alpha-border bg-alpha-white shadow-xs"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-alpha-border px-4 py-4 sm:px-6">
+        <div className="flex items-center justify-between gap-3 border-b border-alpha-border px-5 py-4">
           <div className="flex items-center gap-2">
-            <h2 id="positions-title" className="text-base font-semibold text-alpha-black">
-              Open Positions
+            <h2 id="positions-title" className="text-base font-bold text-slate-900 dark:text-white">
+              Open Mirrored Positions
             </h2>
-            <span className="rounded-full bg-alpha-border px-2 py-0.5 text-[10px] font-semibold text-alpha-navy/70">
+            <span className="rounded-full bg-alpha-border/60 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-300">
               {visiblePositions.length} Live
             </span>
           </div>
+
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-pressed={buyOnly}
               onClick={() => setBuyOnly((current) => !current)}
-              className={`inline-flex items-center gap-1 text-xs transition-colors cursor-pointer ${
-                buyOnly ? 'font-semibold text-alpha-navy' : 'text-alpha-navy/70 hover:text-alpha-navy'
+              className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
+                buyOnly ? 'text-alpha-navy dark:text-white' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <SlidersHorizontal aria-hidden="true" className="size-4" />
-              {buyOnly ? 'Show all' : 'Buy only'}
+              <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+              <span>{buyOnly ? 'Show All' : 'Buy Only'}</span>
             </button>
+
             <button
               type="button"
               aria-label="Refresh open positions"
-              onClick={async () => {
-                await refreshPositions();
-                setUpdatedAt(new Date().toLocaleTimeString());
-              }}
-              className="inline-flex items-center gap-1 text-xs text-alpha-navy/70 transition-colors hover:text-alpha-navy cursor-pointer"
+              onClick={handleRefreshTrades}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer disabled:opacity-50"
               title={updatedAt ? `Refreshed at ${updatedAt}` : undefined}
             >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Refresh
+              <RefreshCw aria-hidden="true" className={`size-3.5 ${refreshing ? 'animate-spin text-slate-700' : ''}`} />
+              <span>{refreshing ? 'Syncing...' : 'Refresh'}</span>
             </button>
           </div>
         </div>
@@ -590,84 +597,83 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
         {visiblePositions.length > 0 ? (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] border-collapse text-left">
+              <table className="w-full min-w-[750px] border-collapse text-left text-xs font-mono-nums">
                 <thead>
-                  <tr className="border-b border-alpha-border bg-alpha-border/30">
-                    {[
-                      'Symbol',
-                      'Strategy',
-                      'Direction',
-                      'Lots',
-                      'Open Price',
-                      'Current Price',
-                      'Unrealized P/L',
-                    ].map((heading, index) => (
-                      <th
-                        key={heading}
-                        scope="col"
-                        className={`px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/70 ${
-                          index > 2 ? 'text-right' : ''
-                        }`}
-                      >
-                        {heading}
-                      </th>
-                    ))}
+                  <tr className="border-b border-alpha-border bg-alpha-border/20 text-slate-500 text-[10px] uppercase font-sans tracking-wider">
+                    <th scope="col" className="px-5 py-3">Symbol</th>
+                    <th scope="col" className="px-5 py-3">Strategy</th>
+                    <th scope="col" className="px-5 py-3">Side</th>
+                    <th scope="col" className="px-5 py-3 text-right">Volume</th>
+                    <th scope="col" className="px-5 py-3 text-right">Open Price</th>
+                    <th scope="col" className="px-5 py-3 text-right">Current Price</th>
+                    <th scope="col" className="px-5 py-3 text-right">Unrealized P/L</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-alpha-border">
-                  {visiblePositions.map((position) => (
-                    <tr
-                      key={position.id || position.ticket}
-                      className="transition-colors hover:bg-alpha-border/20"
-                    >
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <span className="flex size-7 items-center justify-center rounded bg-alpha-border text-[10px] font-semibold text-alpha-navy">
-                            {position.symbol.slice(0, 2).toUpperCase()}
-                          </span>
-                          <span className="text-sm font-semibold text-alpha-black">
+                  {visiblePositions.map((position) => {
+                    const isBuy = position.type === 'BUY';
+                    const pnl = position.floatingProfit || 0;
+                    return (
+                      <tr
+                        key={position.id || position.ticket}
+                        className="transition-colors hover:bg-alpha-border/20"
+                      >
+                        <td className="px-5 py-3.5 font-sans">
+                          <span className="font-bold text-slate-900 dark:text-white">
                             {position.symbol}
                           </span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-sm text-alpha-black">
-                        {position.traderName || 'Copied Strategy'}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            position.type === 'SELL'
-                              ? 'bg-alpha-border text-alpha-navy'
-                              : 'bg-alpha-orange/30 text-alpha-navy'
-                          }`}
-                        >
-                          {position.type}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-right text-sm text-alpha-black">
-                        {position.lots}
-                      </td>
-                      <td className="px-5 py-4 text-right text-sm text-alpha-navy/70">
-                        {position.openPrice}
-                      </td>
-                      <td className="px-5 py-4 text-right text-sm font-medium text-alpha-black">
-                        {position.currentPrice}
-                      </td>
-                      <td className="px-5 py-4 text-right text-sm font-semibold text-alpha-navy">
-                        {position.floatingProfit >= 0
-                          ? `+$${position.floatingProfit.toFixed(2)}`
-                          : `-$${Math.abs(position.floatingProfit).toFixed(2)}`}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-5 py-3.5 font-sans font-medium text-slate-800 dark:text-slate-200">
+                          {position.traderName || 'Copied Strategy'}
+                        </td>
+                        <td className="px-5 py-3.5 font-sans">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                              isBuy
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            }`}
+                          >
+                            {isBuy ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+                            {position.type}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-slate-800 dark:text-slate-200">
+                          {position.lots} Lots
+                        </td>
+                        <td className="px-5 py-3.5 text-right text-slate-500">
+                          {position.openPrice}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-slate-900 dark:text-white">
+                          {position.currentPrice}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-sm">
+                          <span
+                            className={
+                              pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'
+                            }
+                          >
+                            {pnl >= 0 ? `+$${pnl.toFixed(2)}` : `-$${Math.abs(pnl).toFixed(2)}`}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-col justify-between gap-1 border-t border-alpha-border bg-alpha-border/20 px-4 py-3 text-xs text-alpha-navy/70 sm:flex-row sm:px-6">
-              <span>Execution mode: Direct STP/ECN mirror</span>
-              <span>
+
+            <div className="flex flex-col justify-between gap-1 border-t border-alpha-border bg-alpha-border/15 px-5 py-3 text-xs text-slate-500 sm:flex-row sm:items-center">
+              <span>Execution Engine: Direct STP/ECN Terminal Mirror</span>
+              <span className="font-mono-nums">
                 Aggregated Net Open P/L:{' '}
-                <strong className="font-semibold text-alpha-navy">
+                <strong
+                  className={`font-bold ${
+                    totalFloatingPnL >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600'
+                  }`}
+                >
                   {totalFloatingPnL >= 0
                     ? `+$${totalFloatingPnL.toFixed(2)}`
                     : `-$${Math.abs(totalFloatingPnL).toFixed(2)}`}
@@ -676,12 +682,12 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
             </div>
           </>
         ) : (
-          <div className="p-8 text-center">
-            <p className="text-sm font-semibold text-alpha-black">
-              No open positions right now
+          <div className="p-8 text-center text-xs text-slate-500">
+            <p className="font-bold text-slate-900 dark:text-white">
+              No open mirrored positions
             </p>
-            <p className="mt-1 text-xs text-alpha-navy/70">
-              Live trades will stream here automatically when your subscribed master traders open positions.
+            <p className="mt-1">
+              Live trades will appear here automatically when your subscribed master traders open positions.
             </p>
           </div>
         )}

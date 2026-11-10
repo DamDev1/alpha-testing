@@ -75,6 +75,7 @@ export interface PlatformSettingsConfig {
   maxCopiersPerTrader: number;
   maxAllowedDrawdownPercent: number;
   minTrades90Days: number;
+  usdToNgnRate?: number;
 }
 
 export interface ClosedTrade {

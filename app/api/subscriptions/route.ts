@@ -210,23 +210,21 @@ export async function POST(req: NextRequest) {
     const platformFee = Number((monthlyPrice * feeRatio).toFixed(2));
     const traderPayout = Number((monthlyPrice - platformFee).toFixed(2));
 
-    // Check and process Copy Trader Wallet if paying with wallet balance
+    // Subscriptions are strictly funded from the Copy Trader's Wallet balance
     const copierUser = await User.findById(user.userId);
     if (!copierUser) {
       return NextResponse.json({ error: 'User account not found' }, { status: 404 });
     }
 
-    if (payWithWallet) {
-      if ((copierUser.walletBalance || 0) < monthlyPrice) {
-        return NextResponse.json(
-          {
-            error: `Insufficient Subscription Wallet balance ($${(copierUser.walletBalance || 0).toFixed(2)} available; $${monthlyPrice.toFixed(2)} required). Please fund your wallet first.`,
-          },
-          { status: 400 }
-        );
-      }
-      copierUser.walletBalance = Number(((copierUser.walletBalance || 0) - monthlyPrice).toFixed(2));
+    if ((copierUser.walletBalance || 0) < monthlyPrice) {
+      return NextResponse.json(
+        {
+          error: `Insufficient Subscription Wallet balance ($${(copierUser.walletBalance || 0).toFixed(2)} available; $${monthlyPrice.toFixed(2)} required). Please fund your wallet first.`,
+        },
+        { status: 400 }
+      );
     }
+    copierUser.walletBalance = Number(((copierUser.walletBalance || 0) - monthlyPrice).toFixed(2));
 
     const startDate = new Date();
     const expiryDate = new Date();
@@ -290,23 +288,21 @@ export async function POST(req: NextRequest) {
       cycleNetProfit: 0,
       startDate,
       expiryDate,
-      flutterwaveRef: flutterwaveRef || (payWithWallet ? `WALLET-SUB-${Date.now()}` : `FLW-SUB-${Date.now()}`),
+      flutterwaveRef: flutterwaveRef || `WALLET-SUB-${Date.now()}`,
     });
 
-    // Record Copy Trader Wallet Debit if paid via Wallet
-    if (payWithWallet) {
-      await WalletTransaction.create({
-        userId: String(user.userId),
-        userRole: 'COPIER',
-        type: 'SUBSCRIPTION_PAYMENT',
-        direction: 'DEBIT',
-        amount: monthlyPrice,
-        balanceAfter: copierUser.walletBalance || 0,
-        description: `Subscribed to ${strategy.traderName} (${strategy.strategyTitle})`,
-        reference: `SUB-PAY-${String(subscription._id)}`,
-        status: 'COMPLETED',
-      });
-    }
+    // Record Copy Trader Wallet Debit
+    await WalletTransaction.create({
+      userId: String(user.userId),
+      userRole: 'COPIER',
+      type: 'SUBSCRIPTION_PAYMENT',
+      direction: 'DEBIT',
+      amount: monthlyPrice,
+      balanceAfter: copierUser.walletBalance || 0,
+      description: `Subscribed to ${strategy.traderName} (${strategy.strategyTitle})`,
+      reference: `SUB-PAY-${String(subscription._id)}`,
+      status: 'COMPLETED',
+    });
 
     // Record Real Trader Wallet Earning Credit
     if (strategy.userId) {

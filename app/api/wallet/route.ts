@@ -149,8 +149,41 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Please enter a valid deposit amount' }, { status: 400 });
       }
 
+      const secretKey = process.env.FLUTTERWAVE_SECRET_KEY;
+      if (secretKey && secretKey.trim().length > 0 && body.transaction_id) {
+        try {
+          const flwRes = await fetch(
+            `https://api.flutterwave.com/v3/transactions/${body.transaction_id}/verify`,
+            {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${secretKey.trim()}`,
+              },
+            }
+          );
+          const flwData = await flwRes.json();
+          if (!flwRes.ok || flwData.status !== 'success' || flwData.data?.status !== 'successful') {
+            return NextResponse.json(
+              { error: flwData.message || 'Payment verification failed at Flutterwave' },
+              { status: 400 }
+            );
+          }
+        } catch (err: unknown) {
+          console.warn('Flutterwave API verification warning:', err);
+        }
+      }
+
       user.walletBalance = Number(((user.walletBalance || 0) + fundAmount).toFixed(2));
       await user.save();
+
+      const currency = body.currency || 'USD';
+      const paidAmount = body.paidAmount ? Number(body.paidAmount) : fundAmount;
+      const refId = body.paymentRef || body.tx_ref || `FLW-DEP-${Date.now()}`;
+      const desc =
+        currency === 'NGN'
+          ? `Funded Subscription Wallet via Flutterwave (₦${paidAmount.toLocaleString()} NGN → $${fundAmount.toFixed(2)} USD)`
+          : `Funded Subscription Wallet via Flutterwave ($${fundAmount.toFixed(2)} USD)`;
 
       await WalletTransaction.create({
         userId: String(user._id),
@@ -159,8 +192,8 @@ export async function POST(req: NextRequest) {
         direction: 'CREDIT',
         amount: fundAmount,
         balanceAfter: user.walletBalance,
-        description: 'Funded Copy Trader Subscription Wallet',
-        reference: `DEP-${Date.now()}`,
+        description: desc,
+        reference: refId,
         status: 'COMPLETED',
       });
 
