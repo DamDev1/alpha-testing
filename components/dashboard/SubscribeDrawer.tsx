@@ -367,9 +367,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     icon={hasEnoughWalletBalance ? <ArrowRight className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                     className={`w-full ${!hasEnoughWalletBalance ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
-                    {hasEnoughWalletBalance
-                      ? `Proceed to Connect MT5 (Deduct $${strategy.monthlyPrice}.00 from Wallet)`
-                      : `Cannot Subscribe — Insufficient Balance ($${(walletBalance || 0).toFixed(2)} / $${strategy.monthlyPrice}.00)`}
+                    {hasEnoughWalletBalance ? `Proceed` : `Insufficient Balance`}
                   </Button>
                 </div>
               </div>
