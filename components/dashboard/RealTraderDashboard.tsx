@@ -425,7 +425,7 @@ export default function RealTraderDashboard({
             ${walletBalance.toFixed(2)}
           </p>
           <p className="text-xs text-slate-500 mt-1 font-mono-nums">
-            Withdrawn: ${totalWithdrawn.toFixed(2)} &bull; Withdraw-Only
+            Withdrawn so far: ${totalWithdrawn.toFixed(2)}
           </p>
         </Link>
 

@@ -196,7 +196,7 @@ export default function MyStrategyPage() {
                     {status === 'VERIFIED'
                       ? 'Your strategy is verified and visible on Browse Traders. If live drawdown exceeds 30%, your account will auto-pause and active copiers will be refunded.'
                       : status === 'PAUSED'
-                      ? `Auto-Paused: ${myStrategy.rejectionReason || 'Max drawdown exceeded 30% safety limit. Active copiers in their 1-month window were refunded.'}`
+                      ? `Auto-Paused: ${myStrategy.rejectionReason || 'Max drawdown went past the 30% safety limit. Current subscribers have been refunded.'}`
                       : status === 'REJECTED'
                       ? `Verification Declined: ${myStrategy.rejectionReason || 'Did not meet 90-day audit requirements.'}`
                       : 'Your profile is live on the website in Unlisted mode. Once Admin approves your 90-day audit below, you will appear on Browse Traders and receive an In-App + Email notification.'}
@@ -332,7 +332,7 @@ export default function MyStrategyPage() {
                   <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
                   <span>
                     <strong>We never ask for your Master Trading Password.</strong> Enter only your{' '}
-                    <strong>MT5 Investor (Read-Only) Password</strong> so our engine can inspect your past 3 months of closed trades and mirror live positions safely.
+                    <strong>MT5 Investor (Read-Only) Password</strong> so we can review your last 3 months of closed trades and copy your live trades to your subscribers.
                   </span>
                 </div>
 
@@ -369,7 +369,7 @@ export default function MyStrategyPage() {
               <div className="pt-4 border-t border-theme-subtle space-y-4">
                 <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-profit" />
-                  <span>Trader Withdrawal Payout Bank (Withdraw-Only Wallet)</span>
+                  <span>Payout Bank Account</span>
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -13,7 +13,7 @@ function AuthBrand() {
           AlphaSync
         </span>
         <span className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-alpha-navy/60">
-          Execution Engine
+          Copy Trading
         </span>
       </span>
     </Link>
@@ -51,7 +51,7 @@ function SignalFeed() {
         </svg>
       </div>
       <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-alpha-black">
-        Zero Slippage
+        Live
       </span>
     </div>
   );
@@ -99,10 +99,9 @@ function ActivityCard() {
             Atlas FX Master
           </span>
           <span className="shrink-0 rounded bg-alpha-border/60 px-2 py-0.5 text-[11px] font-semibold text-alpha-navy">
-            Active Sync
+            Copying
           </span>
         </div>
-        <span className="shrink-0 text-xs text-alpha-navy/70">18ms latency</span>
       </div>
 
       <SignalFeed />
@@ -111,23 +110,20 @@ function ActivityCard() {
         <ExecutionRow
           market="XAUUSD"
           side="BUY"
-          latency="18ms"
+          latency="Just now"
           profit="+$182.00"
         />
         <ExecutionRow
           market="EURUSD"
           side="SELL"
-          latency="14ms"
+          latency="2m ago"
           profit="+$96.50"
         />
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-alpha-border pt-3 text-[11px] text-alpha-navy/65">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <SlidersHorizontal aria-hidden="true" className="size-3.5 shrink-0 text-alpha-navy" />
-          <span className="truncate">Equinix NY4 Data Highway</span>
-        </span>
-        <span className="shrink-0 font-mono">16.4ms avg delay</span>
+      <div className="mt-3 flex items-center gap-1.5 border-t border-alpha-border pt-3 text-[11px] text-alpha-navy/65">
+        <SlidersHorizontal aria-hidden="true" className="size-3.5 shrink-0 text-alpha-navy" />
+        <span className="truncate">Your lot size and risk limits apply to every copied trade</span>
       </div>
     </section>
   );
@@ -142,7 +138,7 @@ export default function AuthMarketingPanel() {
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-alpha-border bg-alpha-border/30 px-3 py-1 text-xs font-semibold text-alpha-navy">
           <span className="size-2 animate-pulse rounded-full bg-alpha-orange motion-reduce:animate-none" />
           <span className="text-[11px] uppercase tracking-wider">
-            Institutional Grade Sync
+            Verified traders only
           </span>
         </div>
         <h1 className="mb-4 text-3xl font-semibold leading-tight tracking-tight text-alpha-black sm:text-4xl lg:text-[42px] lg:leading-[48px]">
@@ -151,8 +147,8 @@ export default function AuthMarketingPanel() {
           Copy with confidence.
         </h1>
         <p className="mb-8 text-sm leading-relaxed text-alpha-navy/70">
-          Discover verified trading strategies and automate your MT5 execution
-          pipeline with microsecond precision and absolute risk custody.
+          Discover verified trading strategies and copy them automatically to
+          your MT5 account, using your own risk settings.
         </p>
 
         <ActivityCard />
@@ -164,20 +160,16 @@ export default function AuthMarketingPanel() {
           />
           <p className="text-[13px] leading-normal text-alpha-navy/80">
             <strong className="font-semibold text-alpha-black">
-              Non-custodial architecture:
+              Your money stays with your broker.
             </strong>{' '}
-            Capital remains securely in your MT5 broker account. You retain full
-            revoke permissions and equity stops at all times.
+            Your funds remain in your own MT5 account. You can stop copying or
+            change your risk limits at any time.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col justify-between gap-3 border-t border-alpha-border pt-6 text-xs text-alpha-navy/60 sm:flex-row sm:items-center">
-        <span>© 2026 AlphaSync Institutional Financial Technologies Inc.</span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-alpha-orange" />
-          API Cluster v3.4.1 Online
-        </span>
+      <div className="border-t border-alpha-border pt-6 text-xs text-alpha-navy/60">
+        <span>© 2026 AlphaSync. All rights reserved.</span>
       </div>
     </section>
   );

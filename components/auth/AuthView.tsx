@@ -103,7 +103,7 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
               <div className="mb-2 flex items-center gap-1.5 lg:hidden">
                 <span className="size-2 rounded-full bg-alpha-orange" />
                 <span className="text-[11px] font-semibold uppercase tracking-widest text-alpha-navy/70">
-                  Execution Engine
+                  AlphaSync
                 </span>
               </div>
               <h2 className="text-2xl font-semibold tracking-tight text-alpha-black">

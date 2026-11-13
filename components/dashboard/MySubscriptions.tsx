@@ -185,7 +185,7 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-theme-subtle text-xs">
                     <div className="text-[11px] text-theme-muted flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-profit" />
-                      <span>Replication active &bull; Max {sub.maxOpenTrades || 3} concurrent orders</span>
+                      <span>Copying active &bull; Up to {sub.maxOpenTrades || 3} open trades</span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -267,7 +267,7 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
         isOpen={!!editingSub}
         onClose={() => setEditingSub(null)}
         title="Adjust Risk & Lot Sizing"
-        description={editingSub ? `Updating risk parameters for ${editingSub.traderName}. Changes take effect on next replicated order.` : undefined}
+        description={editingSub ? `Updating risk parameters for ${editingSub.traderName}. Changes apply to the next copied trade.` : undefined}
       >
         <div className="space-y-4 py-2 text-xs">
           {/* Mode Switcher */}

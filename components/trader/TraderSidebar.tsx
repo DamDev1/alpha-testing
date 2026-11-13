@@ -158,7 +158,7 @@ export default function TraderSidebar() {
               <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60 block">
                 Trader Wallet
               </span>
-              <span className="text-[9px] text-alpha-navy/50">Withdraw-Only</span>
+              <span className="text-[9px] text-alpha-navy/50">Your earnings</span>
             </div>
             <span className="font-mono text-sm font-bold text-alpha-navy">
               ${walletBalance.toFixed(2)}

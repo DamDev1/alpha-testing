@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AlphaSync | Multi-Broker MT5 Copy Trading & Signal Marketplace",
-  description: "Next-generation copy trading platform powered by MT5, automated Flutterwave subscriptions, and customizable lot sizing.",
+  title: "AlphaSync | MT5 Copy Trading",
+  description: "Copy verified MT5 traders automatically, with your own lot size and risk limits. Your money stays with your broker.",
 };
 
 export default function RootLayout({

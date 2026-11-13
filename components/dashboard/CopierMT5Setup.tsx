@@ -224,7 +224,7 @@ export default function CopierMT5Setup() {
           <div>
             <h2 className="text-lg font-bold text-theme-primary">No MT5 Account Connected Yet</h2>
             <p className="text-xs text-theme-muted max-w-md mx-auto mt-1">
-              Connect your MetaTrader 5 account so our 24/7 background worker can mirror trades from your subscribed strategies directly to your broker.
+              Connect your MetaTrader 5 account and trades from the traders you follow will be copied to it automatically, 24/7.
             </p>
           </div>
           <Button
@@ -530,7 +530,7 @@ export default function CopierMT5Setup() {
                     : 'No open trades running on your MT5 account'}
                 </p>
                 <p className="text-[11px] text-theme-muted mt-0.5">
-                  When your connected master trader executes a new position, it will replicate here automatically.
+                  When the trader you follow opens a new trade, it will be copied here automatically.
                 </p>
               </div>
             )}
@@ -723,7 +723,7 @@ export default function CopierMT5Setup() {
           <div className="p-3.5 rounded-xl surface-elevated border border-profit/20 text-xs text-theme-muted flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-profit shrink-0 mt-0.5" />
             <span>
-              <strong>Secure Broker Handshake:</strong> Your trading password is verified with the broker and encrypted with <strong>256-bit AES-GCM</strong>.
+              <strong>Your login is safe:</strong> We check your password with your broker and store it encrypted.
             </span>
           </div>
 

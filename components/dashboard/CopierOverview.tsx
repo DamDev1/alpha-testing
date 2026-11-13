@@ -227,7 +227,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
                 id="welcome-heading"
                 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
               >
-                Welcome, {user?.name?.split(' ')[0] || 'Trader'}. Automated Trade Replication.
+                Welcome back, {user?.name?.split(' ')[0] || 'Trader'}.
               </h1>
               <p className="text-xs sm:text-sm leading-relaxed text-slate-500">
                 Your capital stays securely in your broker MT5 terminal. Connect your MT5 account, fund your subscription wallet, and mirror audited strategies with 30-Day Win-Guarantee protection.
@@ -295,7 +295,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
               ${walletBalance.toFixed(2)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Fund-only &bull; 100% refunded to your wallet if trader doesn&apos;t win in 1 month
+              Full refund if your trader doesn&apos;t win in 30 days
             </p>
           </Link>
 
@@ -664,7 +664,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
             </div>
 
             <div className="flex flex-col justify-between gap-1 border-t border-alpha-border bg-alpha-border/15 px-5 py-3 text-xs text-slate-500 sm:flex-row sm:items-center">
-              <span>Execution Engine: Direct STP/ECN Terminal Mirror</span>
+              <span>Trades copied to your MT5 account</span>
               <span className="font-mono-nums">
                 Aggregated Net Open P/L:{' '}
                 <strong

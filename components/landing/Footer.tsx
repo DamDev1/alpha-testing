@@ -5,8 +5,6 @@ const footerLinks = [
   { label: 'Explore Traders', href: '#user-types' },
   { label: 'How it Works', href: '#how-it-works' },
   { label: 'Security', href: '#security' },
-  { label: 'Terms', href: '#terms' },
-  { label: 'Privacy', href: '#privacy' },
 ];
 
 export default function Footer() {
@@ -30,14 +28,8 @@ export default function Footer() {
             ))}
           </nav>
         </div>
-        <div className="flex flex-col items-center justify-between gap-3 pt-5 text-center text-[13px] text-alpha-navy/70 sm:flex-row sm:text-left">
-          <span>
-            © 2026 AlphaSync Institutional Financial Technologies Inc. All
-            rights reserved.
-          </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/60">
-            Institutional Multi-Asset Network
-          </span>
+        <div className="pt-5 text-center text-[13px] text-alpha-navy/70 sm:text-left">
+          <span>© 2026 AlphaSync. All rights reserved.</span>
         </div>
       </div>
     </footer>

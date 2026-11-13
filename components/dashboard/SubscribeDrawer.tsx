@@ -250,7 +250,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   <div className="p-3.5 rounded-xl badge-loss flex items-center gap-2.5 text-xs font-semibold">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-loss" />
                     <span>
-                      <strong>Copier Limit Reached:</strong> This strategy is at max capacity (5/5 copiers) for Phase 1. New subscriptions are currently paused.
+                      <strong>Trader Full:</strong> This trader has reached the maximum number of copiers. New subscriptions are paused for now.
                     </span>
                   </div>
                 )}
@@ -276,14 +276,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
                   <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
                     <span className="text-theme-muted">Billing Cycle</span>
-                    <span className="text-theme-secondary font-mono-nums">30 Days (Direct MT5 Cloud Mirroring)</span>
-                  </div>
-
-                  <div className="flex items-center justify-between pb-2 border-b border-theme-subtle">
-                    <span className="text-theme-muted">Revenue Split</span>
-                    <span className="text-theme-muted font-mono-nums text-[11px]">
-                      90% Trader (${traderRevenue}) • 10% Platform (${platformRevenue})
-                    </span>
+                    <span className="text-theme-secondary font-mono-nums">30 days</span>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
@@ -333,7 +326,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                       <div className="p-2.5 rounded-xl surface-card text-[11px] text-theme-muted flex items-start gap-2 mt-2">
                         <Shield className="w-4 h-4 text-profit shrink-0 mt-0.5" />
                         <span>
-                          <strong>30-Day Win-Guarantee:</strong> Fee is held in escrow. If {strategy.traderName} does not win within 30 days, 100% of this fee is refunded to your wallet.
+                          <strong>30-Day Win Guarantee:</strong> If {strategy.traderName} does not win within 30 days, 100% of this fee is refunded to your wallet.
                         </span>
                       </div>
                     </div>
@@ -524,7 +517,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     </div>
                   </div>
                   <p className="text-[10px] text-theme-muted italic">
-                    *Master Password is required so the trade copier worker can place buy/sell orders on your behalf.
+                    *We need your Master Password so trades can be placed on your account for you. It is stored encrypted.
                   </p>
                 </div>
 

@@ -69,7 +69,7 @@ export default function AuthForm({
       : password.length < 12
       ? 'Strong'
       : strength === 4
-      ? 'Institutional Grade'
+      ? 'Very Strong'
       : 'Strong';
 
   return (

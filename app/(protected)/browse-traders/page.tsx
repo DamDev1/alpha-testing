@@ -112,7 +112,7 @@ export default function BrowseTradersPage() {
                     Verified Master Traders
                   </h1>
                   <p className="text-xs text-theme-muted mt-0.5">
-                    Audited MetaTrader 5 track records with automated cloud trade mirroring.
+                    Real MetaTrader 5 track records, checked by AlphaSync. Copy any trader automatically.
                   </p>
                 </div>
               </div>
@@ -122,14 +122,7 @@ export default function BrowseTradersPage() {
               <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
                 <span className="text-[10px] uppercase font-bold text-theme-muted block">Verified Traders</span>
                 <span className="text-base font-black font-mono-nums text-theme-primary">
-                  {allStrategies.length} Audited
-                </span>
-              </div>
-              <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
-                <span className="text-[10px] uppercase font-bold text-theme-muted block">Cloud Execution</span>
-                <span className="text-xs font-bold text-profit flex items-center gap-1.5 mt-0.5">
-                  <span className="w-2 h-2 rounded-full bg-profit animate-pulse" />
-                  0.02s Replicating
+                  {allStrategies.length}
                 </span>
               </div>
             </div>

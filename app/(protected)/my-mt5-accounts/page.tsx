@@ -358,7 +358,7 @@ export default function MyMT5AccountsPage() {
             <span>Connect New MT5 Account ({accountCount + 1}/{maxAllowed})</span>
           </div>
         }
-        description="Credentials are authenticated live on the broker and encrypted with 256-bit AES-GCM."
+        description="We check your login with your broker, then store it encrypted."
         size="md"
       >
         <div className="space-y-4">
@@ -472,7 +472,7 @@ export default function MyMT5AccountsPage() {
             </div>
             <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
               <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-              <span>Ultra-Low Latency Cloud Execution (5–15ms)</span>
+              <span>Priority Support</span>
             </div>
           </div>
 
@@ -481,7 +481,7 @@ export default function MyMT5AccountsPage() {
               <span className="text-3xl font-black text-theme-primary font-mono-nums">$15</span>
               <span className="text-xs text-theme-muted font-bold">/ month</span>
             </div>
-            <span className="text-[10px] text-theme-muted block mt-0.5">Billed securely via Flutterwave. Cancel anytime.</span>
+            <span className="text-[10px] text-theme-muted block mt-0.5">Cancel anytime.</span>
           </div>
 
           <div className="flex items-center justify-center gap-2.5">
@@ -496,12 +496,9 @@ export default function MyMT5AccountsPage() {
               type="button"
               variant="cyan"
               leftIcon={<Sparkles className="w-3.5 h-3.5" />}
-              onClick={() => {
-                alert('Redirecting to Flutterwave checkout for Pro Multi-Copier plan...');
-                setShowUpgradeModal(false);
-              }}
+              disabled
             >
-              Upgrade to Pro Plan ($15/mo)
+              Pro Plan Coming Soon
             </Button>
           </div>
         </div>

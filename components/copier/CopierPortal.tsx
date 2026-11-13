@@ -68,7 +68,7 @@ export default function CopierPortal() {
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
               <span className="size-1.5 rounded-full bg-emerald-500" />
-              Automated Replication
+              Auto-Copy On
             </span>
           </div>
 

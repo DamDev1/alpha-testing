@@ -183,7 +183,7 @@ export default function WalletPage() {
       await settleSubscriptionGuaranteeCycle(
         sub.id,
         false,
-        `${sub.traderName} did not win during the 1-month guarantee cycle — 100% refunded to Copy Trader Wallet`
+        `${sub.traderName} did not win during the 30-day guarantee period — fully refunded to your wallet`
       );
     } catch {
       // handled by context alert
@@ -279,10 +279,10 @@ export default function WalletPage() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h1 className="text-xl font-black tracking-tight text-theme-primary">
-                      Copy Trader Subscription Wallet
+                      Subscription Wallet
                     </h1>
                     <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
-                      Fund-Only &bull; Non-Withdrawable
+                      For subscriptions only
                     </Badge>
                   </div>
                   <p className="text-xs text-theme-muted mt-0.5">
@@ -371,7 +371,7 @@ export default function WalletPage() {
                         {/* MT5 Account Target */}
                         <div className="flex flex-wrap items-center gap-4 text-xs font-mono-nums">
                           <div className="surface-elevated px-3 py-1.5 rounded-xl border border-theme-subtle">
-                            <span className="text-[10px] uppercase font-bold text-theme-muted block">Replicating To</span>
+                            <span className="text-[10px] uppercase font-bold text-theme-muted block">Copying To</span>
                             <span className="font-bold text-theme-primary flex items-center gap-1.5 mt-0.5">
                               <Server className="w-3.5 h-3.5 text-profit" />
                               {sub.mt5Server} • #{sub.mt5Login}
@@ -460,8 +460,8 @@ export default function WalletPage() {
                 <h3 className="text-base font-bold text-theme-primary">No Active Subscriptions</h3>
                 <p className="text-xs text-theme-muted max-w-md mx-auto">
                   {walletBalance > 0
-                    ? `You have $${walletBalance.toFixed(2)} in your Subscription Wallet! Choose a Verified Real Trader to subscribe with 30-Day Win-Guarantee protection.`
-                    : 'Explore our 90-day audited Real Traders to start mirroring trades with a 1-month money-back Win-Guarantee.'}
+                    ? `You have $${walletBalance.toFixed(2)} in your wallet. Pick a verified trader to start copying, backed by our 30-day win guarantee.`
+                    : 'Browse verified traders and start copying, backed by our 30-day win guarantee.'}
                 </p>
                 <Link
                   href="/browse-traders"
@@ -483,12 +483,9 @@ export default function WalletPage() {
                   <span>Copy Trader Wallet History ({walletHistory.length})</span>
                 </h3>
                 <p className="text-[11px] text-theme-muted mt-0.5">
-                  All wallet deposits, strategy subscription payments, and 100% subscription refunds.
+                  Your deposits, subscription payments and refunds.
                 </p>
               </div>
-              <Badge variant="cyan" size="xs">
-                Fund-Only Wallet
-              </Badge>
             </div>
 
             {walletHistory.length === 0 ? (

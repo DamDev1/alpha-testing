@@ -748,7 +748,7 @@ export default function AdminTraderProfilePage() {
                       </span>
                     </h2>
                     <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                      Withdraw-Only Wallet (Available: ${(data?.walletBalance || 0).toFixed(2)} &bull; Total Withdrawn: ${(data?.totalWithdrawn || 0).toFixed(2)}).
+                      Trader Earnings Wallet (Available: ${(data?.walletBalance || 0).toFixed(2)} &bull; Total Withdrawn: ${(data?.totalWithdrawn || 0).toFixed(2)}).
                     </p>
                   </div>
                 </div>

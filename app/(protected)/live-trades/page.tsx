@@ -206,14 +206,6 @@ export default function LiveTradesPage() {
                     : `-$${Math.abs(totalAlphaSyncFloating).toFixed(2)}`}
                 </span>
               </div>
-
-              <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
-                <span className="text-[10px] uppercase font-bold text-theme-muted block">Sync Engine</span>
-                <span className="text-xs font-bold text-profit flex items-center gap-1.5 mt-1">
-                  <span className="w-2 h-2 rounded-full bg-profit animate-pulse" />
-                  14ms Latency
-                </span>
-              </div>
             </div>
           </Card>
 

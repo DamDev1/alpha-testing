@@ -282,7 +282,7 @@ export default function AdminPortalView() {
               <span>Real Trader Payout Withdrawal Queue ({payoutRequests.length})</span>
             </h2>
             <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-              Approve bank withdrawals from Real Trader Withdraw-Only Wallets or return funds to their wallet.
+              Approve bank withdrawals from Real Trader earnings or return funds to their balance.
             </p>
           </div>
         </div>

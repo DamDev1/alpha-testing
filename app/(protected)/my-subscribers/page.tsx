@@ -91,7 +91,7 @@ export default function MySubscribersPage() {
                     My Copy Subscribers
                   </h1>
                   <p className="text-xs text-theme-muted mt-0.5">
-                    Accounts actively mirroring your live trades via the AlphaSync high-speed copier engine.
+                    Accounts currently copying your live trades.
                   </p>
                 </div>
               </div>
@@ -178,7 +178,7 @@ export default function MySubscribersPage() {
                           </td>
                           <td className="py-3 text-right">
                             <Badge variant="profit" pulse size="xs">
-                              Replicating
+                              Copying
                             </Badge>
                           </td>
                         </tr>

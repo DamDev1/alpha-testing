@@ -263,7 +263,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
                   Connected Master Strategy
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-profit/10 text-profit">
-                  AUTO-REPLICATION ACTIVE
+                  AUTO-COPY ACTIVE
                 </span>
               </div>
               <h2 className="text-base font-bold text-theme-primary mt-0.5">

@@ -29,7 +29,7 @@ export default function MyTrades() {
             Live Copied Trades
           </h1>
           <p className="text-sm text-theme-muted mt-1">
-            Real-time positions replicating automatically from your subscribed traders.
+            Open trades copied automatically from the traders you follow.
           </p>
         </div>
 
@@ -74,7 +74,7 @@ export default function MyTrades() {
           </div>
           <div className="surface-elevated px-4 py-2 rounded-xl flex flex-col gap-0.5">
             <span className="text-theme-muted block text-[10px] uppercase font-semibold">
-              Sync Engine
+              Copying Status
             </span>
             <Badge variant="profit" pulse size="sm">
               Connected

@@ -1203,7 +1203,7 @@ export default function AdminCopierPortfolioPage() {
                       </span>
                     </h2>
                     <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                      Fund-Only Wallet: shows all deposits, strategy subscription fees paid, and 100% refunds.
+                      Subscription Wallet: shows all deposits, strategy subscription fees paid, and refunds.
                     </p>
                   </div>
                 </div>

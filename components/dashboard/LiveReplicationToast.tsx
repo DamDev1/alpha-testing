@@ -43,7 +43,7 @@ export default function LiveReplicationToast() {
         <div className="pl-8 flex items-center justify-between text-[10px] text-theme-muted font-mono-nums pt-1 border-t border-theme-subtle">
           <span className="flex items-center gap-1 text-profit">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--profit)] animate-ping" />
-            MT5 Execution: 14ms Latency
+            Copied to your MT5 account
           </span>
           <span>{activeToast.timestamp}</span>
         </div>

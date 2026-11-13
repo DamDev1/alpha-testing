@@ -87,13 +87,13 @@ export default function EarningsPage() {
         didWin,
         didWin
           ? 'Trader delivered a winning 30-day cycle'
-          : 'Trader did not win during the 1-month guarantee cycle — refunded to Copy Trader Wallet'
+          : '30-day guarantee period ended without a net win — refunded to copier'
       );
       setFeedback({
         type: 'success',
         text: didWin
-          ? '30-Day cycle won! Subscriber fee unlocked from Escrow into your Withdrawable Wallet.'
-          : '30-Day cycle settled as non-winning: Subscriber fee refunded back to the Copy Trader Wallet.',
+          ? '30-day cycle completed with a net win! Subscription earnings are now available in your balance.'
+          : '30-day cycle completed without a net win: Fee refunded to subscriber.',
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to settle 30-day cycle';
@@ -122,7 +122,7 @@ export default function EarningsPage() {
               Dashboard
             </Link>
             <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Trader Withdraw-Only Wallet &amp; Escrow</span>
+            <span className="text-xs font-bold text-theme-primary">Earnings &amp; Payouts</span>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -145,14 +145,14 @@ export default function EarningsPage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-                    Real Trader Wallet
+                    Trader Earnings
                   </h1>
-                  <Badge variant="profit" size="xs" icon={<Lock className="w-3 h-3" />}>
-                    Withdraw-Only &bull; No Funding
+                  <Badge variant="profit" size="xs">
+                    Available Balance
                   </Badge>
                 </div>
                 <p className="text-xs text-theme-muted mt-0.5">
-                  You earn strictly when you have subscribers connected to you and deliver a winning 30-day cycle.
+                  Earnings from subscribers who copy your strategy when you deliver a winning 30-day cycle.
                 </p>
               </div>
             </div>
@@ -243,7 +243,7 @@ export default function EarningsPage() {
                     : 'No payout bank configured yet'}
                 </p>
                 <p className="text-[11px] text-theme-muted">
-                  Real Trader Withdraw-Only Wallet &mdash; Direct transfer of unlocked subscriber earnings
+                  Direct transfer of your earnings to your linked bank account
                 </p>
               </div>
             </div>
@@ -255,15 +255,12 @@ export default function EarningsPage() {
               <div>
                 <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
                   <Wallet className="w-4 h-4 text-profit" />
-                  <span>Real Trader Wallet History ({walletHistory.length})</span>
+                  <span>Earnings History ({walletHistory.length})</span>
                 </h3>
                 <p className="text-[11px] text-theme-muted mt-0.5">
-                  Real Traders cannot fund their wallet. Your balance only increases from subscriber payouts and decreases on bank withdrawals or subscriber refunds.
+                  Your balance increases from subscriber earnings and decreases on bank withdrawals or refunds.
                 </p>
               </div>
-              <Badge variant="profit" size="xs">
-                Withdraw-Only Wallet
-              </Badge>
             </div>
 
             {walletHistory.length === 0 ? (
@@ -396,12 +393,12 @@ export default function EarningsPage() {
       <Modal
         isOpen={isWithdrawOpen}
         onClose={() => setIsWithdrawOpen(false)}
-        title="Withdraw Unlocked Trader Earnings"
-        description="Real Trader wallets are withdraw-only. Transfer your unlocked subscriber payouts to your linked bank."
+        title="Withdraw Trader Earnings"
+        description="Transfer your available subscriber earnings to your linked bank account."
       >
         <form onSubmit={handleConfirmWithdraw} className="space-y-4 text-xs">
           <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex items-center justify-between">
-            <span className="text-theme-muted">Unlocked Withdrawable Balance:</span>
+            <span className="text-theme-muted">Available for Withdrawal:</span>
             <span className="text-base font-black font-mono-nums text-profit">
               ${walletBalance.toFixed(2)}
             </span>

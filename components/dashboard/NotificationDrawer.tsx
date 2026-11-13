@@ -139,7 +139,7 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-theme-primary">Replication Feed</h3>
+                <h3 className="text-sm font-bold text-theme-primary">Trade Activity</h3>
                 {unreadCount > 0 && (
                   <Badge variant="profit" size="xs">
                     {unreadCount} new
@@ -178,24 +178,6 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
           </div>
         </div>
 
-        {/* ── STATUS & TEST ACTION BAR ── */}
-        <div className="px-5 py-3 border-b border-theme-subtle bg-black/20 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[11px] text-theme-secondary font-mono-nums">
-            <Badge variant="profit" pulse size="xs">
-              MT5 Engine Live
-            </Badge>
-            <span className="text-theme-muted">· 14ms latency</span>
-          </div>
-
-          <button
-            onClick={() => simulateIncomingMasterTrade()}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--cyan)]/15 border border-cyan/30 text-cyan hover:bg-[var(--cyan)]/25 transition-colors cursor-pointer"
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>Simulate Trade</span>
-          </button>
-        </div>
-
         {/* ── FILTER CHIPS ── */}
         <div className="px-5 py-2.5 border-b border-theme-subtle flex items-center gap-2 text-xs">
           {(['ALL', 'TRADES', 'PROTECTIONS'] as const).map((tab) => (
@@ -223,18 +205,9 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
               <div>
                 <p className="text-xs font-semibold text-theme-primary">No notifications</p>
                 <p className="text-[11px] text-theme-muted mt-1 max-w-xs mx-auto">
-                  Live trade replications from your subscribed traders will stream here automatically.
+                  Trades copied from the traders you follow will appear here.
                 </p>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => simulateIncomingMasterTrade()}
-                icon={<Zap className="w-3.5 h-3.5 fill-black" />}
-                className="mt-2"
-              >
-                Simulate Master Trade
-              </Button>
             </div>
           ) : (
             filteredNotifications.map((notif) => {

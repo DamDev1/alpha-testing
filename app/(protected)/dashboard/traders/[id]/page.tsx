@@ -209,18 +209,18 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                 <div>
                   <p className="font-bold text-theme-primary">
                     {trader.verifiedStatus === 'PAUSED'
-                      ? 'Strategy Auto-Paused by Risk Circuit Breaker (Hidden from Browse Traders)'
+                      ? 'Strategy Paused by Risk Controls'
                       : trader.verifiedStatus === 'REJECTED'
-                      ? 'Unlisted Profile — Did Not Pass 90-Day Verification'
-                      : 'Unlisted Profile — 3-Month (90-Day) MT5 Track Record Under Review'}
+                      ? 'Unlisted Profile — Verification Not Completed'
+                      : 'Unlisted Profile — Account Under Verification'}
                   </p>
                   <p className="text-[11px] text-theme-secondary mt-0.5">
                     {trader.verifiedStatus === 'PAUSED'
                       ? trader.rejectionReason ||
-                        'This strategy breached the 30% maximum drawdown limit. It has been hidden from Browse Traders and active subscribers in their 1-month window were refunded.'
+                        'This strategy reached the maximum drawdown limit. It is temporarily paused, and active subscribers have been refunded.'
                       : trader.verifiedStatus === 'REJECTED'
-                      ? trader.rejectionReason || 'Strategy did not meet minimum 90-day trade history requirements.'
-                      : 'This profile exists on the platform for inspection, but it is hidden from public Browse Traders and cannot accept subscribers until Admin verifies the 90-day MT5 trade history (Live Account, >= 20–30 trades, <= 25–30% max drawdown).'}
+                      ? trader.rejectionReason || 'Strategy did not meet track record verification criteria.'
+                      : 'This profile is currently undergoing verification and will be published once approved.'}
                   </p>
                 </div>
               </div>
@@ -513,10 +513,10 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
                   <div className="surface-elevated rounded-xl p-3">
                     <span className="text-[10px] text-theme-muted uppercase font-semibold block">
-                      Execution Mode
+                      Copying
                     </span>
                     <span className="font-bold text-theme-primary mt-0.5 block">
-                      Sub-millisecond Replicate
+                      Automatic, 24/7
                     </span>
                   </div>
                   <div className="surface-elevated rounded-xl p-3">
@@ -683,7 +683,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                     )}
                   </div>
                   <p className="text-[11px] text-theme-muted mt-0.5">
-                    Audited feedback from copiers replicating this strategy
+                    Feedback from copiers following this strategy
                   </p>
                 </div>
 
@@ -806,7 +806,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               required
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
-              placeholder="Share details on their stop-loss discipline, latency, risk management, and overall profitability..."
+              placeholder="Share your experience with this trader's performance, risk management, and results..."
               className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
             />
           </div>
