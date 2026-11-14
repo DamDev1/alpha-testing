@@ -8,7 +8,7 @@ import MetaTrader5 as mt5
 from colorama import init, Fore, Style
 
 import config
-from crypto_util import decrypt_password
+from crypto_utils import decrypt_password
 
 # Initialize Colorama for clean terminal output
 init(autoreset=True)

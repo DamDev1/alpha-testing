@@ -24,14 +24,47 @@ export interface MT5VerificationResult {
 }
 
 /**
- * Attempts real live connection to an MT5 broker via Python MetaTrader5 package.
- * Strictly verifies credentials against the broker with an 8-12 second timeout.
+ * Attempts real live connection to an MT5 broker via Python MetaTrader5 package
+ * or via the dedicated MT5 VPS Worker if MT5_WORKER_URL is configured.
  */
-export function verifyRealMT5Credentials(
+export async function verifyRealMT5Credentials(
   server: string,
   login: string,
   password: string
 ): Promise<MT5VerificationResult> {
+  const workerUrl = process.env.MT5_WORKER_URL;
+  const workerKey = process.env.WORKER_API_KEY;
+
+  // 1. If running with a remote MT5 VPS Worker (e.g. deployed on Vercel), call the worker API
+  if (workerUrl && workerUrl.trim().length > 0) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      const res = await fetch(`${workerUrl.replace(/\/$/, '')}/api/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
+        },
+        body: JSON.stringify({
+          server: server.trim(),
+          login: String(login).trim(),
+          password: String(password).trim(),
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        return data;
+      }
+    } catch (err: unknown) {
+      console.warn('Remote MT5 Worker verification call failed, falling back to local runner if available:', err);
+    }
+  }
+
+  // 2. Local Python runner fallback (for local Windows development)
   return new Promise((resolve) => {
     const scriptPath = path.join(process.cwd(), 'scripts', 'mt5_fetcher.py');
     execFile(

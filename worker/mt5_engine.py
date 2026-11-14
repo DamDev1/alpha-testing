@@ -1,0 +1,294 @@
+import os
+import time
+from datetime import datetime, timedelta
+import MetaTrader5 as mt5
+
+TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
+
+def init_terminal(path=None):
+    terminal = path or TERMINAL_PATH
+    if os.path.exists(terminal):
+        return mt5.initialize(path=terminal)
+    return mt5.initialize()
+
+def login_to_mt5(server: str, login: int, password: str, timeout: int = 8000):
+    if not init_terminal():
+        return False, f"Failed to initialize MT5 terminal at {TERMINAL_PATH}"
+    
+    server_clean = str(server).strip()
+    login_id = int(str(login).strip())
+    pass_clean = str(password).strip()
+
+    logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
+    if not logged_in:
+        err = mt5.last_error()
+        return False, f"MT5 login failed on {server_clean}: {err}"
+    
+    return True, "Connected successfully"
+
+def get_account_overview(server: str, login: int, password: str):
+    success, msg = login_to_mt5(server, login, password)
+    if not success:
+        return {"success": False, "error": msg}
+
+    info = mt5.account_info()
+    if info is None:
+        return {"success": False, "error": "Could not read account info from broker"}
+
+    data = {
+        "success": True,
+        "login": info.login,
+        "server": info.server,
+        "currency": info.currency,
+        "balance": round(float(info.balance), 2),
+        "equity": round(float(info.equity), 2),
+        "profit": round(float(info.profit), 2),
+        "margin": round(float(info.margin), 2),
+        "freeMargin": round(float(info.margin_free), 2),
+        "leverage": info.leverage,
+    }
+    return data
+
+def verify_and_audit_account(server: str, login: int, password: str):
+    """Audits past 90 days of trades for Real Trader Verification."""
+    success, msg = login_to_mt5(server, login, password)
+    if not success:
+        return {"success": False, "error": msg}
+
+    info = mt5.account_info()
+    if info is None:
+        return {"success": False, "error": "Failed to read account metrics"}
+
+    from_date = datetime.now() - timedelta(days=90)
+    to_date = datetime.now()
+    deals = mt5.history_deals_get(from_date, to_date)
+
+    trade_mode = getattr(info, 'trade_mode', 2)
+    server_lower = str(info.server).lower()
+    is_live_account = (trade_mode == getattr(mt5, 'ACCOUNT_TRADE_MODE_REAL', 2)) and ('demo' not in server_lower) and ('contest' not in server_lower)
+
+    closed_trades = []
+    total_profit = 0.0
+    gross_profit = 0.0
+    gross_loss = 0.0
+    wins = 0
+    losses = 0
+    active_weeks_set = set()
+    martingale_spikes = 0
+    prev_was_loss = False
+    prev_lots = 0.0
+
+    current_balance = float(info.balance)
+    current_equity = float(info.equity)
+
+    if deals:
+        for deal in deals:
+            if deal.entry == mt5.DEAL_ENTRY_OUT:
+                profit = float(deal.profit) + float(getattr(deal, 'swap', 0.0)) + float(getattr(deal, 'commission', 0.0))
+                total_profit += profit
+                lots = float(deal.volume)
+                deal_dt = datetime.fromtimestamp(deal.time)
+                active_weeks_set.add((deal_dt.year, deal_dt.isocalendar()[1]))
+
+                if prev_was_loss and prev_lots > 0 and lots >= prev_lots * 1.9:
+                    martingale_spikes += 1
+
+                if profit > 0:
+                    wins += 1
+                    gross_profit += profit
+                    prev_was_loss = False
+                elif profit < 0:
+                    losses += 1
+                    gross_loss += abs(profit)
+                    prev_was_loss = True
+                prev_lots = lots
+
+                trade_type = "BUY" if deal.type == mt5.DEAL_TYPE_BUY else "SELL"
+                closed_trades.append({
+                    "id": str(deal.ticket),
+                    "symbol": deal.symbol,
+                    "type": trade_type,
+                    "lots": lots,
+                    "openPrice": float(deal.price),
+                    "closePrice": float(deal.price),
+                    "profit": round(profit, 2),
+                    "closeTime": deal_dt.strftime('%Y-%m-%d %H:%M:%S')
+                })
+
+    total_closed = len(closed_trades)
+    win_rate = round((wins / total_closed * 100), 1) if total_closed > 0 else 0.0
+    profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (round(gross_profit, 2) if gross_profit > 0 else 1.0)
+
+    starting_est = max(100.0, current_balance - total_profit)
+    running_eq = starting_est
+    peak_eq = starting_est
+    max_dd_pct = 0.0
+    for tr in closed_trades:
+        running_eq += tr['profit']
+        if running_eq > peak_eq:
+            peak_eq = running_eq
+        if peak_eq > 0:
+            dd = ((peak_eq - running_eq) / peak_eq) * 100.0
+            if dd > max_dd_pct:
+                max_dd_pct = dd
+
+    if current_balance > 0 and current_equity < current_balance:
+        floating_dd = ((current_balance - current_equity) / current_balance) * 100.0
+        if floating_dd > max_dd_pct:
+            max_dd_pct = floating_dd
+
+    max_dd_pct = round(max_dd_pct, 1)
+    gain_pct = round((total_profit / starting_est) * 100.0, 1) if starting_est > 0 else 0.0
+
+    closed_trades.sort(key=lambda t: t['closeTime'], reverse=True)
+    last_trade = closed_trades[0] if closed_trades else None
+
+    flags = []
+    if not is_live_account:
+        flags.append("Demo/Contest server detected (Real live account required)")
+    if total_closed < 20:
+        flags.append(f"Insufficient 90-day trade count ({total_closed} trades; minimum 20-30 required)")
+    if max_dd_pct > 30.0:
+        flags.append(f"Max drawdown ({max_dd_pct}%) exceeds hard 30% risk limit")
+    if martingale_spikes >= 2:
+        flags.append("Lot-doubling after losses (Martingale risk) detected")
+
+    passed_checks = is_live_account and (total_closed >= 20) and (max_dd_pct <= 30.0) and (martingale_spikes < 2)
+
+    return {
+        "success": True,
+        "brokerServer": info.server,
+        "login": info.login,
+        "currency": info.currency,
+        "balance": round(current_balance, 2),
+        "equity": round(current_equity, 2),
+        "profit": round(float(info.profit), 2),
+        "leverage": info.leverage,
+        "winRatePercent": win_rate,
+        "gainPercent": gain_pct,
+        "drawdownPercent": max_dd_pct,
+        "totalTrades": total_closed,
+        "winsCount": wins,
+        "lossesCount": losses,
+        "lastTrade": last_trade,
+        "recentTrades": closed_trades[:15],
+        "auditScorecard": {
+            "isLiveAccount": is_live_account,
+            "trades90d": total_closed,
+            "maxDrawdownPercent": max_dd_pct,
+            "winRatePercent": win_rate,
+            "profitFactor": profit_factor,
+            "netProfit90d": round(total_profit, 2),
+            "activeWeeks": len(active_weeks_set),
+            "martingaleDetected": martingale_spikes >= 2,
+            "passedAutomatedChecks": passed_checks,
+            "flags": flags,
+            "auditedAt": datetime.now().isoformat()
+        }
+    }
+
+def get_live_positions(server: str, login: int, password: str):
+    success, msg = login_to_mt5(server, login, password)
+    if not success:
+        return []
+
+    positions = mt5.positions_get()
+    if positions is None:
+        return []
+
+    results = []
+    for pos in positions:
+        results.append({
+            "ticket": pos.ticket,
+            "symbol": pos.symbol,
+            "type": "BUY" if pos.type == mt5.ORDER_TYPE_BUY else "SELL",
+            "lots": float(pos.volume),
+            "openPrice": float(pos.price_open),
+            "currentPrice": float(pos.price_current),
+            "sl": float(pos.sl),
+            "tp": float(pos.tp),
+            "profit": round(float(pos.profit), 2),
+            "comment": str(pos.comment),
+            "magic": int(pos.magic)
+        })
+    return results
+
+def send_copy_order(server: str, login: int, password: str, symbol: str, order_type_str: str, lots: float, sl: float = 0.0, tp: float = 0.0, magic: int = 888001, comment: str = "AlphaSync"):
+    success, msg = login_to_mt5(server, login, password)
+    if not success:
+        return {"success": False, "error": msg}
+
+    symbol_info = mt5.symbol_info(symbol)
+    if symbol_info is None:
+        return {"success": False, "error": f"Symbol '{symbol}' not found on copier broker"}
+
+    if not symbol_info.visible:
+        if not mt5.symbol_select(symbol, True):
+            return {"success": False, "error": f"Could not select symbol '{symbol}'"}
+
+    is_buy = order_type_str.upper() == "BUY"
+    order_type = mt5.ORDER_TYPE_BUY if is_buy else mt5.ORDER_TYPE_SELL
+    price = mt5.symbol_info_tick(symbol).ask if is_buy else mt5.symbol_info_tick(symbol).bid
+
+    # Normalize lots to broker steps
+    lot_step = symbol_info.volume_step or 0.01
+    vol = max(symbol_info.volume_min, min(symbol_info.volume_max, round(lots / lot_step) * lot_step))
+    vol = round(vol, 2)
+
+    request = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "symbol": symbol,
+        "volume": vol,
+        "type": order_type,
+        "price": price,
+        "sl": float(sl) if sl > 0 else 0.0,
+        "tp": float(tp) if tp > 0 else 0.0,
+        "deviation": 20,
+        "magic": magic,
+        "comment": comment[:31],
+        "type_time": mt5.ORDER_TIME_GTC,
+        "type_filling": mt5.ORDER_FILLING_IOC,
+    }
+
+    result = mt5.order_send(request)
+    if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
+        retcode = getattr(result, 'retcode', 'Unknown')
+        comment_res = getattr(result, 'comment', 'Order failed')
+        return {"success": False, "error": f"Order failed (Code {retcode}: {comment_res})"}
+
+    return {
+        "success": True,
+        "orderTicket": result.order,
+        "dealTicket": result.deal,
+        "volume": result.volume,
+        "price": result.price
+    }
+
+def close_copier_position(server: str, login: int, password: str, ticket: int, symbol: str, lots: float, order_type_str: str):
+    success, msg = login_to_mt5(server, login, password)
+    if not success:
+        return {"success": False, "error": msg}
+
+    is_buy = order_type_str.upper() == "BUY"
+    close_type = mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY
+    price = mt5.symbol_info_tick(symbol).bid if is_buy else mt5.symbol_info_tick(symbol).ask
+
+    request = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "position": int(ticket),
+        "symbol": symbol,
+        "volume": float(lots),
+        "type": close_type,
+        "price": price,
+        "deviation": 20,
+        "type_time": mt5.ORDER_TIME_GTC,
+        "type_filling": mt5.ORDER_FILLING_IOC,
+    }
+
+    result = mt5.order_send(request)
+    if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
+        retcode = getattr(result, 'retcode', 'Unknown')
+        return {"success": False, "error": f"Close failed: {retcode}"}
+
+    return {"success": True, "closedTicket": ticket}
+

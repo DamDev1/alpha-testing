@@ -1,0 +1,121 @@
+import os
+import json
+import time
+import threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse
+
+import config
+import mt5_engine
+import worker_copier
+
+START_TIME = time.time()
+copier_thread = None
+
+class WorkerRequestHandler(BaseHTTPRequestHandler):
+    """
+    High-performance, zero-dependency HTTP server built with Python standard library.
+    Eliminates external pydantic / fastapi package requirement and runs on any Python version.
+    """
+    
+    def log_message(self, format, *args):
+        # Override to keep terminal output clean
+        return
+
+    def _send_json(self, status_code: int, data: dict):
+        response_bytes = json.dumps(data).encode('utf-8')
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(response_bytes)))
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        self.end_headers()
+        self.wfile.write(response_bytes)
+
+    def do_OPTIONS(self):
+        # Handle CORS preflight requests from Vercel
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        self.end_headers()
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == '/health' or url.path == '/':
+            mt5_ok = mt5_engine.init_terminal(config.MT5_TERMINAL_PATH)
+            uptime_sec = int(time.time() - START_TIME)
+            self._send_json(200, {
+                "status": "online" if mt5_ok else "terminal_error",
+                "terminalInitialized": mt5_ok,
+                "uptimeSeconds": uptime_sec,
+                "copierRunning": copier_thread is not None and copier_thread.is_alive()
+            })
+        else:
+            self._send_json(404, {"error": "Endpoint not found"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if url.path == '/api/verify':
+            # Check secret API key if configured
+            if config.WORKER_API_KEY and config.WORKER_API_KEY.strip():
+                auth_header = self.headers.get('Authorization', '')
+                expected = f"Bearer {config.WORKER_API_KEY.strip()}"
+                if auth_header.strip() != expected:
+                    self._send_json(401, {"error": "Unauthorized: Invalid Worker API Key"})
+                    return
+
+            try:
+                content_length = int(self.headers.get('Content-Length', 0))
+                body_bytes = self.rfile.read(content_length)
+                body = json.loads(body_bytes.decode('utf-8'))
+                
+                server = str(body.get('server', '')).strip()
+                login_str = str(body.get('login', '')).strip()
+                password = str(body.get('password', '')).strip()
+
+                if not server or not login_str or not password:
+                    self._send_json(400, {
+                        "success": False,
+                        "error": "Missing required fields: server, login, or password."
+                    })
+                    return
+
+                login_int = int(login_str)
+                res = mt5_engine.verify_and_audit_account(server, login_int, password)
+                self._send_json(200, res)
+
+            except ValueError:
+                self._send_json(400, {
+                    "success": False,
+                    "error": "MT5 Login ID must be a numeric account number."
+                })
+            except Exception as e:
+                self._send_json(500, {
+                    "success": False,
+                    "error": str(e)
+                })
+        else:
+            self._send_json(404, {"error": "Endpoint not found"})
+
+def run_server():
+    global copier_thread
+    try:
+        copier_thread = threading.Thread(target=worker_copier.run_worker, daemon=True)
+        copier_thread.start()
+        print("✅ AlphaSync Trade Copier 24/7 Engine launched in background thread.")
+    except Exception as e:
+        print(f"⚠️ Could not start background trade copier: {e}")
+
+    server_address = ('0.0.0.0', config.PORT)
+    httpd = ThreadingHTTPServer(server_address, WorkerRequestHandler)
+    print(f"🚀 AlphaSync Worker API running on http://0.0.0.0:{config.PORT}")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[Worker] Shutting down server...")
+        httpd.server_close()
+
+if __name__ == '__main__':
+    run_server()
