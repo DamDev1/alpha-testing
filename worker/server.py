@@ -66,6 +66,8 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
                 "copierRunning": copier_alive
             })
         elif url.path == '/events':
+            if not self._is_authorized():
+                return
             self.close_connection = True
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')

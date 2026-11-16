@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
 import { verifyToken } from '@/lib/auth';
@@ -10,6 +11,9 @@ interface RouteContext {
 export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid strategy ID' }, { status: 400 });
+    }
     await connectToDatabase();
 
     const strategy = await Strategy.findById(id).select('reviews traderName strategyTitle').lean();
@@ -29,11 +33,26 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
 export async function POST(req: NextRequest, context: RouteContext) {
   try {
-    const { id } = await context.params;
-    const body = await req.json();
-    const { author, rating, comment, verifiedDuration } = body;
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+    const user = actualToken ? verifyToken(actualToken) : null;
 
-    if (!comment || !rating) {
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized. Please sign in to leave a review.' }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid strategy ID' }, { status: 400 });
+    }
+
+    const body = await req.json();
+    const { rating, comment, verifiedDuration } = body;
+
+    const cleanComment = String(comment || '').trim();
+    const numericRating = Number(rating);
+    if (!cleanComment || !Number.isFinite(numericRating)) {
       return NextResponse.json(
         { error: 'Comment and star rating (1-5) are required.' },
         { status: 400 }
@@ -41,38 +60,29 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const newReview = {
-      author: author || 'Verified Copier',
-      verifiedDuration: verifiedDuration || 'Copying for 1 month',
-      rating: Math.max(1, Math.min(5, Number(rating))),
+      author: user.name || 'Verified Copier',
+      verifiedDuration: String(verifiedDuration || 'Active Copier').slice(0, 60),
+      rating: Math.max(1, Math.min(5, Math.round(numericRating))),
       date: 'Just now',
-      comment: String(comment).trim(),
+      comment: cleanComment.slice(0, 1000),
     };
 
-    try {
-      await connectToDatabase();
-      const strategy = await Strategy.findByIdAndUpdate(
-        id,
-        { $push: { reviews: newReview } },
-        { new: true }
-      );
+    await connectToDatabase();
+    const strategy = await Strategy.findByIdAndUpdate(
+      id,
+      { $push: { reviews: newReview } },
+      { new: true }
+    );
 
-      if (!strategy) {
-        return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: 'Review posted successfully!',
-        review: newReview,
-      });
-    } catch {
-      // In-memory fallback
-      return NextResponse.json({
-        success: true,
-        message: 'Review posted successfully (dev mode)!',
-        review: newReview,
-      });
+    if (!strategy) {
+      return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
     }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Review posted successfully!',
+      review: newReview,
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to post review';
     return NextResponse.json({ error: message }, { status: 500 });

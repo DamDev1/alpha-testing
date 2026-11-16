@@ -3,7 +3,7 @@ import sys
 import os
 import signal
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from pymongo import MongoClient
 import MetaTrader5 as mt5
 from colorama import init, Fore, Style
@@ -470,10 +470,16 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
     if not master_login or not master_server:
         return
 
-    # Find all active subscriptions for this strategy
+    # Find all non-expired active subscriptions for this strategy
+    now_utc = datetime.now(timezone.utc)
     subs = list(db.subscriptions.find({
         'strategyId': strategy_id,
-        'status': 'ACTIVE'
+        'status': 'ACTIVE',
+        '$or': [
+            {'expiryDate': {'$exists': False}},
+            {'expiryDate': None},
+            {'expiryDate': {'$gt': now_utc}},
+        ],
     }))
 
     # Deduplicate subscriptions by copier login
@@ -995,6 +1001,39 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
                 except Exception:
                     pass
 
+def expire_overdue_subscriptions(db):
+    """Marks active subscriptions past their 30-day expiryDate as EXPIRED and updates strategy counts."""
+    now_utc = datetime.now(timezone.utc)
+    overdue = list(db.subscriptions.find(
+        {'status': 'ACTIVE', 'expiryDate': {'$lte': now_utc}},
+        {'_id': 1, 'strategyId': 1, 'mt5Login': 1, 'strategyTitle': 1},
+    ))
+    if not overdue:
+        return
+
+    overdue_ids = [s['_id'] for s in overdue]
+    db.subscriptions.update_many(
+        {'_id': {'$in': overdue_ids}, 'status': 'ACTIVE'},
+        {'$set': {'status': 'EXPIRED', 'updatedAt': now_utc}},
+    )
+    db.copieraccounts.update_many(
+        {'connectedSubscriptionId': {'$in': overdue_ids}},
+        {'$unset': {
+            'connectedStrategyId': '',
+            'connectedStrategyTitle': '',
+            'connectedTraderName': '',
+            'connectedSubscriptionId': '',
+        }},
+    )
+
+    affected_strategies = {s.get('strategyId') for s in overdue if s.get('strategyId')}
+    for sid in affected_strategies:
+        active_count = db.subscriptions.count_documents({'strategyId': sid, 'status': 'ACTIVE'})
+        db.strategies.update_one({'_id': sid}, {'$set': {'subscribersCount': active_count}})
+
+    print(f"{Fore.YELLOW}[Subscription Expiry] Auto-expired {len(overdue_ids)} subscription(s) past 30-day cycle.{Style.RESET_ALL}")
+
+
 def run_worker():
     print_banner()
 
@@ -1017,6 +1056,12 @@ def run_worker():
     while RUNNING:
         try:
             loop_count += 1
+            if loop_count % 10 == 1:
+                try:
+                    expire_overdue_subscriptions(db)
+                except Exception as exp_err:
+                    print(f"{Fore.YELLOW}[Expiry Check Warn] {exp_err}{Style.RESET_ALL}")
+
             # Fetch all connected strategies with encrypted investor passwords
             strategies = list(db.strategies.find({'encryptedInvestorPassword': {'$exists': True, '$ne': ''}}))
 

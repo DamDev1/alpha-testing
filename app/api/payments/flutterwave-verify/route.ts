@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
+import { getPlatformSettings } from '@/models/PlatformSettings';
+import { verifyToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+    const user = actualToken ? verifyToken(actualToken) : null;
+
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const { transaction_id, tx_ref, strategyId } = body;
 
@@ -16,32 +27,41 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    // Verify strategy exists and hasn't exceeded 5-copier limit
+    // Verify strategy exists and hasn't exceeded configured max copiers limit
     if (strategyId) {
-      const strategy = await Strategy.findById(strategyId);
-      if (strategy && (strategy.subscribersCount || 0) >= 5) {
+      const [strategy, settings] = await Promise.all([
+        Strategy.findById(strategyId),
+        getPlatformSettings(),
+      ]);
+      if (strategy && (strategy.subscribersCount || 0) >= settings.maxCopiersPerTrader) {
         return NextResponse.json(
           {
-            error:
-              'This strategy has reached its 5-copier maximum capacity for Phase 1 testing.',
+            error: `This strategy has reached its ${settings.maxCopiersPerTrader}-copier maximum capacity.`,
           },
           { status: 400 }
         );
       }
     }
 
-    const secretKey = process.env.FLUTTERWAVE_SECRET_KEY;
+    const secretKey = process.env.FLUTTERWAVE_SECRET_KEY?.trim();
 
-    // If live/test secret key is configured in .env.local, verify with Flutterwave API
-    if (secretKey && secretKey.trim().length > 0 && transaction_id) {
+    if (secretKey) {
+      if (!transaction_id) {
+        return NextResponse.json(
+          { verified: false, error: 'Missing Flutterwave transaction_id' },
+          { status: 400 }
+        );
+      }
+
       try {
+        const txIdClean = encodeURIComponent(String(transaction_id).trim());
         const flwResponse = await fetch(
-          `https://api.flutterwave.com/v3/transactions/${transaction_id}/verify`,
+          `https://api.flutterwave.com/v3/transactions/${txIdClean}/verify`,
           {
             method: 'GET',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${secretKey.trim()}`,
+              Authorization: `Bearer ${secretKey}`,
             },
           }
         );
@@ -62,22 +82,35 @@ export async function POST(req: NextRequest) {
             customer: flwData.data.customer,
             message: 'Flutterwave payment verified successfully',
           });
-        } else {
-          return NextResponse.json(
-            {
-              verified: false,
-              error: flwData.message || 'Payment verification failed at Flutterwave gateway',
-            },
-            { status: 400 }
-          );
         }
+
+        return NextResponse.json(
+          {
+            verified: false,
+            error: flwData.message || 'Payment verification failed at Flutterwave gateway',
+          },
+          { status: 400 }
+        );
       } catch (err: unknown) {
         console.error('Flutterwave API connection error:', err);
-        // If API call network fails in dev, allow fallback verification if tx_ref exists
+        return NextResponse.json(
+          {
+            verified: false,
+            error: 'Could not reach Flutterwave verification gateway.',
+          },
+          { status: 502 }
+        );
       }
     }
 
-    // In sandbox or dev mode when no live API secret key is configured:
+    if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json(
+        { verified: false, error: 'Flutterwave secret key is not configured.' },
+        { status: 503 }
+      );
+    }
+
+    // Development sandbox mode only when FLUTTERWAVE_SECRET_KEY is not configured
     return NextResponse.json({
       verified: true,
       transaction_id: transaction_id || `sim_${Date.now()}`,

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
+import { verifyToken } from '@/lib/auth';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,12 +11,27 @@ interface RouteContext {
 export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid strategy ID' }, { status: 400 });
+    }
+
+    const token = req.cookies.get('token')?.value;
+    const authHeader = req.headers.get('authorization');
+    const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+    const user = actualToken ? verifyToken(actualToken) : null;
+
     await connectToDatabase();
 
-    const s = await Strategy.findById(id).lean();
+    const s = await Strategy.findById(id)
+      .select('-encryptedInvestorPassword -iv -tag')
+      .lean();
     if (!s) {
       return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
     }
+
+    const canViewPrivateFields = Boolean(
+      user && (user.role === 'ADMIN' || String(s.userId) === user.userId)
+    );
 
     const formatted = {
       id: String(s._id),
@@ -23,10 +40,14 @@ export async function GET(req: NextRequest, context: RouteContext) {
       strategyTitle: s.strategyTitle,
       description: s.description,
       mt5Server: s.mt5Server,
-      mt5Login: s.mt5Login,
+      ...(canViewPrivateFields
+        ? {
+            mt5Login: s.mt5Login,
+            payoutBank: s.payoutBank,
+            payoutAccount: s.payoutAccount,
+          }
+        : {}),
       monthlyPrice: s.monthlyPrice,
-      payoutBank: s.payoutBank,
-      payoutAccount: s.payoutAccount,
       verifiedStatus: s.verifiedStatus,
       rejectionReason: s.rejectionReason,
       isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',

@@ -1,14 +1,29 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Subscription from '@/models/Subscription';
 import TradeLog from '@/models/TradeLog';
 
+function safeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const signature = req.headers.get('verif-hash');
-    const secretHash = process.env.FLUTTERWAVE_WEBHOOK_HASH;
+    const secretHash = process.env.FLUTTERWAVE_WEBHOOK_HASH?.trim();
 
-    if (secretHash && signature !== secretHash) {
+    if (!secretHash) {
+      return NextResponse.json(
+        { error: 'Webhook signature verification is not configured.' },
+        { status: 503 }
+      );
+    }
+
+    if (!signature || !safeStringEqual(signature, secretHash)) {
       return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
     }
 

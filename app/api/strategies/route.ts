@@ -43,34 +43,43 @@ export async function GET(req: NextRequest) {
       .sort({ createdAt: -1 })
       .lean();
 
-    const formatted = strategies.map((s) => ({
-      id: String(s._id),
-      userId: String(s.userId),
-      traderName: s.traderName,
-      strategyTitle: s.strategyTitle,
-      description: s.description,
-      mt5Server: s.mt5Server,
-      mt5Login: s.mt5Login,
-      monthlyPrice: s.monthlyPrice,
-      payoutBank: s.payoutBank,
-      payoutAccount: s.payoutAccount,
-      verifiedStatus: s.verifiedStatus,
-      rejectionReason: s.rejectionReason,
-      isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
-      isFeatured: s.isFeatured,
-      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
-      initialBalance: s.initialBalance || s.balance || 0,
-      balance: s.balance || 0,
-      equity: s.equity || 0,
-      gainPercent: s.gainPercent || 0,
-      drawdownPercent: s.drawdownPercent || 0,
-      winRatePercent: s.winRatePercent || 0,
-      totalTrades: s.totalTrades || 0,
-      subscribersCount: s.subscribersCount || 0,
-      auditScorecard: s.auditScorecard || undefined,
-      lastTrade: s.lastTrade || null,
-      recentTrades: s.recentTrades || [],
-    }));
+    const formatted = strategies.map((s) => {
+      const canViewPrivate = Boolean(
+        user && (user.role === 'ADMIN' || String(s.userId) === user.userId)
+      );
+      return {
+        id: String(s._id),
+        userId: String(s.userId),
+        traderName: s.traderName,
+        strategyTitle: s.strategyTitle,
+        description: s.description,
+        mt5Server: s.mt5Server,
+        ...(canViewPrivate
+          ? {
+              mt5Login: s.mt5Login,
+              payoutBank: s.payoutBank,
+              payoutAccount: s.payoutAccount,
+            }
+          : {}),
+        monthlyPrice: s.monthlyPrice,
+        verifiedStatus: s.verifiedStatus,
+        rejectionReason: s.rejectionReason,
+        isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
+        isFeatured: s.isFeatured,
+        createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
+        initialBalance: s.initialBalance || s.balance || 0,
+        balance: s.balance || 0,
+        equity: s.equity || 0,
+        gainPercent: s.gainPercent || 0,
+        drawdownPercent: s.drawdownPercent || 0,
+        winRatePercent: s.winRatePercent || 0,
+        totalTrades: s.totalTrades || 0,
+        subscribersCount: s.subscribersCount || 0,
+        auditScorecard: s.auditScorecard || undefined,
+        lastTrade: s.lastTrade || null,
+        recentTrades: s.recentTrades || [],
+      };
+    });
 
     return NextResponse.json({ strategies: formatted });
   } catch (error: unknown) {
