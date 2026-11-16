@@ -238,7 +238,7 @@ export default function BrowseTradersPage() {
                     <div className="surface-elevated p-2.5 rounded-xl text-center">
                       <span className="text-[10px] uppercase font-bold text-theme-muted block">Max Drawdown</span>
                       <span className="text-sm font-black text-loss block mt-0.5">
-                        {strat.drawdownPercent || 6.8}%
+                        {strat.drawdownPercent || 0}%
                       </span>
                     </div>
                   </div>

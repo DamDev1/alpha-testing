@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     }
 
     const strategies = await Strategy.find(filter)
-      .select('-encryptedInvestorPassword -iv -tag -recentTrades -reviews')
+      .select('-encryptedInvestorPassword -iv -tag -reviews')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
       subscribersCount: s.subscribersCount || 0,
       auditScorecard: s.auditScorecard || undefined,
       lastTrade: s.lastTrade || null,
+      recentTrades: s.recentTrades || [],
     }));
 
     return NextResponse.json({ strategies: formatted });

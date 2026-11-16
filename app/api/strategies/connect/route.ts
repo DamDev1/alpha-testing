@@ -263,7 +263,7 @@ export async function POST(req: NextRequest) {
           userId: user.userId,
           email: user.email,
           title: '🔍 90-Day MT5 Track Record Submitted for Verification',
-          message: `We connected to ${mt5Server} (#${mt5Login}) via read-only Investor Password and audited your past 3 months (${totalTrades} trades, ${drawdownPercent}% max drawdown). Your profile is currently Unlisted while Admin reviews your scorecard.`,
+          message: `We connected to ${mt5Server} (#${mt5Login}) via read-only Investor Password and audited your past 3 months (${totalTrades} trades, ${drawdownPercent}% max drawdown). Your profile is currently Unlisted while your scorecard is under review.`,
           traderName: traderDisplayName,
           type: 'TRADE_CLOSE',
         });
@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
         success: true,
         message:
           targetStatus === 'PENDING_REVIEW'
-            ? 'MT5 Investor Account connected! Your 90-day trade history has been audited and submitted for Admin Verification. Your profile is private/unlisted until approved.'
+            ? 'MT5 Investor Account connected! Your 90-day trade history has been audited and submitted for verification. Your profile is private/unlisted until approved.'
             : targetStatus === 'PAUSED'
             ? 'Strategy auto-paused: Drawdown exceeded 30% limit. Active copiers in their 30-day guarantee window have been refunded.'
             : 'Verified strategy settings updated successfully.',

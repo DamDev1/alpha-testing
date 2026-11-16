@@ -1,8 +1,10 @@
 import os
 import time
+import threading
 from datetime import datetime, timedelta
 import MetaTrader5 as mt5
 
+MT5_LOCK = threading.RLock()
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
 
 def init_terminal(path=None):
@@ -11,181 +13,265 @@ def init_terminal(path=None):
         return mt5.initialize(path=terminal)
     return mt5.initialize()
 
-def login_to_mt5(server: str, login: int, password: str, timeout: int = 8000):
-    if not init_terminal():
-        return False, f"Failed to initialize MT5 terminal at {TERMINAL_PATH}"
-    
+def _is_account_hydrated(info) -> bool:
+    if info is None:
+        return False
+    bal = float(getattr(info, 'balance', 0.0) or 0.0)
+    eq = float(getattr(info, 'equity', 0.0) or 0.0)
+    if bal <= 0.0 or eq > 0.0:
+        return True
+    positions = mt5.positions_get()
+    if positions:
+        floating = sum(float(getattr(p, 'profit', 0.0) or 0.0) for p in positions)
+        if floating <= -bal * 0.85:
+            return True
+    return False
+
+def wait_for_account_sync(login_id: int, timeout_sec: float = 10.0):
+    """
+    MetaTrader 5 switches accounts asynchronously after mt5.login() returns True.
+    Wait until mt5.account_info() matches login_id AND equity has hydrated
+    (avoiding stale previous-account data or transient equity=0.0 mid-handshake).
+    """
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        info = mt5.account_info()
+        if info is not None and info.login == login_id and _is_account_hydrated(info):
+            time.sleep(0.25)
+            confirm = mt5.account_info()
+            if confirm is not None and confirm.login == login_id and _is_account_hydrated(confirm):
+                return confirm
+        time.sleep(0.2)
+    return None
+
+def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: str, timeout: int = 10000):
+    if os.path.exists(TERMINAL_PATH):
+        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
+    return mt5.initialize(server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
+
+def login_to_mt5(server: str, login: int, password: str, timeout: int = 10000):
     server_clean = str(server).strip()
     login_id = int(str(login).strip())
     pass_clean = str(password).strip()
 
-    logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
-    if not logged_in:
-        err = mt5.last_error()
-        return False, f"MT5 login failed on {server_clean}: {err}"
-    
+    # Fast-path if terminal is already initialized and hydrated on the target account
+    if init_terminal():
+        curr = mt5.account_info()
+        if curr and curr.login == login_id and _is_account_hydrated(curr):
+            return True, "Already logged in"
+
+        logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
+        if not logged_in:
+            err = mt5.last_error()
+            if err and len(err) > 0 and err[0] in (-10001, -10004, -10005, -6):
+                mt5.shutdown()
+                time.sleep(0.5)
+                logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
+                if not logged_in:
+                    err = mt5.last_error()
+                    return False, f"MT5 reconnect failed on {server_clean}: {err}"
+            else:
+                return False, f"MT5 login failed on {server_clean}: {err}"
+    else:
+        # Terminal initialize() without credentials failed (e.g. -6 Authorization failed on last GUI account).
+        # Re-initialize directly with this account's credentials instead of aborting.
+        mt5.shutdown()
+        time.sleep(0.3)
+        logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
+        if not logged_in:
+            err = mt5.last_error()
+            return False, f"Failed to initialize MT5 terminal for #{login_id} on {server_clean}: {err}"
+
+    synced = wait_for_account_sync(login_id, timeout_sec=10.0)
+    if synced is None:
+        curr_after = mt5.account_info()
+        got_login = getattr(curr_after, 'login', None)
+        got_eq = getattr(curr_after, 'equity', None)
+        return False, f"MT5 account #{login_id} did not finish syncing on {server_clean} (current login={got_login}, equity={got_eq})"
+
     return True, "Connected successfully"
 
 def get_account_overview(server: str, login: int, password: str):
-    success, msg = login_to_mt5(server, login, password)
-    if not success:
-        return {"success": False, "error": msg}
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
 
-    info = mt5.account_info()
-    if info is None:
-        return {"success": False, "error": "Could not read account info from broker"}
+        info = mt5.account_info()
+        if info is None:
+            return {"success": False, "error": "Could not read account info from broker"}
 
-    data = {
-        "success": True,
-        "login": info.login,
-        "server": info.server,
-        "currency": info.currency,
-        "balance": round(float(info.balance), 2),
-        "equity": round(float(info.equity), 2),
-        "profit": round(float(info.profit), 2),
-        "margin": round(float(info.margin), 2),
-        "freeMargin": round(float(info.margin_free), 2),
-        "leverage": info.leverage,
-    }
-    return data
+        data = {
+            "success": True,
+            "login": info.login,
+            "server": info.server,
+            "currency": info.currency,
+            "balance": round(float(info.balance), 2),
+            "equity": round(float(info.equity), 2),
+            "profit": round(float(info.profit), 2),
+            "margin": round(float(info.margin), 2),
+            "freeMargin": round(float(info.margin_free), 2),
+            "leverage": info.leverage,
+        }
+        return data
 
 def verify_and_audit_account(server: str, login: int, password: str):
     """Audits past 90 days of trades for Real Trader Verification."""
-    success, msg = login_to_mt5(server, login, password)
-    if not success:
-        return {"success": False, "error": msg}
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
 
-    info = mt5.account_info()
-    if info is None:
-        return {"success": False, "error": "Failed to read account metrics"}
+        login_int = int(str(login).strip())
+        info = mt5.account_info()
+        if info is None or info.login != login_int or not _is_account_hydrated(info):
+            return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
 
-    from_date = datetime.now() - timedelta(days=90)
-    to_date = datetime.now()
-    deals = mt5.history_deals_get(from_date, to_date)
+        from_date = datetime.now() - timedelta(days=90)
+        to_date = datetime.now() + timedelta(days=2)
+        deals = mt5.history_deals_get(from_date, to_date)
 
-    trade_mode = getattr(info, 'trade_mode', 2)
-    server_lower = str(info.server).lower()
-    is_live_account = (trade_mode == getattr(mt5, 'ACCOUNT_TRADE_MODE_REAL', 2)) and ('demo' not in server_lower) and ('contest' not in server_lower)
+        confirm_after = mt5.account_info()
+        if confirm_after is None or confirm_after.login != login_int:
+            return {"success": False, "error": f"Account switched away during audit for #{login_int}"}
 
-    closed_trades = []
-    total_profit = 0.0
-    gross_profit = 0.0
-    gross_loss = 0.0
-    wins = 0
-    losses = 0
-    active_weeks_set = set()
-    martingale_spikes = 0
-    prev_was_loss = False
-    prev_lots = 0.0
+        trade_mode = getattr(info, 'trade_mode', 2)
+        server_lower = str(info.server).lower()
+        is_live_account = (trade_mode == getattr(mt5, 'ACCOUNT_TRADE_MODE_REAL', 2)) and ('demo' not in server_lower) and ('contest' not in server_lower)
 
-    current_balance = float(info.balance)
-    current_equity = float(info.equity)
+        closed_trades = []
+        total_profit = 0.0
+        gross_profit = 0.0
+        gross_loss = 0.0
+        wins = 0
+        losses = 0
+        active_weeks_set = set()
+        martingale_spikes = 0
+        prev_was_loss = False
+        prev_lots = 0.0
 
-    if deals:
-        for deal in deals:
-            if deal.entry == mt5.DEAL_ENTRY_OUT:
-                profit = float(deal.profit) + float(getattr(deal, 'swap', 0.0)) + float(getattr(deal, 'commission', 0.0))
-                total_profit += profit
-                lots = float(deal.volume)
-                deal_dt = datetime.fromtimestamp(deal.time)
-                active_weeks_set.add((deal_dt.year, deal_dt.isocalendar()[1]))
+        current_balance = float(info.balance)
+        current_equity = float(info.equity)
 
-                if prev_was_loss and prev_lots > 0 and lots >= prev_lots * 1.9:
-                    martingale_spikes += 1
+        entry_deals_by_pos = {}
+        out_types = (mt5.DEAL_ENTRY_OUT, getattr(mt5, 'DEAL_ENTRY_INOUT', 2))
 
-                if profit > 0:
-                    wins += 1
-                    gross_profit += profit
-                    prev_was_loss = False
-                elif profit < 0:
-                    losses += 1
-                    gross_loss += abs(profit)
-                    prev_was_loss = True
-                prev_lots = lots
+        if deals:
+            for deal in deals:
+                if deal.entry == mt5.DEAL_ENTRY_IN:
+                    pos_id = getattr(deal, 'position_id', None)
+                    if pos_id:
+                        entry_deals_by_pos[pos_id] = {
+                            "price": float(deal.price),
+                            "type": "BUY" if deal.type == mt5.DEAL_TYPE_BUY else "SELL",
+                        }
 
-                trade_type = "BUY" if deal.type == mt5.DEAL_TYPE_BUY else "SELL"
-                closed_trades.append({
-                    "id": str(deal.ticket),
-                    "symbol": deal.symbol,
-                    "type": trade_type,
-                    "lots": lots,
-                    "openPrice": float(deal.price),
-                    "closePrice": float(deal.price),
-                    "profit": round(profit, 2),
-                    "closeTime": deal_dt.strftime('%Y-%m-%d %H:%M:%S')
-                })
+            for deal in deals:
+                if deal.entry in out_types:
+                    profit = float(deal.profit) + float(getattr(deal, 'swap', 0.0)) + float(getattr(deal, 'commission', 0.0))
+                    total_profit += profit
+                    lots = float(deal.volume)
+                    deal_dt = datetime.fromtimestamp(deal.time)
+                    active_weeks_set.add((deal_dt.year, deal_dt.isocalendar()[1]))
 
-    total_closed = len(closed_trades)
-    win_rate = round((wins / total_closed * 100), 1) if total_closed > 0 else 0.0
-    profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (round(gross_profit, 2) if gross_profit > 0 else 1.0)
+                    if prev_was_loss and prev_lots > 0 and lots >= prev_lots * 1.9:
+                        martingale_spikes += 1
 
-    starting_est = max(100.0, current_balance - total_profit)
-    running_eq = starting_est
-    peak_eq = starting_est
-    max_dd_pct = 0.0
-    for tr in closed_trades:
-        running_eq += tr['profit']
-        if running_eq > peak_eq:
-            peak_eq = running_eq
-        if peak_eq > 0:
-            dd = ((peak_eq - running_eq) / peak_eq) * 100.0
-            if dd > max_dd_pct:
-                max_dd_pct = dd
+                    if profit > 0:
+                        wins += 1
+                        gross_profit += profit
+                        prev_was_loss = False
+                    elif profit < 0:
+                        losses += 1
+                        gross_loss += abs(profit)
+                        prev_was_loss = True
+                    prev_lots = lots
 
-    if current_balance > 0 and current_equity < current_balance:
-        floating_dd = ((current_balance - current_equity) / current_balance) * 100.0
-        if floating_dd > max_dd_pct:
-            max_dd_pct = floating_dd
+                    entry_info = entry_deals_by_pos.get(getattr(deal, 'position_id', None))
+                    open_price = entry_info["price"] if entry_info else float(deal.price)
+                    trade_type = entry_info["type"] if entry_info else ("SELL" if deal.type == mt5.DEAL_TYPE_BUY else "BUY")
+                    closed_trades.append({
+                        "id": str(deal.ticket),
+                        "symbol": deal.symbol,
+                        "type": trade_type,
+                        "lots": lots,
+                        "openPrice": open_price,
+                        "closePrice": float(deal.price),
+                        "profit": round(profit, 2),
+                        "closeTime": deal_dt.strftime('%Y-%m-%d %H:%M:%S')
+                    })
 
-    max_dd_pct = round(max_dd_pct, 1)
-    gain_pct = round((total_profit / starting_est) * 100.0, 1) if starting_est > 0 else 0.0
+        total_closed = len(closed_trades)
+        win_rate = round((wins / total_closed * 100), 1) if total_closed > 0 else 0.0
+        profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (round(gross_profit, 2) if gross_profit > 0 else 1.0)
 
-    closed_trades.sort(key=lambda t: t['closeTime'], reverse=True)
-    last_trade = closed_trades[0] if closed_trades else None
+        starting_est = max(10.0, current_balance - total_profit)
+        running_eq = starting_est
+        peak_eq = starting_est
+        max_dd_pct = 0.0
+        for tr in closed_trades:
+            running_eq += tr['profit']
+            if running_eq > peak_eq:
+                peak_eq = running_eq
+            if peak_eq > 0:
+                dd = ((peak_eq - running_eq) / peak_eq) * 100.0
+                if dd > max_dd_pct:
+                    max_dd_pct = dd
 
-    flags = []
-    if not is_live_account:
-        flags.append("Demo/Contest server detected (Real live account required)")
-    if total_closed < 20:
-        flags.append(f"Insufficient 90-day trade count ({total_closed} trades; minimum 20-30 required)")
-    if max_dd_pct > 30.0:
-        flags.append(f"Max drawdown ({max_dd_pct}%) exceeds hard 30% risk limit")
-    if martingale_spikes >= 2:
-        flags.append("Lot-doubling after losses (Martingale risk) detected")
+        if current_balance > 0 and current_equity < current_balance:
+            floating_dd = ((current_balance - current_equity) / current_balance) * 100.0
+            if floating_dd > max_dd_pct:
+                max_dd_pct = floating_dd
 
-    passed_checks = is_live_account and (total_closed >= 20) and (max_dd_pct <= 30.0) and (martingale_spikes < 2)
+        max_dd_pct = round(max_dd_pct, 1)
+        gain_pct = round((total_profit / starting_est) * 100.0, 1) if starting_est > 0 else 0.0
 
-    return {
-        "success": True,
-        "brokerServer": info.server,
-        "login": info.login,
-        "currency": info.currency,
-        "balance": round(current_balance, 2),
-        "equity": round(current_equity, 2),
-        "profit": round(float(info.profit), 2),
-        "leverage": info.leverage,
-        "winRatePercent": win_rate,
-        "gainPercent": gain_pct,
-        "drawdownPercent": max_dd_pct,
-        "totalTrades": total_closed,
-        "winsCount": wins,
-        "lossesCount": losses,
-        "lastTrade": last_trade,
-        "recentTrades": closed_trades[:15],
-        "auditScorecard": {
-            "isLiveAccount": is_live_account,
-            "trades90d": total_closed,
-            "maxDrawdownPercent": max_dd_pct,
+        closed_trades.sort(key=lambda t: t['closeTime'], reverse=True)
+        last_trade = closed_trades[0] if closed_trades else None
+
+        flags = []
+        if not is_live_account:
+            flags.append("Demo/Contest server detected (Real live account required)")
+        if total_closed < 20:
+            flags.append(f"Insufficient 90-day trade count ({total_closed} trades; minimum 20-30 required)")
+        if max_dd_pct > 30.0:
+            flags.append(f"Max drawdown ({max_dd_pct}%) exceeds hard 30% risk limit")
+        if martingale_spikes >= 2:
+            flags.append("Lot-doubling after losses (Martingale risk) detected")
+
+        passed_checks = is_live_account and (total_closed >= 20) and (max_dd_pct <= 30.0) and (martingale_spikes < 2)
+
+        return {
+            "success": True,
+            "brokerServer": info.server,
+            "login": info.login,
+            "currency": info.currency,
+            "balance": round(current_balance, 2),
+            "equity": round(current_equity, 2),
+            "profit": round(float(info.profit), 2),
+            "leverage": info.leverage,
             "winRatePercent": win_rate,
-            "profitFactor": profit_factor,
-            "netProfit90d": round(total_profit, 2),
-            "activeWeeks": len(active_weeks_set),
-            "martingaleDetected": martingale_spikes >= 2,
-            "passedAutomatedChecks": passed_checks,
-            "flags": flags,
-            "auditedAt": datetime.now().isoformat()
+            "gainPercent": gain_pct,
+            "drawdownPercent": max_dd_pct,
+            "totalTrades": total_closed,
+            "winsCount": wins,
+            "lossesCount": losses,
+            "lastTrade": last_trade,
+            "recentTrades": closed_trades[:30],
+            "auditScorecard": {
+                "isLiveAccount": is_live_account,
+                "trades90d": total_closed,
+                "maxDrawdownPercent": max_dd_pct,
+                "winRatePercent": win_rate,
+                "profitFactor": profit_factor,
+                "netProfit90d": round(total_profit, 2),
+                "activeWeeks": len(active_weeks_set),
+                "martingaleDetected": martingale_spikes >= 2,
+                "passedAutomatedChecks": passed_checks,
+                "flags": flags,
+                "auditedAt": datetime.now().isoformat()
+            }
         }
-    }
 
 def get_live_positions(server: str, login: int, password: str):
     success, msg = login_to_mt5(server, login, password)
@@ -291,4 +377,27 @@ def close_copier_position(server: str, login: int, password: str, ticket: int, s
         return {"success": False, "error": f"Close failed: {retcode}"}
 
     return {"success": True, "closedTicket": ticket}
+
+def compute_signed_usd_per_price(symbol: str, is_buy: bool, lots: float, open_price: float, current_price: float):
+    """
+    Uses MT5's native profit calculator to find the exact account-currency P/L change
+    per +1.0 change in close price (positive for BUY, negative for SELL).
+    """
+    try:
+        si = mt5.symbol_info(symbol)
+        tick_sz = float(getattr(si, 'trade_tick_size', 0.0) or 0.0) if si else 0.0
+        step = max(tick_sz * 1000.0, max(abs(float(current_price or open_price or 1.0)) * 0.001, 0.0001))
+        order_type = mt5.ORDER_TYPE_BUY if is_buy else mt5.ORDER_TYPE_SELL
+        p0 = mt5.order_calc_profit(order_type, symbol, float(lots), float(open_price), float(current_price))
+        p1 = mt5.order_calc_profit(order_type, symbol, float(lots), float(open_price), float(current_price) + step)
+        if p0 is not None and p1 is not None:
+            return (float(p1) - float(p0)) / step
+        if si and tick_sz > 0:
+            tick_val = float(getattr(si, 'trade_tick_value', 0.0) or 0.0)
+            if tick_val > 0:
+                direction = 1.0 if is_buy else -1.0
+                return direction * (tick_val / tick_sz) * float(lots)
+    except Exception:
+        pass
+    return None
 

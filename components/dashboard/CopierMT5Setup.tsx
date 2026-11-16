@@ -84,7 +84,7 @@ export default function CopierMT5Setup() {
     data: positions = [],
     isLoading: loadingPositions,
     refetch: refetchPositions,
-  } = useOpenPositions({ refetchInterval: 10000 });
+  } = useOpenPositions();
   const {
     data: history = [],
     isLoading: loadingHistory,

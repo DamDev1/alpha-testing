@@ -81,7 +81,7 @@ export default function MyStrategyPage() {
       });
       setStatusMsg({
         type: 'success',
-        text: 'MT5 Read-Only Investor Account synced! Your past 3 months (90 days) of trade history have been audited and submitted for Admin Verification.',
+        text: 'MT5 Read-Only Investor Account synced! Your past 3 months (90 days) of trade history have been audited and submitted for verification.',
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update strategy credentials';
@@ -199,7 +199,7 @@ export default function MyStrategyPage() {
                       ? `Auto-Paused: ${myStrategy.rejectionReason || 'Max drawdown went past the 30% safety limit. Current subscribers have been refunded.'}`
                       : status === 'REJECTED'
                       ? `Verification Declined: ${myStrategy.rejectionReason || 'Did not meet 90-day audit requirements.'}`
-                      : 'Your profile is live on the website in Unlisted mode. Once Admin approves your 90-day audit below, you will appear on Browse Traders and receive an In-App + Email notification.'}
+                      : 'Your profile is live on the website in Unlisted mode. Once your 90-day audit below is approved, you will appear on Browse Traders and receive an In-App + Email notification.'}
                   </p>
                 </div>
                 <Link

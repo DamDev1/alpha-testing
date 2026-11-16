@@ -17,12 +17,26 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
     const mongoose = (await import('mongoose')).default;
 
-    // 1. Fetch live snapshot from worker if available
-    let snapshot: any = null;
+    // 1. Fetch live snapshots from worker across all copier accounts for this user
+    let snapshotPositions: any[] = [];
     try {
-      snapshot = await mongoose.connection.db?.collection('copier_snapshots')?.findOne({
-        copierUserId: new mongoose.Types.ObjectId(user.userId),
-      });
+      const snapshots = await mongoose.connection.db
+        ?.collection('copier_snapshots')
+        ?.find({ copierUserId: new mongoose.Types.ObjectId(user.userId) })
+        ?.toArray();
+      if (Array.isArray(snapshots)) {
+        const seenTickets = new Set<number>();
+        for (const snap of snapshots) {
+          if (Array.isArray(snap.positions)) {
+            for (const pos of snap.positions) {
+              const t = Number(pos.ticket || 0);
+              if (t && seenTickets.has(t)) continue;
+              if (t) seenTickets.add(t);
+              snapshotPositions.push({ ...pos, _copierLogin: snap.copierLogin || '' });
+            }
+          }
+        }
+      }
     } catch {
       // ignore
     }
@@ -42,10 +56,10 @@ export async function GET(req: NextRequest) {
       if (log.masterTicket) openLogMapByMasterTicket[log.masterTicket] = log;
     }
 
-    // 3. Format positions from live snapshot (includes personal manual trades)
+    // 3. Format positions from live snapshots (includes personal manual trades)
     let positions: any[] = [];
-    if (snapshot && Array.isArray(snapshot.positions) && snapshot.positions.length > 0) {
-      positions = snapshot.positions.map((pos: any) => {
+    if (snapshotPositions.length > 0) {
+      positions = snapshotPositions.map((pos: any) => {
         const matchedLog = openLogMapByCopierTicket[pos.ticket] || null;
         const traderName = matchedLog?.strategyId?.traderName || (pos.isAlphaSync ? 'Master Trader' : 'Personal Manual Trade');
         const strategyTitle = matchedLog?.strategyId?.strategyTitle || (pos.isAlphaSync ? 'Copied Strategy' : 'Manual MT5 Order');
@@ -53,6 +67,7 @@ export async function GET(req: NextRequest) {
         return {
           id: String(pos.ticket),
           ticket: pos.ticket,
+          copierLogin: pos._copierLogin || '',
           subscriptionId: matchedLog?.subscriptionId ? String(matchedLog.subscriptionId) : '',
           strategyId: matchedLog?.strategyId?._id ? String(matchedLog.strategyId._id) : '',
           traderName,

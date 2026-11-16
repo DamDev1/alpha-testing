@@ -1,11 +1,15 @@
 import os
+import sys
 import json
 import time
+import queue
+import socket
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
 import config
+import event_bus
 import mt5_engine
 import worker_copier
 
@@ -44,14 +48,49 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == '/health' or url.path == '/':
-            mt5_ok = mt5_engine.init_terminal(config.MT5_TERMINAL_PATH)
+            copier_alive = copier_thread is not None and copier_thread.is_alive()
+            mt5_ok = copier_alive
+            if mt5_engine.MT5_LOCK.acquire(blocking=False):
+                try:
+                    import MetaTrader5 as mt5
+                    mt5_ok = (mt5.terminal_info() is not None) or mt5_engine.init_terminal(config.MT5_TERMINAL_PATH)
+                except Exception:
+                    mt5_ok = False
+                finally:
+                    mt5_engine.MT5_LOCK.release()
             uptime_sec = int(time.time() - START_TIME)
             self._send_json(200, {
                 "status": "online" if mt5_ok else "terminal_error",
                 "terminalInitialized": mt5_ok,
                 "uptimeSeconds": uptime_sec,
-                "copierRunning": copier_thread is not None and copier_thread.is_alive()
+                "copierRunning": copier_alive
             })
+        elif url.path == '/events':
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache, no-transform')
+            self.send_header('Connection', 'keep-alive')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+
+            q = event_bus.subscribe()
+            try:
+                self.wfile.write(b'data: {"type":"connected"}\n\n')
+                self.wfile.flush()
+                while True:
+                    try:
+                        item = q.get(timeout=15.0)
+                        msg = f"data: {json.dumps(item)}\n\n".encode('utf-8')
+                        self.wfile.write(msg)
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            finally:
+                event_bus.unsubscribe(q)
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
@@ -99,8 +138,30 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+    def handle_error(self, request, client_address):
+        exc_type, _, _ = sys.exc_info()
+        if exc_type in (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+            return
+        super().handle_error(request, client_address)
+
 def run_server():
     global copier_thread
+    server_address = ('0.0.0.0', config.PORT)
+    try:
+        httpd = QuietThreadingHTTPServer(server_address, WorkerRequestHandler)
+    except OSError as bind_err:
+        print(f"⚠️ Port {config.PORT} is already in use ({bind_err}). Another AlphaSync worker is already running — exiting to prevent MT5 terminal contention.")
+        sys.exit(1)
+
     try:
         copier_thread = threading.Thread(target=worker_copier.run_worker, daemon=True)
         copier_thread.start()
@@ -108,8 +169,6 @@ def run_server():
     except Exception as e:
         print(f"⚠️ Could not start background trade copier: {e}")
 
-    server_address = ('0.0.0.0', config.PORT)
-    httpd = ThreadingHTTPServer(server_address, WorkerRequestHandler)
     print(f"🚀 AlphaSync Worker API running on http://0.0.0.0:{config.PORT}")
     try:
         httpd.serve_forever()

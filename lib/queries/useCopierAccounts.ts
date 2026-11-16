@@ -48,7 +48,7 @@ export function useCopierAccounts() {
         maxAllowed: (data.maxAllowed || 3) as number,
       };
     },
-    staleTime: 15 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -65,8 +65,8 @@ export function useCopierAccount(accountId: string | undefined | null) {
       return (await res.json()) as CopierAccountDetailResponse;
     },
     enabled: Boolean(accountId),
-    staleTime: 10 * 1000,
-    refetchInterval: 15 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: false,
   });
 }
 
@@ -79,7 +79,7 @@ export function useConnectedMT5Status() {
       if (!res.ok) return { isConnected: false, account: null };
       return res.json();
     },
-    staleTime: 15 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
 }
 

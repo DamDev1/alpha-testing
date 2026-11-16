@@ -267,9 +267,9 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
                 </span>
               </div>
               <h2 className="text-base font-bold text-theme-primary mt-0.5">
-                {account.connectedTrader?.traderName || 'John Ade'}
+                {account.connectedTrader?.traderName || 'No Strategy Assigned'}
                 <span className="text-xs text-theme-muted font-normal ml-2">
-                  ({account.connectedTrader?.strategyTitle || 'Master Scalping Strategy'})
+                  ({account.connectedTrader?.strategyTitle || 'Connect a verified trader from Browse Traders'})
                 </span>
               </h2>
             </div>

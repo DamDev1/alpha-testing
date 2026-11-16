@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { TrendingUp, Calendar, ArrowUpRight, ShieldCheck, Activity, Info } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
+import { ClosedTrade } from '@/types';
 
 interface EquityPoint {
   date: string;
@@ -12,6 +13,9 @@ interface EquityPoint {
 interface EquityGrowthChartProps {
   gainPercent?: number;
   initialBalance?: number;
+  currentBalance?: number;
+  currentEquity?: number;
+  recentTrades?: ClosedTrade[];
   winRatePercent?: number;
   drawdownPercent?: number;
   totalTrades?: number;
@@ -19,56 +23,82 @@ interface EquityGrowthChartProps {
 
 export default function EquityGrowthChart({
   gainPercent = 0,
-  initialBalance = 1000,
+  initialBalance = 0,
+  currentBalance,
+  currentEquity,
+  recentTrades = [],
   winRatePercent,
-  drawdownPercent,
   totalTrades = 0,
 }: EquityGrowthChartProps) {
-  const [timeframe, setTimeframe] = useState<'7D' | '30D' | '90D' | 'ALL'>('30D');
+  const [timeframe, setTimeframe] = useState<'7D' | '30D' | '90D' | 'ALL'>('90D');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
-  // Generate realistic smooth compounding curve points
+  const liveEquity = currentEquity ?? currentBalance ?? initialBalance;
+  const displayStartCap = initialBalance > 0 ? initialBalance : liveEquity;
+
+  // Build audited equity curve directly from real MT5 closed trades (no synthetic multipliers)
   const points: EquityPoint[] = useMemo(() => {
-    let days = 30;
-    let factor = 1.0;
+    const now = Date.now();
+    const cutoffDays =
+      timeframe === '7D' ? 7 : timeframe === '30D' ? 30 : timeframe === '90D' ? 90 : 3650;
+    const cutoffMs = now - cutoffDays * 24 * 60 * 60 * 1000;
 
-    if (timeframe === '7D') {
-      days = 7;
-      factor = 0.25;
-    } else if (timeframe === '30D') {
-      days = 30;
-      factor = 1.0;
-    } else if (timeframe === '90D') {
-      days = 90;
-      factor = 2.4;
-    } else {
-      days = 180;
-      factor = 3.5;
+    const validTrades = (Array.isArray(recentTrades) ? recentTrades : [])
+      .filter((t) => {
+        if (!t.closeTime) return true;
+        const ts = new Date(t.closeTime.replace(' ', 'T')).getTime();
+        return Number.isNaN(ts) || ts >= cutoffMs;
+      })
+      .slice()
+      .reverse();
+
+    if (validTrades.length > 0) {
+      const windowPnl = validTrades.reduce((sum, t) => sum + Number(t.profit || 0), 0);
+      const startEq = Math.max(0.01, Number((liveEquity - windowPnl).toFixed(2)));
+      const firstDate = validTrades[0]?.closeTime
+        ? validTrades[0].closeTime.slice(0, 10)
+        : 'Start';
+
+      const list: EquityPoint[] = [
+        {
+          date: firstDate,
+          gain: 0,
+          equity: Number(startEq.toFixed(2)),
+        },
+      ];
+
+      let runningEq = startEq;
+      let runningPnl = 0;
+      for (const tr of validTrades) {
+        const pnl = Number(tr.profit || 0);
+        runningPnl += pnl;
+        runningEq = Number((runningEq + pnl).toFixed(2));
+        const pct = startEq > 0 ? Number(((runningPnl / startEq) * 100).toFixed(1)) : 0;
+        list.push({
+          date: tr.closeTime ? tr.closeTime.slice(5, 16) : 'Trade',
+          gain: pct,
+          equity: runningEq,
+        });
+      }
+      return list;
     }
 
-    const targetGain = gainPercent * factor;
-    const list: EquityPoint[] = [];
+    const base = displayStartCap > 0 ? displayStartCap : 0;
+    const endEq = liveEquity > 0 ? liveEquity : base;
+    const startLabel = new Date(now - Math.min(cutoffDays, 90) * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+    const endLabel = new Date(now).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
 
-    // Seeded curve generator
-    for (let i = 0; i <= days; i++) {
-      const progress = i / days;
-      // Exponential curve with minor realistic pullbacks if gain > 0
-      const noise = targetGain > 0 ? (Math.sin(i * 1.8) * 1.8 + Math.cos(i * 0.9) * 1.2) : 0;
-      const smoothGain = targetGain > 0 ? Math.max(0, targetGain * Math.pow(progress, 1.25) + (i > 0 && i < days ? noise : 0)) : 0;
-      const equity = initialBalance * (1 + smoothGain / 100);
-
-      const d = new Date(Date.now() - (days - i) * 24 * 60 * 60 * 1000);
-      const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-      list.push({
-        date: dateStr,
-        gain: Number(smoothGain.toFixed(1)),
-        equity: Math.round(equity),
-      });
-    }
-
-    return list;
-  }, [timeframe, gainPercent, initialBalance]);
+    return [
+      { date: startLabel, gain: 0, equity: Number(base.toFixed(2)) },
+      { date: endLabel, gain: Number((gainPercent || 0).toFixed(1)), equity: Number(endEq.toFixed(2)) },
+    ];
+  }, [timeframe, recentTrades, liveEquity, displayStartCap, gainPercent]);
 
   // SVG Coordinates calculation
   const svgWidth = 700;
@@ -76,11 +106,12 @@ export default function EquityGrowthChart({
   const paddingX = 15;
   const paddingY = 25;
 
-  const minGain = 0;
-  const maxGain = Math.max(...points.map((p) => p.gain)) * 1.08;
+  const gains = points.map((p) => p.gain);
+  const minGain = Math.min(0, ...gains);
+  const maxGain = Math.max(minGain + 1, ...gains) * 1.08;
 
   const getX = (index: number) => {
-    return paddingX + (index / (points.length - 1)) * (svgWidth - paddingX * 2);
+    return paddingX + (index / Math.max(1, points.length - 1)) * (svgWidth - paddingX * 2);
   };
 
   const getY = (val: number) => {
@@ -93,14 +124,15 @@ export default function EquityGrowthChart({
     return points
       .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(p.gain).toFixed(1)}`)
       .join(' ');
-  }, [points]);
+  }, [points, minGain, maxGain]);
 
   const areaPath = useMemo(() => {
     const bottomY = svgHeight - paddingY;
     return `${linePath} L ${getX(points.length - 1).toFixed(1)} ${bottomY} L ${getX(0).toFixed(1)} ${bottomY} Z`;
   }, [linePath, points]);
 
-  const activePoint = hoverIndex !== null ? points[hoverIndex] : points[points.length - 1];
+  const activePoint = hoverIndex !== null && points[hoverIndex] ? points[hoverIndex] : points[points.length - 1];
+  const isPositiveActive = activePoint.gain >= 0;
 
   return (
     <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
@@ -110,18 +142,18 @@ export default function EquityGrowthChart({
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-profit" />
             <span className="text-xs font-bold text-theme-primary uppercase tracking-wider">
-              Equity Growth & Profit Curve
+              Equity Growth &amp; Profit Curve
             </span>
             <span className="badge-profit px-2 py-0.5 rounded-full text-[10px] font-bold">
               Verified MT5 Ledger
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-black font-mono-nums text-profit leading-none">
-              +{activePoint.gain}%
+            <span className={`text-2xl font-black font-mono-nums leading-none ${isPositiveActive ? 'text-profit' : 'text-loss'}`}>
+              {isPositiveActive ? `+${activePoint.gain}%` : `${activePoint.gain}%`}
             </span>
             <span className="text-xs text-theme-muted font-mono-nums">
-              (${activePoint.equity.toLocaleString()} Equity)
+              (${activePoint.equity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Equity)
             </span>
             <span className="text-[11px] text-theme-muted">&bull; {activePoint.date}</span>
           </div>
@@ -252,7 +284,7 @@ export default function EquityGrowthChart({
             Account Balance
           </span>
           <span className="font-bold font-mono-nums text-theme-primary mt-0.5 block">
-            ${initialBalance.toLocaleString()}
+            ${(currentBalance ?? liveEquity).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
 

@@ -83,6 +83,23 @@ export async function POST(req: NextRequest) {
 
     await strategy.save();
 
+    await Strategy.updateMany(
+      { mt5Login: strategy.mt5Login, mt5Server: strategy.mt5Server },
+      {
+        $set: {
+          balance: strategy.balance,
+          equity: strategy.equity,
+          winRatePercent: strategy.winRatePercent,
+          totalTrades: strategy.totalTrades,
+          gainPercent: strategy.gainPercent,
+          drawdownPercent: strategy.drawdownPercent,
+          lastTrade: strategy.lastTrade,
+          recentTrades: strategy.recentTrades,
+          auditScorecard: strategy.auditScorecard,
+        },
+      }
+    );
+
     return NextResponse.json({
       success: true,
       initialBalance: strategy.initialBalance,
@@ -92,6 +109,8 @@ export async function POST(req: NextRequest) {
       winRatePercent: strategy.winRatePercent,
       gainPercent: strategy.gainPercent,
       drawdownPercent: strategy.drawdownPercent,
+      lastTrade: strategy.lastTrade,
+      recentTrades: strategy.recentTrades,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to sync MT5 strategy';

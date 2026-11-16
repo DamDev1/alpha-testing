@@ -51,11 +51,19 @@ export default function LiveTradesPage() {
   const router = useRouter();
   const { user } = useAuth();
 
-  // ⚡ Live Positions via TanStack Query (auto-polls every 3s, pauses in background tab)
-  const { data: rawPositions = [], isLoading: loading, isFetching: refreshing, refetch } = useOpenPositions({
-    refetchInterval: 3000,
-  });
+  // ⚡ Live Positions via TanStack Query (updated in-memory via SSE; zero interval polling)
+  const { data: rawPositions = [], isLoading: loading, refetch } = useOpenPositions();
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const positions = rawPositions as LivePosition[];
+
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
 
   const [filterScope, setFilterScope] = useState<'all' | 'alphasync' | 'manual'>('all');
   const [showPanicModal, setShowPanicModal] = useState(false);
@@ -137,9 +145,9 @@ export default function LiveTradesPage() {
             <Button
               variant="secondary"
               size="xs"
-              onClick={() => refetch()}
-              isLoading={refreshing}
-              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />}
+              onClick={handleManualRefresh}
+              isLoading={manualRefreshing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${manualRefreshing ? 'animate-spin' : ''}`} />}
             >
               <span className="hidden sm:inline">Live Refresh</span>
             </Button>

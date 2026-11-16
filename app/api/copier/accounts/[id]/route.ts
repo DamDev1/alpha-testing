@@ -70,6 +70,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       if (!snapshot) {
         snapshot = await snapshotCollection?.findOne({
           copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+          $or: [{ copierLogin: { $exists: false } }, { copierLogin: String(account.login) }],
         });
       }
     } catch {

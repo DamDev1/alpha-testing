@@ -5,7 +5,7 @@ import { OpenTradePosition, TradeHistoryItem } from '@/types';
 import { queryKeys } from './keys';
 
 export function useOpenPositions(options?: {
-  refetchInterval?: number;
+  refetchInterval?: number | false;
   enabled?: boolean;
 }) {
   return useQuery({
@@ -18,16 +18,16 @@ export function useOpenPositions(options?: {
       const data = await res.json();
       return Array.isArray(data.positions) ? data.positions : [];
     },
-    // Default 4000ms background sync for live positions while mounted, 10s stale time
-    refetchInterval: options?.refetchInterval ?? 4000,
-    staleTime: 3000,
+    // SSE pushes live open-position updates in memory; no periodic background polling needed
+    refetchInterval: options?.refetchInterval ?? false,
+    staleTime: 5 * 60 * 1000,
     enabled: options?.enabled ?? true,
   });
 }
 
 // ── GET CLOSED TRADE HISTORY ──
 export function useTradeHistory(options?: {
-  refetchInterval?: number;
+  refetchInterval?: number | false;
   enabled?: boolean;
 }) {
   return useQuery({
@@ -40,8 +40,8 @@ export function useTradeHistory(options?: {
       const data = await res.json();
       return Array.isArray(data.history) ? data.history : [];
     },
-    refetchInterval: options?.refetchInterval ?? 30000, // 30s background sync
-    staleTime: 15000,
+    refetchInterval: options?.refetchInterval ?? false,
+    staleTime: 5 * 60 * 1000,
     enabled: options?.enabled ?? true,
   });
 }

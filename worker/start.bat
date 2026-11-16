@@ -21,7 +21,7 @@ if not exist .env (
     exit /b 1
 )
 
-echo [3/3] Starting AlphaSync MT5 Worker on port 8000...
+echo [3/3] Starting AlphaSync MT5 Worker on port 8009...
 echo.
 python server.py
 

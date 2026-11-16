@@ -452,7 +452,10 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
           {/* ── 📈 INTERACTIVE EQUITY GROWTH CURVE CHART ── */}
           <EquityGrowthChart
             gainPercent={trader.gainPercent ?? 0}
-            initialBalance={trader.balance || 1000}
+            initialBalance={trader.initialBalance || trader.balance || 0}
+            currentBalance={trader.balance}
+            currentEquity={trader.equity ?? trader.balance}
+            recentTrades={trader.recentTrades || []}
             winRatePercent={trader.winRatePercent}
             drawdownPercent={trader.drawdownPercent}
             totalTrades={trader.totalTrades ?? 0}

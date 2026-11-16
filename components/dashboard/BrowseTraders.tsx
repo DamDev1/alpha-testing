@@ -135,8 +135,8 @@ function TraderCard({
           </div>
 
           <div className="text-right shrink-0">
-            <span className="text-lg font-bold font-mono-nums text-alpha-navy leading-tight">
-              +{(strategy.gainPercent || 0).toFixed(1)}%
+            <span className={`text-lg font-bold font-mono-nums leading-tight ${(strategy.gainPercent || 0) >= 0 ? 'text-alpha-navy' : 'text-red-600'}`}>
+              {(strategy.gainPercent || 0) >= 0 ? `+${(strategy.gainPercent || 0).toFixed(1)}%` : `${(strategy.gainPercent || 0).toFixed(1)}%`}
             </span>
             <span className="text-[10px] text-alpha-navy/70 block">90D Return</span>
           </div>
@@ -158,7 +158,7 @@ function TraderCard({
                 icon={isProfit ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
               >
                 <span className="font-mono-nums">
-                  {isProfit ? `+$${lastTrade.profit.toFixed(0)}` : `-$${Math.abs(lastTrade.profit).toFixed(0)}`}
+                  {isProfit ? `+$${lastTrade.profit.toFixed(2)}` : `-$${Math.abs(lastTrade.profit).toFixed(2)}`}
                 </span>
               </Badge>
             </div>

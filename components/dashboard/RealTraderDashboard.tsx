@@ -55,11 +55,11 @@ export default function RealTraderDashboard({
     }
   };
 
-  const myStrategy = strategies.find(
-    (s) =>
-      s.userId === user?.id ||
-      s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-  );
+  const myStrategy =
+    strategies.find((s) => s.userId === user?.id) ||
+    strategies.find(
+      (s) => Boolean(user?.name) && s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
+    );
 
   const status = myStrategy?.verifiedStatus;
   const subscribersCount = myStrategy?.subscribersCount || 0;
@@ -88,36 +88,35 @@ export default function RealTraderDashboard({
     [myActiveSubscribers]
   );
 
-  // Build interactive chart points strictly from real audited trades & connected balance (zero demo fallbacks)
+  // Build interactive chart points strictly from real audited trades anchored to live currentEquity
   const chartPoints = useMemo(() => {
     const baseCap = initialBalance > 0 ? initialBalance : currentEquity > 0 ? currentEquity : 0;
     const chronological = [...recentTrades].reverse();
 
     if (chronological.length === 0) {
-      const steps = 6;
-      const totalDiff = currentEquity - baseCap;
-      return Array.from({ length: steps }, (_, idx) => {
-        const progress = idx / (steps - 1);
-        const curPnl = Number((totalDiff * progress).toFixed(2));
-        return {
-          step: idx,
-          label: idx === 0 ? 'Connected' : idx === steps - 1 ? 'Current' : `Point ${idx}`,
-          symbol: myStrategy ? myStrategy.strategyTitle : 'Not Connected',
-          tradeProfit: 0,
-          cumPnl: curPnl,
-          equity: Number((baseCap + curPnl).toFixed(2)),
-        };
-      });
+      const steps = 2;
+      const totalDiff = Number((currentEquity - baseCap).toFixed(2));
+      return Array.from({ length: steps }, (_, idx) => ({
+        step: idx,
+        label: idx === 0 ? 'Connected' : 'Current',
+        symbol: myStrategy ? myStrategy.strategyTitle : 'Not Connected',
+        tradeProfit: 0,
+        cumPnl: idx === 0 ? 0 : totalDiff,
+        equity: idx === 0 ? Number(baseCap.toFixed(2)) : Number(currentEquity.toFixed(2)),
+      }));
     }
+
+    const windowPnl = chronological.reduce((sum, t) => sum + Number(t.profit || 0), 0);
+    const windowStartEq = Number(Math.max(0.01, currentEquity - windowPnl).toFixed(2));
 
     const pts = [
       {
         step: 0,
-        label: 'Connected',
-        symbol: 'Initial Capital',
+        label: chronological[0]?.closeTime ? chronological[0].closeTime.slice(5, 16) : 'Window Start',
+        symbol: 'Window Start',
         tradeProfit: 0,
         cumPnl: 0,
-        equity: baseCap,
+        equity: windowStartEq,
       },
     ];
 
@@ -130,7 +129,7 @@ export default function RealTraderDashboard({
         symbol: `${t.type} ${t.symbol}`,
         tradeProfit: t.profit || 0,
         cumPnl: runningPnl,
-        equity: Number((baseCap + runningPnl).toFixed(2)),
+        equity: Number((windowStartEq + runningPnl).toFixed(2)),
       });
     });
 
@@ -194,7 +193,7 @@ export default function RealTraderDashboard({
       done: totalTrades >= 20 && drawdownPercent <= 30,
     },
     {
-      label: 'Admin verification & public marketplace listing',
+      label: 'Verification & public marketplace listing',
       done: status === 'VERIFIED',
     },
   ];

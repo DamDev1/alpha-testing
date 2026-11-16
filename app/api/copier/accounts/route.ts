@@ -110,11 +110,13 @@ export async function GET(req: NextRequest) {
             copierUserId: new mongoose.Types.ObjectId(decoded.userId),
             copierLogin: String(acc.login),
           });
-          // Fallback search by copierUserId if single login
+          // Only fall back to legacy snapshot if it has no copierLogin or matches this login
           if (!snap) {
-            snap = await snapshotCollection?.findOne({
+            const legacySnap = await snapshotCollection?.findOne({
               copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+              $or: [{ copierLogin: { $exists: false } }, { copierLogin: String(acc.login) }],
             });
+            snap = legacySnap || null;
           }
         } catch {
           // ignore

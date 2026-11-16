@@ -16,7 +16,8 @@ export function useStrategies(status: string = 'all', userRole?: string) {
       const data = await res.json();
       return Array.isArray(data.strategies) ? data.strategies : [];
     },
-    staleTime: 10 * 1000, // 10s freshness
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: false,
   });
 }
 
@@ -35,7 +36,8 @@ export function useStrategy(id: string | undefined | null) {
       return data.strategy || null;
     },
     enabled: Boolean(id),
-    staleTime: 15 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: false,
   });
 }
 

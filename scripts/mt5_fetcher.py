@@ -84,7 +84,7 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
 
         # Fetch real trade history (last 90 days / 3 months for Real Trader Verification Audit)
         from_date = datetime.now() - timedelta(days=90)
-        to_date = datetime.now()
+        to_date = datetime.now() + timedelta(days=2)
         deals = mt5.history_deals_get(from_date, to_date)
 
         # Check if server / account is LIVE (not Demo/Contest)
@@ -107,9 +107,21 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
         current_balance = float(account_info.balance)
         current_equity = float(account_info.equity)
 
+        entry_deals_by_pos = {}
+        out_types = (mt5.DEAL_ENTRY_OUT, getattr(mt5, 'DEAL_ENTRY_INOUT', 2))
+
         if deals:
             for deal in deals:
-                if deal.entry == mt5.DEAL_ENTRY_OUT:
+                if deal.entry == mt5.DEAL_ENTRY_IN:
+                    pos_id = getattr(deal, 'position_id', None)
+                    if pos_id:
+                        entry_deals_by_pos[pos_id] = {
+                            "price": float(deal.price),
+                            "type": "BUY" if deal.type == mt5.DEAL_TYPE_BUY else "SELL",
+                        }
+
+            for deal in deals:
+                if deal.entry in out_types:
                     profit = float(deal.profit) + float(getattr(deal, 'swap', 0.0)) + float(getattr(deal, 'commission', 0.0))
                     total_profit += profit
                     lots = float(deal.volume)
@@ -129,13 +141,15 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
                         prev_was_loss = True
                     prev_lots = lots
 
-                    trade_type = "BUY" if deal.type == mt5.DEAL_TYPE_BUY else "SELL"
+                    entry_info = entry_deals_by_pos.get(getattr(deal, 'position_id', None))
+                    open_price = entry_info["price"] if entry_info else float(deal.price)
+                    trade_type = entry_info["type"] if entry_info else ("SELL" if deal.type == mt5.DEAL_TYPE_BUY else "BUY")
                     closed_trades.append({
                         "id": str(deal.ticket),
                         "symbol": deal.symbol,
                         "type": trade_type,
                         "lots": lots,
-                        "openPrice": float(deal.price),
+                        "openPrice": open_price,
                         "closePrice": float(deal.price),
                         "profit": round(profit, 2),
                         "closeTime": deal_dt.strftime('%Y-%m-%d %H:%M:%S')
@@ -146,7 +160,7 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
         profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (round(gross_profit, 2) if gross_profit > 0 else 1.0)
 
         # Reconstruct 90-day equity curve to compute real peak-to-trough max drawdown %
-        starting_est = max(100.0, current_balance - total_profit)
+        starting_est = max(10.0, current_balance - total_profit)
         running_eq = starting_est
         peak_eq = starting_est
         max_dd_pct = 0.0
@@ -201,7 +215,7 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
             "winsCount": wins,
             "lossesCount": losses,
             "lastTrade": last_trade,
-            "recentTrades": closed_trades[:15],
+            "recentTrades": closed_trades[:30],
             "auditScorecard": {
                 "isLiveAccount": is_live_account,
                 "trades90d": total_closed,

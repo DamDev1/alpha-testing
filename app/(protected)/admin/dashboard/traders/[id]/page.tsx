@@ -516,7 +516,10 @@ export default function AdminTraderProfilePage() {
               {/* ── 3. EQUITY GROWTH CURVE CHART ── */}
               <EquityGrowthChart
                 gainPercent={trader.gainPercent}
-                initialBalance={initialBalance > 0 ? initialBalance : 1000}
+                initialBalance={initialBalance > 0 ? initialBalance : trader.balance || 0}
+                currentBalance={trader.balance}
+                currentEquity={trader.equity ?? trader.balance}
+                recentTrades={trader.recentTrades || []}
                 winRatePercent={trader.winRatePercent}
                 drawdownPercent={trader.drawdownPercent}
                 totalTrades={trader.totalTrades}

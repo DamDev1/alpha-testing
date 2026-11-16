@@ -16,7 +16,7 @@ export function useSubscriptions(enabled: boolean = true) {
       const data = await res.json();
       return Array.isArray(data.subscriptions) ? data.subscriptions : [];
     },
-    staleTime: 30 * 1000,
+    staleTime: 5 * 60 * 1000,
     enabled,
   });
 }

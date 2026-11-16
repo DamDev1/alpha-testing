@@ -139,7 +139,6 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const { data: subscriptions = [] } = useSubscriptions(isLoggedIn);
   const { data: openPositions = [] } = useOpenPositions({
     enabled: isLoggedIn,
-    refetchInterval: liveCount > 0 ? 3000 : 15000,
   });
 
   // System alert toast state
@@ -203,6 +202,177 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, syncWalletAndNotifications, queryClient]);
 
+  // Real-time Server-Sent Events (SSE) listener for instant strategy & copier updates
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      return;
+    }
+
+    const es = new EventSource('/api/events');
+
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (!msg || !msg.type) return;
+
+        if (msg.type === 'strategy_updated' && msg.data?.strategyId) {
+          const d = msg.data;
+          const mergeStrategy = (s: TraderStrategy): TraderStrategy => ({
+            ...s,
+            balance: d.balance ?? s.balance,
+            equity: d.equity ?? s.equity,
+            initialBalance: d.initialBalance ?? s.initialBalance,
+            gainPercent: d.gainPercent ?? s.gainPercent,
+            drawdownPercent: d.drawdownPercent ?? s.drawdownPercent,
+            winRatePercent: d.winRatePercent ?? s.winRatePercent,
+            totalTrades: d.totalTrades ?? s.totalTrades,
+            lastTrade: d.lastTrade ?? s.lastTrade,
+            recentTrades: Array.isArray(d.recentTrades) ? d.recentTrades : s.recentTrades,
+            auditScorecard: d.auditScorecard ?? s.auditScorecard,
+          });
+
+          queryClient.setQueriesData<TraderStrategy[]>(
+            { queryKey: ['strategies', 'list'] },
+            (old) => (Array.isArray(old) ? old.map((s) => (s.id === d.strategyId ? mergeStrategy(s) : s)) : old)
+          );
+          queryClient.setQueryData<TraderStrategy | null>(
+            queryKeys.strategies.detail(d.strategyId),
+            (old) => (old ? mergeStrategy(old) : old)
+          );
+        } else if (msg.type === 'copier_updated') {
+          if (
+            msg.data?.copierUserId &&
+            user?.id &&
+            msg.data.copierUserId !== user.id &&
+            user.role !== 'ADMIN'
+          ) {
+            return;
+          }
+
+          const targetLogin = String(msg.data?.copierLogin || '');
+          if (Array.isArray(msg.data?.positions)) {
+            queryClient.setQueryData<OpenTradePosition[]>(
+              queryKeys.trades.positions(),
+              (old) => {
+                const incoming = msg.data.positions as OpenTradePosition[];
+                if (!Array.isArray(old)) return incoming;
+                const preservedOtherLogins = targetLogin
+                  ? old.filter((pos: any) => pos.copierLogin && String(pos.copierLogin) !== targetLogin)
+                  : [];
+                const mergedIncoming = incoming.map((fresh: any) => {
+                  const prev = old.find((p) => Number(p.ticket) === Number(fresh.ticket));
+                  return prev
+                    ? {
+                        ...prev,
+                        currentPrice: fresh.currentPrice ?? prev.currentPrice,
+                        floatingProfit: fresh.floatingProfit ?? prev.floatingProfit,
+                      }
+                    : fresh;
+                });
+                return [...preservedOtherLogins, ...mergedIncoming];
+              }
+            );
+          }
+
+          if (typeof msg.data?.equity === 'number' && typeof msg.data?.balance === 'number') {
+            queryClient.setQueriesData<any>(
+              { queryKey: queryKeys.accounts.list() },
+              (old: any) =>
+                old && Array.isArray(old.accounts)
+                  ? {
+                      ...old,
+                      accounts: old.accounts.map((acc: any) =>
+                        String(acc.login) === targetLogin
+                          ? {
+                              ...acc,
+                              balance: msg.data.balance,
+                              equity: msg.data.equity,
+                              openPositionsCount: Array.isArray(msg.data.positions)
+                                ? msg.data.positions.length
+                                : acc.openPositionsCount,
+                            }
+                          : acc
+                      ),
+                    }
+                  : old
+            );
+            queryClient.setQueriesData<any>(
+              { queryKey: queryKeys.accounts.all },
+              (old: any) =>
+                old && old.account && String(old.account.login) === targetLogin
+                  ? {
+                      ...old,
+                      account: {
+                        ...old.account,
+                        balance: msg.data.balance,
+                        equity: msg.data.equity,
+                      },
+                      positions: Array.isArray(msg.data.positions) ? msg.data.positions : old.positions,
+                    }
+                  : old
+            );
+            queryClient.setQueryData<Subscription[]>(
+              queryKeys.subscriptions.list(),
+              (old) =>
+                Array.isArray(old)
+                  ? old.map((sub) =>
+                      String(sub.mt5Login) === targetLogin
+                        ? {
+                            ...sub,
+                            currentBalance: msg.data.balance,
+                            currentEquity: msg.data.equity,
+                          }
+                        : sub
+                    )
+                  : old
+            );
+          }
+        } else if (msg.type === 'trade_event') {
+          if (
+            msg.data?.copierUserId &&
+            user?.id &&
+            msg.data.copierUserId !== user.id &&
+            user.role !== 'ADMIN'
+          ) {
+            return;
+          }
+
+          if (msg.data?.action === 'CLOSED') {
+            queryClient.invalidateQueries({ queryKey: queryKeys.trades.history() });
+            queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+          }
+
+          if (
+            msg.data?.action === 'MIRRORED' &&
+            isLoggedIn
+          ) {
+            const newNotif: CopyNotification = {
+              id: `notif_${Date.now()}`,
+              title: '⚡ Trade Mirrored Automatically',
+              message: `${msg.data.traderName || 'Master'} opened ${msg.data.type || ''} ${msg.data.symbol || ''} (${msg.data.lots ?? ''} lots) on Copier #${msg.data.copierLogin || ''}`,
+              traderName: msg.data.traderName || 'Master Trader',
+              symbol: msg.data.symbol,
+              type: 'TRADE_OPEN',
+              timestamp: 'Just now',
+              read: false,
+            };
+            setNotifications((prev) => [newNotif, ...prev]);
+            setActiveToast(newNotif);
+            setTimeout(() => {
+              setActiveToast((current) => (current?.id === newNotif.id ? null : current));
+            }, 6000);
+          }
+        }
+      } catch {
+        // ignore malformed SSE payloads
+      }
+    };
+
+    return () => {
+      es.close();
+    };
+  }, [queryClient, isLoggedIn, user?.id, user?.role]);
+
   // Full manual refresh
   const refreshData = useCallback(async () => {
     await Promise.all([
@@ -257,7 +427,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       type: resData?.strategy?.verifiedStatus === 'PAUSED' ? 'error' : 'success',
       message:
         resData?.message ||
-        `MT5 Investor Account connected! Your 90-day trade history is now in the Admin Verification Queue. Profile is Unlisted until approved.`,
+        `MT5 Investor Account connected! Your 90-day trade history is now in the verification queue. Profile is Unlisted until approved.`,
     });
   };
 
