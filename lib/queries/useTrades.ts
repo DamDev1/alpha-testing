@@ -46,16 +46,23 @@ export function useTradeHistory(options?: {
   });
 }
 
+type CloseTradeInput = number | { ticket: number; copierLogin?: string };
+
 // ── CLOSE SINGLE TRADE MUTATION (WITH OPTIMISTIC UI) ──
 export function useCloseTrade() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (ticket: number) => {
+    mutationFn: async (input: CloseTradeInput) => {
+      const payload = typeof input === 'number' ? { ticket: input } : input;
       const res = await fetch('/api/copier/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CLOSE', ticket }),
+        body: JSON.stringify({
+          action: 'CLOSE',
+          ticket: payload.ticket,
+          ...(payload.copierLogin ? { copierLogin: payload.copierLogin } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -67,7 +74,8 @@ export function useCloseTrade() {
     },
 
     // ⚡ Optimistic Update: Immediately remove position from cache for 0ms visual latency!
-    onMutate: async (ticket: number) => {
+    onMutate: async (input: CloseTradeInput) => {
+      const ticket = typeof input === 'number' ? input : input.ticket;
       await queryClient.cancelQueries({ queryKey: queryKeys.trades.positions() });
       const previousPositions = queryClient.getQueryData<OpenTradePosition[]>(queryKeys.trades.positions());
 
@@ -133,31 +141,6 @@ export function useCloseAllTrades() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
       queryClient.invalidateQueries({ queryKey: queryKeys.trades.history() });
-    },
-  });
-}
-
-// ── SIMULATE MASTER REPLICATED TRADE ──
-export function useSimulateMasterTrade() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/copier/trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'SIMULATE' }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Failed to simulate incoming trade');
-      }
-
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
     },
   });
 }

@@ -24,7 +24,8 @@ interface MySubscriptionsProps {
 }
 
 export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProps) {
-  const { subscriptions, simulateOptionACutOff, updateSubscriptionRiskSettings } = useTrading();
+  const { subscriptions, cancelSubscription, updateSubscriptionRiskSettings } = useTrading();
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const pastSubs = subscriptions.filter((s) => s.status !== 'ACTIVE');
@@ -198,10 +199,19 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
                       </button>
 
                       <button
-                        onClick={() => simulateOptionACutOff(sub.id)}
-                        className="px-3 py-1.5 rounded-lg surface-elevated text-theme-muted hover:text-loss text-xs font-semibold transition-colors cursor-pointer"
+                        type="button"
+                        disabled={cancellingId === sub.id}
+                        onClick={async () => {
+                          setCancellingId(sub.id);
+                          try {
+                            await cancelSubscription(sub.id);
+                          } finally {
+                            setCancellingId(null);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg surface-elevated text-theme-muted hover:text-loss text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        Cancel
+                        {cancellingId === sub.id ? 'Cancelling...' : 'Cancel'}
                       </button>
                     </div>
                   </div>

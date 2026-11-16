@@ -531,7 +531,10 @@ export default function AdminTraderProfilePage() {
                   <div>
                     <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
                       <Users className="w-4 h-4 text-alpha-navy" />
-                      <span>Copy Traders Connected to This Strategy ({subscribers.length})</span>
+                      <span>
+                        Copy Traders Connected to This Strategy (
+                        {subscribers.filter((s) => s.status === 'ACTIVE').length} active / {subscribers.length} total)
+                      </span>
                     </h2>
                     <p className="text-[11px] text-alpha-navy/70 mt-0.5">
                       See how much each Copy Trader connected with and how much they currently have in their MT5 account.
@@ -640,12 +643,11 @@ export default function AdminTraderProfilePage() {
                 )}
               </Card>
 
-              {/* ── 5. AUDITED MT5 TRADE HISTORY ── */}
               <Card className="p-5 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
                     <History className="w-4 h-4 text-alpha-navy" />
-                    <span>Audited MT5 Trade History ({filteredTrades.length})</span>
+                    <span>Trade History ({filteredTrades.length})</span>
                   </h2>
 
                   <div className="flex flex-wrap items-center gap-2">

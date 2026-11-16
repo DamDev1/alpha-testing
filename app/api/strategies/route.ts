@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
-import Strategy from '@/models/Strategy';
+import Strategy, { findConflictingStrategyByMT5 } from '@/models/Strategy';
 import { verifyToken } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
@@ -111,14 +111,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const normalizedLogin = String(mt5Login).trim();
+    const normalizedServer = String(mt5Server).trim();
+    const conflict = await findConflictingStrategyByMT5(normalizedLogin, normalizedServer);
+    if (conflict) {
+      return NextResponse.json(
+        {
+          error: `MT5 account #${normalizedLogin} on '${normalizedServer}' is already registered to another strategy ("${conflict.strategyTitle}"). Each MT5 investor account can only be linked to one strategy.`,
+        },
+        { status: 409 }
+      );
+    }
+
     // Option 1 Rule: Always start as PENDING_REVIEW
     const newStrategy = await Strategy.create({
       userId: user.userId,
       traderName: user.name,
       strategyTitle,
       description,
-      mt5Server,
-      mt5Login: String(mt5Login),
+      mt5Server: normalizedServer,
+      mt5Login: normalizedLogin,
       monthlyPrice: Number(monthlyPrice),
       payoutBank: payoutBank || 'Default Bank',
       payoutAccount: payoutAccount || '0000000000',

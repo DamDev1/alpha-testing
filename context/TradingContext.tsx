@@ -101,14 +101,13 @@ interface TradingContextType {
   notifications: CopyNotification[];
   activeToast: CopyNotification | null;
   clearActiveToast: () => void;
-  simulateIncomingMasterTrade: () => void;
   markNotificationRead: (id: string) => void;
   clearAllNotifications: () => void;
 
-  // Option A Execution & Manual Orders
-  simulateOptionACutOff: (subscriptionId?: string) => void;
-  closePosition: (positionId: string) => void;
-  panicLiquidateAll: () => void;
+  // Subscription Management & Real MT5 Order Closing
+  cancelSubscription: (subscriptionId: string) => Promise<void>;
+  closePosition: (positionId: string) => Promise<void>;
+  panicLiquidateAll: () => Promise<void>;
 
   // System Toast Alerts
   alert: { type: 'success' | 'error' | 'warning' | 'info'; message: string } | null;
@@ -728,133 +727,147 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const simulateOptionACutOff = (subscriptionId?: string) => {
-    const targetSub = subscriptionId
-      ? subscriptions.find((s) => s.id === subscriptionId)
-      : subscriptions.find((s) => s.status === 'ACTIVE');
-
+  const cancelSubscription = async (subscriptionId: string) => {
+    const targetSub = subscriptions.find((s) => s.id === subscriptionId);
     if (!targetSub) {
       setAlert({
-        type: 'info',
-        message: 'No active subscription found to trigger Option A cut-off.',
+        type: 'error',
+        message: 'Subscription not found.',
       });
       return;
     }
 
-    queryClient.setQueryData<Subscription[]>(queryKeys.subscriptions.list(), (old = []) =>
-      old.map((s) => (s.id === targetSub.id ? { ...s, status: 'EXPIRED' as const } : s))
-    );
+    try {
+      const res = await fetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'CANCELLED' }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-    queryClient.setQueryData<OpenTradePosition[]>(queryKeys.trades.positions(), (old = []) =>
-      old.filter((p) => p.subscriptionId !== targetSub.id)
-    );
+      if (!res.ok) {
+        setAlert({
+          type: 'error',
+          message: data.error || 'Failed to cancel subscription.',
+        });
+        return;
+      }
 
-    setAlert({
-      type: 'warning',
-      message: `[OPTION A EXECUTED] Subscription for "${targetSub.strategyTitle}" expired! Copied positions liquidated safely.`,
-    });
+      queryClient.setQueryData<Subscription[]>(queryKeys.subscriptions.list(), (old = []) =>
+        old.map((s) => (s.id === targetSub.id ? { ...s, status: 'CANCELLED' as const } : s))
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.list() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+
+      setAlert({
+        type: 'warning',
+        message:
+          data.message ||
+          `Subscription for "${targetSub.strategyTitle}" cancelled. New master trades will no longer be copied.`,
+      });
+    } catch {
+      setAlert({
+        type: 'error',
+        message: 'Network error while cancelling subscription.',
+      });
+    }
   };
 
   const closePosition = async (positionId: string) => {
     const pos = openPositions.find((p) => p.id === positionId);
-    if (!pos) return;
+    if (!pos || !pos.ticket) {
+      setAlert({
+        type: 'error',
+        message: 'Position ticket not found for MT5 close.',
+      });
+      return;
+    }
 
     // Optimistically remove from cache
+    const previousPositions = queryClient.getQueryData<OpenTradePosition[]>(queryKeys.trades.positions());
     queryClient.setQueryData<OpenTradePosition[]>(queryKeys.trades.positions(), (old = []) =>
       old.filter((p) => p.id !== positionId)
     );
 
     try {
-      await fetch('/api/copier/trades', {
+      const res = await fetch('/api/copier/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CLOSE', ticket: pos.ticket }),
+        body: JSON.stringify({
+          action: 'CLOSE',
+          ticket: pos.ticket,
+          ...(pos.copierLogin ? { copierLogin: pos.copierLogin } : {}),
+        }),
       });
-      queryClient.invalidateQueries({ queryKey: queryKeys.trades.all });
-    } catch {
-      // rollback if failed
-      queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
-    }
+      const data = await res.json().catch(() => ({}));
 
-    setAlert({
-      type: 'info',
-      message: `Position #${pos.ticket || pos.id.slice(-6)} closed successfully.`,
-    });
+      if (!res.ok) {
+        if (previousPositions) {
+          queryClient.setQueryData(queryKeys.trades.positions(), previousPositions);
+        }
+        setAlert({
+          type: 'error',
+          message: data.error || `Failed to close MT5 position #${pos.ticket}.`,
+        });
+        return;
+      }
+
+      queryClient.invalidateQueries({ queryKey: queryKeys.trades.all });
+      setAlert({
+        type: 'success',
+        message: data.message || `MT5 position #${pos.ticket} closed successfully.`,
+      });
+    } catch {
+      if (previousPositions) {
+        queryClient.setQueryData(queryKeys.trades.positions(), previousPositions);
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
+      setAlert({
+        type: 'error',
+        message: 'Network error while closing MT5 position.',
+      });
+    }
   };
 
   const panicLiquidateAll = async () => {
-    const count = openPositions.length;
+    const previousPositions = queryClient.getQueryData<OpenTradePosition[]>(queryKeys.trades.positions());
     queryClient.setQueryData<OpenTradePosition[]>(queryKeys.trades.positions(), []);
 
     try {
-      await fetch('/api/copier/trades', {
+      const res = await fetch('/api/copier/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'CLOSE_ALL' }),
       });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        if (previousPositions) {
+          queryClient.setQueryData(queryKeys.trades.positions(), previousPositions);
+        }
+        setAlert({
+          type: 'error',
+          message: data.error || 'Failed to close open MT5 positions.',
+        });
+        return;
+      }
+
       queryClient.invalidateQueries({ queryKey: queryKeys.trades.all });
+      setAlert({
+        type: 'warning',
+        message: data.message || 'Closed all open MT5 positions.',
+      });
     } catch {
+      if (previousPositions) {
+        queryClient.setQueryData(queryKeys.trades.positions(), previousPositions);
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
+      setAlert({
+        type: 'error',
+        message: 'Network error while closing MT5 positions.',
+      });
     }
-
-    setAlert({
-      type: 'error',
-      message: `[PANIC STOP] Liquidated ${count} positions immediately.`,
-    });
-  };
-
-  const simulateIncomingMasterTrade = () => {
-    const activeSub = subscriptions.find((s) => s.status === 'ACTIVE');
-    const traderName = activeSub?.traderName || 'Apex Capital FX';
-    const subId = activeSub?.id || 'sub_demo';
-    const stratId = activeSub?.strategyId || 'strat_bench_1';
-
-    const pairs = [
-      { sym: 'XAUUSD', open: 2654.80, lots: 0.10, type: 'BUY' as const, tp: 2675.0, sl: 2640.0 },
-      { sym: 'US30', open: 43240.0, lots: 0.08, type: 'BUY' as const, tp: 43450.0, sl: 43100.0 },
-      { sym: 'EURUSD', open: 1.0865, lots: 0.15, type: 'BUY' as const, tp: 1.0910, sl: 1.0830 },
-      { sym: 'GBPUSD', open: 1.2975, lots: 0.12, type: 'SELL' as const, tp: 1.2920, sl: 1.3010 },
-    ];
-    const picked = pairs[Math.floor(Math.random() * pairs.length)];
-
-    const newPos: OpenTradePosition = {
-      id: `pos_${Date.now()}`,
-      ticket: Math.floor(10000000 + Math.random() * 90000000),
-      subscriptionId: subId,
-      strategyId: stratId,
-      traderName,
-      strategyTitle: activeSub?.strategyTitle || 'Momentum Scalper',
-      symbol: picked.sym,
-      type: picked.type,
-      lots: picked.lots,
-      openPrice: picked.open,
-      currentPrice: picked.open,
-      floatingProfit: 0.0,
-      isAlphaSync: true,
-      openTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
-      stopLoss: picked.sl,
-      takeProfit: picked.tp,
-    };
-
-    queryClient.setQueryData<OpenTradePosition[]>(queryKeys.trades.positions(), (old = []) => [newPos, ...old]);
-
-    const newNotif: CopyNotification = {
-      id: `notif_${Date.now()}`,
-      title: '⚡ Order Copied Automatically',
-      message: `${traderName} opened ${picked.type} ${picked.sym} (${newPos.lots} lots) at ${picked.open}`,
-      traderName,
-      symbol: picked.sym,
-      type: 'TRADE_OPEN',
-      timestamp: 'Just now',
-      read: false,
-    };
-
-    setNotifications((prev) => [newNotif, ...prev]);
-    setActiveToast(newNotif);
-
-    setTimeout(() => {
-      setActiveToast((current) => (current?.id === newNotif.id ? null : current));
-    }, 6000);
   };
 
   // Memoize context value to guarantee components only re-render when the actual data changes
@@ -882,10 +895,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       notifications,
       activeToast,
       clearActiveToast,
-      simulateIncomingMasterTrade,
       markNotificationRead,
       clearAllNotifications,
-      simulateOptionACutOff,
+      cancelSubscription,
       closePosition,
       panicLiquidateAll,
       alert,

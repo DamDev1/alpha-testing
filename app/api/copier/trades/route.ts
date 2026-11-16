@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
 import TradeLog from '@/models/TradeLog';
+import CopierAccount from '@/models/CopierAccount';
+import Subscription from '@/models/Subscription';
 import { verifyToken } from '@/lib/auth';
+import { decryptPassword } from '@/lib/crypto';
+import { closeRealMT5Positions, MT5ClosedPosition } from '@/lib/mt5';
 
 export async function GET(req: NextRequest) {
   try {
@@ -225,6 +230,88 @@ export async function GET(req: NextRequest) {
   }
 }
 
+async function syncClosedTradesToDb(userId: string, closedList: MT5ClosedPosition[]) {
+  if (closedList.length === 0) return;
+
+  const now = new Date();
+  const tickets = closedList.map((c) => Number(c.ticket)).filter((t) => t > 0);
+
+  await Promise.all(
+    closedList.map((item) =>
+      TradeLog.updateMany(
+        {
+          copierUserId: userId,
+          copierTicket: Number(item.ticket),
+          status: 'OPEN',
+        },
+        {
+          $set: {
+            status: 'CLOSED',
+            closePrice: Number(item.closePrice),
+            closeTime: now,
+            profit: Number(item.profit),
+            realizedProfit: Number(item.profit),
+          },
+        }
+      )
+    )
+  );
+
+  if (tickets.length > 0) {
+    try {
+      await mongoose.connection.db
+        ?.collection('copier_snapshots')
+        ?.updateMany(
+          { copierUserId: new mongoose.Types.ObjectId(userId) },
+          { $pull: { positions: { ticket: { $in: tickets } } } } as unknown as Record<string, unknown>
+        );
+    } catch {
+      // ignore snapshot cache pull errors; next worker heartbeat overwrites
+    }
+  }
+}
+
+interface MT5CredentialEntry {
+  server: string;
+  login: string;
+  password: string;
+}
+
+async function getUserCopierCredentials(userId: string): Promise<MT5CredentialEntry[]> {
+  const seen = new Set<string>();
+  const creds: MT5CredentialEntry[] = [];
+
+  const accounts = await CopierAccount.find({ userId }).lean();
+  for (const acc of accounts) {
+    if (!acc.encryptedPassword || !acc.iv || !acc.tag) continue;
+    const key = `${acc.login}|${acc.server}`;
+    if (seen.has(key)) continue;
+    try {
+      const password = decryptPassword(acc.encryptedPassword, acc.iv, acc.tag);
+      seen.add(key);
+      creds.push({ server: acc.server, login: acc.login, password });
+    } catch {
+      // skip corrupted entry
+    }
+  }
+
+  const activeSubs = await Subscription.find({ copierUserId: userId, status: 'ACTIVE' }).lean();
+  for (const sub of activeSubs) {
+    if (!sub.encryptedPassword || !sub.iv || !sub.tag) continue;
+    const key = `${sub.mt5Login}|${sub.mt5Server}`;
+    if (seen.has(key)) continue;
+    try {
+      const password = decryptPassword(sub.encryptedPassword, sub.iv, sub.tag);
+      seen.add(key);
+      creds.push({ server: sub.mt5Server, login: sub.mt5Login, password });
+    } catch {
+      // skip corrupted entry
+    }
+  }
+
+  return creds;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
@@ -237,100 +324,140 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { action, ticket, symbol, type, lots, openPrice } = body;
+    const { action, ticket, copierLogin } = body;
 
     await connectToDatabase();
+    const allCreds = await getUserCopierCredentials(user.userId);
 
     if (action === 'CLOSE') {
-      const log = await TradeLog.findOne({
-        copierUserId: user.userId,
-        status: 'OPEN',
-        ...(ticket ? { copierTicket: Number(ticket) } : {}),
-      });
-
-      if (!log) {
-        return NextResponse.json({ error: 'Position not found or already closed.' }, { status: 404 });
+      const ticketNum = Number(ticket);
+      if (!ticketNum || Number.isNaN(ticketNum)) {
+        return NextResponse.json({ error: 'A valid MT5 position ticket is required.' }, { status: 400 });
       }
 
-      const dir = log.type === 'BUY' ? 1 : -1;
-      const isGold = log.symbol?.toUpperCase().includes('XAU');
-      const isCrypto = log.symbol?.toUpperCase().includes('BTC') || log.symbol?.toUpperCase().includes('ETH');
-      const pointMove = isGold ? 2.80 : isCrypto ? 45.0 : 0.00035;
-      const simulatedClosePrice = Number((log.openPrice + dir * pointMove).toFixed(2));
-      const mult = isGold ? 100 : isCrypto ? 1 : 100000;
-      const profit = Number(((simulatedClosePrice - log.openPrice) * dir * (log.lots || 0.01) * mult).toFixed(2));
+      if (allCreds.length === 0) {
+        return NextResponse.json(
+          { error: 'No connected MT5 copier account credentials found for your profile.' },
+          { status: 404 }
+        );
+      }
 
-      log.status = 'CLOSED';
-      log.closePrice = simulatedClosePrice;
-      log.closeTime = new Date();
-      log.profit = profit;
-      log.realizedProfit = profit;
-      await log.save();
+      let targetCred: MT5CredentialEntry | undefined;
+      if (copierLogin) {
+        targetCred = allCreds.find((c) => c.login === String(copierLogin).trim());
+      }
+
+      if (!targetCred) {
+        const snap = await mongoose.connection.db
+          ?.collection('copier_snapshots')
+          ?.findOne({
+            copierUserId: new mongoose.Types.ObjectId(user.userId),
+            'positions.ticket': ticketNum,
+          });
+        if (snap?.copierLogin) {
+          targetCred = allCreds.find((c) => c.login === String(snap.copierLogin).trim());
+        }
+      }
+
+      if (!targetCred) {
+        const log = await TradeLog.findOne({
+          copierUserId: user.userId,
+          copierTicket: ticketNum,
+          status: 'OPEN',
+        }).lean();
+        if (log?.subscriptionId) {
+          const sub = await Subscription.findById(log.subscriptionId).lean();
+          if (sub?.mt5Login) {
+            targetCred = allCreds.find((c) => c.login === String(sub.mt5Login).trim());
+          }
+        }
+      }
+
+      if (!targetCred && allCreds.length === 1) {
+        targetCred = allCreds[0];
+      }
+
+      if (!targetCred) {
+        return NextResponse.json(
+          { error: `Could not match ticket #${ticketNum} to an active MT5 copier account.` },
+          { status: 404 }
+        );
+      }
+
+      const mt5Res = await closeRealMT5Positions({
+        server: targetCred.server,
+        login: targetCred.login,
+        password: targetCred.password,
+        ticket: ticketNum,
+      });
+
+      if (!mt5Res.success || mt5Res.closed.length === 0) {
+        return NextResponse.json(
+          { error: mt5Res.error || `Failed to close MT5 position #${ticketNum}.` },
+          { status: 502 }
+        );
+      }
+
+      await syncClosedTradesToDb(user.userId, mt5Res.closed);
+      const closed = mt5Res.closed[0];
 
       return NextResponse.json({
         success: true,
-        message: `Closed position #${log.copierTicket} for ${log.symbol} with profit $${profit}`,
-        trade: log,
+        message: `Closed MT5 position #${closed.ticket} (${closed.symbol}) at ${closed.closePrice} (P/L: $${closed.profit.toFixed(2)})`,
+        closed,
       });
     }
 
     if (action === 'CLOSE_ALL') {
-      const openLogs = await TradeLog.find({
-        copierUserId: user.userId,
-        status: 'OPEN',
-      });
+      if (allCreds.length === 0) {
+        return NextResponse.json(
+          { error: 'No connected MT5 copier account credentials found for your profile.' },
+          { status: 404 }
+        );
+      }
 
-      for (const log of openLogs) {
-        const dir = log.type === 'BUY' ? 1 : -1;
-        const isGold = log.symbol?.toUpperCase().includes('XAU');
-        const simulatedClosePrice = Number((log.openPrice + dir * (isGold ? 2.5 : 0.0003)).toFixed(2));
-        const mult = isGold ? 100 : 100000;
-        const profit = Number(((simulatedClosePrice - log.openPrice) * dir * (log.lots || 0.01) * mult).toFixed(2));
+      const allClosed: MT5ClosedPosition[] = [];
+      const allFailed: Array<{ ticket?: number; symbol?: string; error?: string }> = [];
+      let lastError = '';
 
-        log.status = 'CLOSED';
-        log.closePrice = simulatedClosePrice;
-        log.closeTime = new Date();
-        log.profit = profit;
-        log.realizedProfit = profit;
-        await log.save();
+      for (const cred of allCreds) {
+        const mt5Res = await closeRealMT5Positions({
+          server: cred.server,
+          login: cred.login,
+          password: cred.password,
+          closeAll: true,
+        });
+        if (mt5Res.closed.length > 0) {
+          allClosed.push(...mt5Res.closed);
+        }
+        if (mt5Res.failed.length > 0) {
+          allFailed.push(...mt5Res.failed);
+        }
+        if (!mt5Res.success && mt5Res.error) {
+          lastError = mt5Res.error;
+        }
+      }
+
+      await syncClosedTradesToDb(user.userId, allClosed);
+
+      if (allClosed.length === 0 && (allFailed.length > 0 || lastError)) {
+        return NextResponse.json(
+          {
+            error: lastError || allFailed[0]?.error || 'Failed to close open MT5 positions.',
+            failed: allFailed,
+          },
+          { status: 502 }
+        );
       }
 
       return NextResponse.json({
         success: true,
-        message: `Closed all ${openLogs.length} open positions successfully.`,
-      });
-    }
-
-    if (action === 'SIMULATE') {
-      // Create a live simulated replicated trade in MongoDB for this copier
-      const sym = symbol || 'XAUUSD';
-      const orderType = type || (Math.random() > 0.5 ? 'BUY' : 'SELL');
-      const price = openPrice || (sym === 'XAUUSD' ? 2735.40 : 1.0850);
-      const volume = lots || 0.05;
-
-      const sub = await (await import('@/models/Subscription')).default.findOne({
-        copierUserId: user.userId,
-        status: 'ACTIVE',
-      }).populate('strategyId', 'traderName strategyTitle');
-
-      const newLog = await TradeLog.create({
-        subscriptionId: sub?._id,
-        strategyId: sub?.strategyId?._id || sub?.strategyId,
-        copierUserId: user.userId,
-        symbol: sym,
-        type: orderType,
-        lots: volume,
-        openPrice: price,
-        masterTicket: 98000000 + Math.floor(Math.random() * 999999),
-        copierTicket: 2600000000 + Math.floor(Math.random() * 9999999),
-        openTime: new Date(),
-        status: 'OPEN',
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: `Simulated live trade replicated: ${orderType} ${sym} (${volume} lots)`,
-        position: newLog,
+        message:
+          allClosed.length > 0
+            ? `Closed ${allClosed.length} open MT5 position(s).`
+            : 'No open positions found on your MT5 accounts.',
+        closed: allClosed,
+        failed: allFailed,
       });
     }
 

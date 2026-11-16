@@ -94,22 +94,28 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
+    def _is_authorized(self) -> bool:
+        if config.WORKER_API_KEY and config.WORKER_API_KEY.strip():
+            auth_header = self.headers.get('Authorization', '')
+            expected = f"Bearer {config.WORKER_API_KEY.strip()}"
+            if auth_header.strip() != expected:
+                self._send_json(401, {"error": "Unauthorized: Invalid Worker API Key"})
+                return False
+        return True
+
+    def _read_json_body(self) -> dict:
+        content_length = int(self.headers.get('Content-Length', 0))
+        body_bytes = self.rfile.read(content_length)
+        return json.loads(body_bytes.decode('utf-8'))
+
     def do_POST(self):
         url = urlparse(self.path)
         if url.path == '/api/verify':
-            # Check secret API key if configured
-            if config.WORKER_API_KEY and config.WORKER_API_KEY.strip():
-                auth_header = self.headers.get('Authorization', '')
-                expected = f"Bearer {config.WORKER_API_KEY.strip()}"
-                if auth_header.strip() != expected:
-                    self._send_json(401, {"error": "Unauthorized: Invalid Worker API Key"})
-                    return
+            if not self._is_authorized():
+                return
 
             try:
-                content_length = int(self.headers.get('Content-Length', 0))
-                body_bytes = self.rfile.read(content_length)
-                body = json.loads(body_bytes.decode('utf-8'))
-                
+                body = self._read_json_body()
                 server = str(body.get('server', '')).strip()
                 login_str = str(body.get('login', '')).strip()
                 password = str(body.get('password', '')).strip()
@@ -129,6 +135,41 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {
                     "success": False,
                     "error": "MT5 Login ID must be a numeric account number."
+                })
+            except Exception as e:
+                self._send_json(500, {
+                    "success": False,
+                    "error": str(e)
+                })
+        elif url.path == '/api/close-position':
+            if not self._is_authorized():
+                return
+
+            try:
+                body = self._read_json_body()
+                server = str(body.get('server', '')).strip()
+                login_str = str(body.get('login', '')).strip()
+                password = str(body.get('password', '')).strip()
+                ticket_raw = body.get('ticket')
+                close_all = bool(body.get('closeAll', False))
+
+                if not server or not login_str or not password:
+                    self._send_json(400, {
+                        "success": False,
+                        "error": "Missing required MT5 credentials (server, login, or password)."
+                    })
+                    return
+
+                login_int = int(login_str)
+                ticket_int = int(ticket_raw) if (ticket_raw is not None and not close_all) else None
+                res = mt5_engine.close_account_positions(server, login_int, password, ticket=ticket_int)
+                status = 200 if res.get('success') else 400
+                self._send_json(status, res)
+
+            except ValueError:
+                self._send_json(400, {
+                    "success": False,
+                    "error": "MT5 Login ID and ticket must be valid integers."
                 })
             except Exception as e:
                 self._send_json(500, {

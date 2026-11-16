@@ -37,7 +37,7 @@ This directory contains the standalone, high-performance Trade Copier Engine des
    MONGODB_URI=mongodb+srv://user:password@cluster.mongodb.net/alphasync
    AES_ENCRYPTION_KEY=your_32_character_secret_key_matching_vercel
    MT5_TERMINAL_PATH=C:/Program Files/MetaTrader 5/terminal64.exe
-   PORT=8000
+   PORT=8009
    WORKER_API_KEY=choose_any_secret_password_here
    ```
 
@@ -50,9 +50,8 @@ python server.py
 
 You should see:
 ```
-✅ Trade Copier Daemon background thread launched successfully.
-INFO: Uvicorn running on http://0.0.0.0:8000
-🚀 [ALPHA SYNC DAEMON] Trade Copying Loop started 24/7.
+✅ AlphaSync Trade Copier 24/7 Engine launched in background thread.
+🚀 AlphaSync Worker API running on http://0.0.0.0:8009
 ```
 
 ---
@@ -77,7 +76,7 @@ To ensure the worker restarts automatically if the VPS ever reboots:
 ## Connecting Vercel to Your VPS
 
 In your **Vercel Project Dashboard** &rarr; **Settings** &rarr; **Environment Variables**, add:
-1. `MT5_WORKER_URL` = `http://YOUR_VPS_PUBLIC_IP:8000`
+1. `MT5_WORKER_URL` = `http://YOUR_VPS_PUBLIC_IP:8009`
 2. `WORKER_API_KEY` = (The same secret key you set in `worker/.env`)
 
 Now whenever any trader or copier links an MT5 account on Vercel, the verification runs through your VPS with the real broker terminal in under 2 seconds!

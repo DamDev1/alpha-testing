@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   RefreshCw,
   Clock,
-  Sparkles,
   Server,
 } from 'lucide-react';
 
@@ -29,7 +28,6 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
     notifications,
     markNotificationRead,
     clearAllNotifications,
-    simulateIncomingMasterTrade,
   } = useTrading();
 
   const [filter, setFilter] = useState<'ALL' | 'TRADES' | 'PROTECTIONS'>('ALL');
@@ -292,7 +290,7 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
         <div className="p-4 border-t border-theme-subtle bg-black/30 flex items-center justify-between text-[11px] text-theme-muted">
           <div className="flex items-center gap-1.5">
             <Server className="w-3.5 h-3.5 text-cyan" />
-            <span>Bridge EA v4.8 Active</span>
+            <span>MT5 Copier Worker Active</span>
           </div>
           <Button
             variant="ghost"

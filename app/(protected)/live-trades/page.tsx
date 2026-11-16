@@ -9,7 +9,6 @@ import {
   useOpenPositions,
   useCloseTrade,
   useCloseAllTrades,
-  useSimulateMasterTrade,
 } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Card, Badge, Modal, ModalFooter, Spinner } from '@/components/ui';
@@ -30,12 +29,12 @@ import {
   ChevronRight,
   ExternalLink,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 
 interface LivePosition {
   id: string;
   ticket: number;
+  copierLogin?: string;
   symbol: string;
   type: 'BUY' | 'SELL';
   lots: number;
@@ -68,38 +67,35 @@ export default function LiveTradesPage() {
   const [filterScope, setFilterScope] = useState<'all' | 'alphasync' | 'manual'>('all');
   const [showPanicModal, setShowPanicModal] = useState(false);
   const [closingTicket, setClosingTicket] = useState<number | null>(null);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   // Mutations with built-in optimistic updates and cache invalidation
   const closeTradeMutation = useCloseTrade();
   const closeAllMutation = useCloseAllTrades();
-  const simulateMutation = useSimulateMasterTrade();
-  const simulating = simulateMutation.isPending;
 
-  const handleCloseSingleTrade = async (ticket: number) => {
-    setClosingTicket(ticket);
+  const handleCloseSingleTrade = async (pos: LivePosition) => {
+    setCloseError(null);
+    setClosingTicket(pos.ticket);
     try {
-      await closeTradeMutation.mutateAsync(ticket);
-    } catch (e) {
-      console.error('Failed to close position', e);
+      await closeTradeMutation.mutateAsync({
+        ticket: pos.ticket,
+        copierLogin: pos.copierLogin,
+      });
+    } catch (e: unknown) {
+      setCloseError(e instanceof Error ? e.message : 'Failed to close position on MT5');
     } finally {
       setClosingTicket(null);
     }
   };
 
   const handlePanicCloseAll = async () => {
+    setCloseError(null);
     try {
       await closeAllMutation.mutateAsync();
       setShowPanicModal(false);
-    } catch (e) {
-      console.error('Failed panic close', e);
-    }
-  };
-
-  const handleSimulateTrade = async () => {
-    try {
-      await simulateMutation.mutateAsync();
-    } catch (e) {
-      console.error('Failed to simulate trade', e);
+    } catch (e: unknown) {
+      setShowPanicModal(false);
+      setCloseError(e instanceof Error ? e.message : 'Failed to close open positions on MT5');
     }
   };
 
@@ -166,6 +162,23 @@ export default function LiveTradesPage() {
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+          {closeError && (
+            <div className="p-3.5 rounded-xl badge-loss flex items-center justify-between gap-3 text-xs font-semibold">
+              <div className="flex items-center gap-2">
+                <AlertOctagon className="w-4 h-4 shrink-0" />
+                <span>{closeError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloseError(null)}
+                className="p-1 rounded hover:bg-black/10 cursor-pointer"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* ── HERO BANNER & REAL-TIME FLOATING PNL ── */}
           <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
@@ -330,7 +343,7 @@ export default function LiveTradesPage() {
                             <Button
                               variant="danger"
                               size="xs"
-                              onClick={() => handleCloseSingleTrade(pos.ticket)}
+                              onClick={() => handleCloseSingleTrade(pos)}
                               isLoading={closingTicket === pos.ticket}
                             >
                               Close

@@ -68,6 +68,25 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const { data: accountsData } = useCopierAccounts();
   const savedAccounts = accountsData?.accounts || [];
   const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
+  const [maxCopiersPerTrader, setMaxCopiersPerTrader] = useState<number>(5);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetch('/api/platform-settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.settings?.maxCopiersPerTrader) {
+          setMaxCopiersPerTrader(Number(data.settings.maxCopiersPerTrader));
+        }
+      })
+      .catch(() => {
+        // fallback to default 5
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   // Pre-fill copier MT5 accounts if available
   useEffect(() => {
@@ -80,16 +99,14 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   if (!isOpen || !strategy) return null;
 
-  const isFullCapacity = (strategy.subscribersCount || 0) >= 5;
-  const traderRevenue = (strategy.monthlyPrice * 0.9).toFixed(2);
-  const platformRevenue = (strategy.monthlyPrice * 0.1).toFixed(2);
+  const isFullCapacity = (strategy.subscribersCount || 0) >= maxCopiersPerTrader;
   const hasEnoughWalletBalance = (walletBalance || 0) >= strategy.monthlyPrice;
   const deficit = Math.max(0, strategy.monthlyPrice - (walletBalance || 0));
 
   // Step 1: Proceed with Wallet Checkout (Strictly blocked if balance is insufficient)
   const handleProceedToMT5 = () => {
     if (isFullCapacity) {
-      setErrorMsg('This strategy has reached its 5-copier maximum capacity.');
+      setErrorMsg(`This strategy has reached its ${maxCopiersPerTrader}-copier maximum capacity.`);
       return;
     }
     if (!hasEnoughWalletBalance) {
@@ -245,7 +262,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
             {step === 1 && (
               <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
                 
-                {/* 5-Copier Guardrail Notification if Full */}
+                {/* Copier Capacity Guardrail Notification if Full */}
                 {isFullCapacity && (
                   <div className="p-3.5 rounded-xl badge-loss flex items-center gap-2.5 text-xs font-semibold">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-loss" />

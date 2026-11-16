@@ -350,33 +350,147 @@ def send_copy_order(server: str, login: int, password: str, symbol: str, order_t
         "price": result.price
     }
 
-def close_copier_position(server: str, login: int, password: str, ticket: int, symbol: str, lots: float, order_type_str: str):
-    success, msg = login_to_mt5(server, login, password)
-    if not success:
-        return {"success": False, "error": msg}
+def _get_symbol_filling_modes(symbol: str):
+    """Returns supported MT5 filling modes for a symbol in preference order."""
+    mt5.symbol_select(symbol, True)
+    info = mt5.symbol_info(symbol)
+    if not info:
+        return [mt5.ORDER_FILLING_FOK, mt5.ORDER_FILLING_IOC, mt5.ORDER_FILLING_RETURN]
 
-    is_buy = order_type_str.upper() == "BUY"
+    filling = int(getattr(info, 'filling_mode', 0) or 0)
+    modes = []
+    if filling & 1:
+        modes.append(mt5.ORDER_FILLING_FOK)
+    if filling & 2:
+        modes.append(mt5.ORDER_FILLING_IOC)
+    modes.append(mt5.ORDER_FILLING_RETURN)
+    return modes
+
+
+def _close_single_position_locked(pos):
+    """Closes an open MT5 position (caller must hold MT5_LOCK and be logged in)."""
+    mt5.symbol_select(pos.symbol, True)
+    tick = mt5.symbol_info_tick(pos.symbol)
+    if tick is None:
+        return {
+            "success": False,
+            "ticket": int(pos.ticket),
+            "symbol": str(pos.symbol),
+            "error": f"No live market tick available for {pos.symbol}",
+        }
+
+    is_buy = pos.type == mt5.POSITION_TYPE_BUY
     close_type = mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY
-    price = mt5.symbol_info_tick(symbol).bid if is_buy else mt5.symbol_info_tick(symbol).ask
+    result = None
 
-    request = {
-        "action": mt5.TRADE_ACTION_DEAL,
-        "position": int(ticket),
-        "symbol": symbol,
-        "volume": float(lots),
-        "type": close_type,
-        "price": price,
-        "deviation": 20,
-        "type_time": mt5.ORDER_TIME_GTC,
-        "type_filling": mt5.ORDER_FILLING_IOC,
-    }
+    for filling_mode in _get_symbol_filling_modes(pos.symbol):
+        tick = mt5.symbol_info_tick(pos.symbol)
+        if tick is None:
+            break
+        price = float(tick.bid if is_buy else tick.ask)
+        request = {
+            "action": mt5.TRADE_ACTION_DEAL,
+            "position": int(pos.ticket),
+            "symbol": pos.symbol,
+            "volume": float(pos.volume),
+            "type": close_type,
+            "price": price,
+            "deviation": 20,
+            "type_time": mt5.ORDER_TIME_GTC,
+            "type_filling": filling_mode,
+        }
+        result = mt5.order_send(request)
+        if result is not None and result.retcode == mt5.TRADE_RETCODE_DONE:
+            break
+        retcode = getattr(result, 'retcode', None)
+        # Retry with another filling mode only on unsupported filling mode (10030)
+        if retcode != 10030:
+            break
 
-    result = mt5.order_send(request)
     if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
         retcode = getattr(result, 'retcode', 'Unknown')
-        return {"success": False, "error": f"Close failed: {retcode}"}
+        comment_res = getattr(result, 'comment', 'Close failed')
+        return {
+            "success": False,
+            "ticket": int(pos.ticket),
+            "symbol": str(pos.symbol),
+            "error": f"MT5 rejected close for #{pos.ticket} (Code {retcode}: {comment_res})",
+        }
 
-    return {"success": True, "closedTicket": ticket}
+    time.sleep(0.2)
+    real_close_price = float(getattr(result, 'price', 0.0) or (tick.bid if is_buy else tick.ask))
+    real_profit = float(getattr(pos, 'profit', 0.0) or 0.0)
+    deals = mt5.history_deals_get(position=int(pos.ticket))
+    if deals:
+        close_deal = next((d for d in deals if getattr(d, 'entry', None) == 1), None)
+        if close_deal:
+            if getattr(close_deal, 'price', 0):
+                real_close_price = float(close_deal.price)
+            real_profit = float(getattr(close_deal, 'profit', real_profit) or 0.0)
+
+    return {
+        "success": True,
+        "ticket": int(pos.ticket),
+        "symbol": str(pos.symbol),
+        "closePrice": real_close_price,
+        "profit": round(real_profit, 2),
+    }
+
+
+def close_account_positions(server: str, login: int, password: str, ticket=None):
+    """Closes one specific MT5 position by ticket, or all open positions on the account."""
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg, "closed": [], "failed": []}
+
+        if ticket is not None:
+            positions = mt5.positions_get(ticket=int(ticket))
+            if not positions:
+                return {
+                    "success": False,
+                    "error": f"Position #{ticket} is not currently open on MT5 account #{login}.",
+                    "closed": [],
+                    "failed": [{"ticket": int(ticket), "error": "Position not found in MT5"}],
+                }
+        else:
+            positions = mt5.positions_get() or []
+            if len(positions) == 0:
+                return {
+                    "success": True,
+                    "closed": [],
+                    "failed": [],
+                    "message": f"No open positions found on MT5 account #{login}.",
+                }
+
+        closed = []
+        failed = []
+        for pos in positions:
+            outcome = _close_single_position_locked(pos)
+            if outcome.get("success"):
+                closed.append(outcome)
+            else:
+                failed.append(outcome)
+
+        all_ok = len(closed) > 0 and len(failed) == 0
+        partial_ok = len(closed) > 0
+        error_msg = None
+        if failed and not closed:
+            error_msg = failed[0].get("error", "Failed to close MT5 position(s).")
+
+        return {
+            "success": all_ok or partial_ok,
+            "closed": closed,
+            "failed": failed,
+            **({"error": error_msg} if error_msg else {}),
+        }
+
+
+def close_copier_position(server: str, login: int, password: str, ticket: int, symbol: str, lots: float, order_type_str: str):
+    res = close_account_positions(server, login, password, ticket=ticket)
+    if res.get("success") and res.get("closed"):
+        return {"success": True, "closedTicket": ticket, **res["closed"][0]}
+    return {"success": False, "error": res.get("error", "Close failed")}
 
 def compute_signed_usd_per_price(symbol: str, is_buy: bool, lots: float, open_price: float, current_price: float):
     """

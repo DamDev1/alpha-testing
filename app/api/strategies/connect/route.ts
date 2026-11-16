@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
-import Strategy from '@/models/Strategy';
+import Strategy, { findConflictingStrategyByMT5 } from '@/models/Strategy';
 import User from '@/models/User';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
@@ -50,6 +50,24 @@ export async function POST(req: NextRequest) {
       existingStrategy = await Strategy.findOne({ userId: user.userId });
     }
 
+    const normalizedLogin = String(mt5Login).trim();
+    const normalizedServer = String(mt5Server).trim();
+    const excludeId = existingStrategy ? String(existingStrategy._id) : undefined;
+
+    const existingOwnerConflict = await findConflictingStrategyByMT5(
+      normalizedLogin,
+      normalizedServer,
+      excludeId
+    );
+    if (existingOwnerConflict) {
+      return NextResponse.json(
+        {
+          error: `MT5 account #${normalizedLogin} on '${normalizedServer}' is already registered to another strategy ("${existingOwnerConflict.strategyTitle}"). Each MT5 investor account can only be linked to one strategy.`,
+        },
+        { status: 409 }
+      );
+    }
+
     if (!mt5InvestorPassword && !existingStrategy?.encryptedInvestorPassword) {
       return NextResponse.json(
         {
@@ -96,10 +114,28 @@ export async function POST(req: NextRequest) {
           {
             error:
               liveBrokerData?.error ||
-              `Failed to authenticate MT5 account on broker server '${mt5Server}'. Please check your Login ID and Read-Only Investor Password.`,
+              `Failed to authenticate MT5 account on broker server '${normalizedServer}'. Please check your Login ID and Read-Only Investor Password.`,
           },
           { status: 400 }
         );
+      }
+
+      const canonicalLogin = liveBrokerData.login ? String(liveBrokerData.login).trim() : normalizedLogin;
+      const canonicalServer = liveBrokerData.brokerServer ? String(liveBrokerData.brokerServer).trim() : normalizedServer;
+      if (canonicalLogin !== normalizedLogin || canonicalServer.toLowerCase() !== normalizedServer.toLowerCase()) {
+        const canonicalConflict = await findConflictingStrategyByMT5(
+          canonicalLogin,
+          canonicalServer,
+          excludeId
+        );
+        if (canonicalConflict) {
+          return NextResponse.json(
+            {
+              error: `MT5 account #${canonicalLogin} on '${canonicalServer}' is already registered to another strategy ("${canonicalConflict.strategyTitle}"). Each MT5 investor account can only be linked to one strategy.`,
+            },
+            { status: 409 }
+          );
+        }
       }
 
       balance = liveBrokerData.balance ?? 0;
@@ -190,8 +226,8 @@ export async function POST(req: NextRequest) {
 
       existingStrategy.strategyTitle = strategyTitle;
       existingStrategy.description = description || '';
-      existingStrategy.mt5Server = mt5Server;
-      existingStrategy.mt5Login = String(mt5Login);
+      existingStrategy.mt5Server = normalizedServer;
+      existingStrategy.mt5Login = normalizedLogin;
       existingStrategy.monthlyPrice = price;
       existingStrategy.payoutBank = payoutBank || '';
       existingStrategy.payoutAccount = payoutAccount || '';
@@ -229,8 +265,8 @@ export async function POST(req: NextRequest) {
         traderName: traderDisplayName,
         strategyTitle,
         description: description || '',
-        mt5Server,
-        mt5Login: String(mt5Login),
+        mt5Server: normalizedServer,
+        mt5Login: normalizedLogin,
         monthlyPrice: price,
         payoutBank: payoutBank || 'Pending Bank',
         payoutAccount: payoutAccount || '0000000000',

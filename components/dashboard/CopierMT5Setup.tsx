@@ -337,9 +337,9 @@ export default function CopierMT5Setup() {
                     </span>
                   </div>
                   <h2 className="text-base font-bold text-theme-primary mt-0.5">
-                    {connectedAccount.connectedTrader?.traderName || 'John Ade'}
+                    {connectedAccount.connectedTrader?.traderName || 'Unassigned Trader'}
                     <span className="text-xs text-theme-muted font-normal ml-2">
-                      ({connectedAccount.connectedTrader?.strategyTitle || 'Master Scalping Strategy'})
+                      ({connectedAccount.connectedTrader?.strategyTitle || 'No Active Strategy'})
                     </span>
                   </h2>
                 </div>

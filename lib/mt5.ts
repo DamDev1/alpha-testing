@@ -96,3 +96,70 @@ export async function verifyRealMT5Credentials(
     );
   });
 }
+
+export interface MT5ClosedPosition {
+  ticket: number;
+  symbol: string;
+  closePrice: number;
+  profit: number;
+}
+
+export interface MT5CloseResult {
+  success: boolean;
+  error?: string;
+  message?: string;
+  closed: MT5ClosedPosition[];
+  failed: Array<{ ticket?: number; symbol?: string; error?: string }>;
+}
+
+/**
+ * Instructs the Python MT5 Worker to close one ticket or all open positions on a copier MT5 account.
+ */
+export async function closeRealMT5Positions(params: {
+  server: string;
+  login: string;
+  password: string;
+  ticket?: number;
+  closeAll?: boolean;
+}): Promise<MT5CloseResult> {
+  const workerUrl = (process.env.MT5_WORKER_URL || 'http://127.0.0.1:8009').replace(/\/$/, '');
+  const workerKey = process.env.WORKER_API_KEY;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const res = await fetch(`${workerUrl}/api/close-position`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
+      },
+      body: JSON.stringify({
+        server: params.server.trim(),
+        login: String(params.login).trim(),
+        password: String(params.password).trim(),
+        ...(params.ticket !== undefined ? { ticket: Number(params.ticket) } : {}),
+        closeAll: Boolean(params.closeAll),
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    const data = await res.json().catch(() => ({}));
+    return {
+      success: Boolean(res.ok && data.success),
+      error: data.error || (!res.ok ? `Worker HTTP ${res.status}` : undefined),
+      message: data.message,
+      closed: Array.isArray(data.closed) ? data.closed : [],
+      failed: Array.isArray(data.failed) ? data.failed : [],
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Unable to reach MT5 Worker';
+    return {
+      success: false,
+      error: `MT5 Worker unreachable (${msg}). Ensure the worker is running to close live trades.`,
+      closed: [],
+      failed: [],
+    };
+  }
+}

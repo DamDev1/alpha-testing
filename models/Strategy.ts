@@ -194,7 +194,35 @@ const StrategySchema = new Schema<IStrategy>(
   }
 );
 
+StrategySchema.index({ mt5Login: 1, mt5Server: 1 }, { name: 'mt5_account_lookup' });
+
 const Strategy: Model<IStrategy> =
   mongoose.models.Strategy || mongoose.model<IStrategy>('Strategy', StrategySchema);
+
+/**
+ * Checks whether another active/pending/paused strategy already uses the same
+ * MT5 login + server (case-insensitive on server name).
+ */
+export async function findConflictingStrategyByMT5(
+  mt5Login: string,
+  mt5Server: string,
+  excludeStrategyId?: string
+): Promise<{ _id: mongoose.Types.ObjectId; strategyTitle: string } | null> {
+  const loginClean = String(mt5Login).trim();
+  const serverClean = String(mt5Server).trim();
+  if (!loginClean || !serverClean) return null;
+
+  const escapedServer = serverClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const query: Record<string, unknown> = {
+    mt5Login: loginClean,
+    mt5Server: { $regex: new RegExp(`^${escapedServer}$`, 'i') },
+    verifiedStatus: { $ne: 'REJECTED' },
+  };
+  if (excludeStrategyId && mongoose.Types.ObjectId.isValid(excludeStrategyId)) {
+    query._id = { $ne: new mongoose.Types.ObjectId(excludeStrategyId) };
+  }
+
+  return Strategy.findOne(query).select('_id strategyTitle').lean();
+}
 
 export default Strategy;

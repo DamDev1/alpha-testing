@@ -168,6 +168,7 @@ export interface Subscription {
 export interface OpenTradePosition {
   id: string;
   ticket?: number;
+  copierLogin?: string;
   subscriptionId?: string;
   strategyId?: string;
   traderName: string;

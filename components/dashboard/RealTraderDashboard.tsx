@@ -886,7 +886,7 @@ export default function RealTraderDashboard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
             <History className="size-4 text-slate-500" />
-            <span>Audited MT5 Trade History ({filteredTrades.length})</span>
+            <span>Trade History ({filteredTrades.length})</span>
           </h2>
 
           <div className="flex flex-wrap items-center gap-2">
