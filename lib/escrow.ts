@@ -108,13 +108,31 @@ export async function settleSubscriptionGuarantee(
   amount: number;
   message: string;
 }> {
-  const sub = await Subscription.findById(subscriptionId);
+  const sub = await Subscription.findOneAndUpdate(
+    {
+      _id: subscriptionId,
+      $or: [{ escrowStatus: 'LOCKED' }, { escrowStatus: { $exists: false } }],
+    },
+    {
+      $set: {
+        escrowStatus: didTraderWin ? 'RELEASED_TO_TRADER' : 'REFUNDED_TO_COPIER',
+        ...(didTraderWin
+          ? {}
+          : {
+              status: 'REFUNDED',
+              refundedAt: new Date(),
+              refundReason: reason || 'Trader did not finish the 30-day cycle in net profit',
+            }),
+      },
+    },
+    { new: true }
+  );
   if (!sub) {
-    throw new Error('Subscription not found');
-  }
-
-  if (sub.escrowStatus === 'REFUNDED_TO_COPIER' || sub.escrowStatus === 'RELEASED_TO_TRADER') {
-    throw new Error(`This subscription escrow has already been settled (${sub.escrowStatus}).`);
+    const existing = await Subscription.findById(subscriptionId).lean();
+    if (!existing) {
+      throw new Error('Subscription not found');
+    }
+    throw new Error(`This subscription escrow has already been settled (${existing.escrowStatus}).`);
   }
 
   const strategy = await Strategy.findById(sub.strategyId);
@@ -124,46 +142,47 @@ export async function settleSubscriptionGuarantee(
 
   if (!didTraderWin) {
     // TRADER DID NOT WIN IN 30 DAYS -> REFUND COPY TRADER WALLET
-    const refundNote = reason || 'Trader did not finish the 30-day cycle in net profit';
-    sub.status = 'REFUNDED';
-    sub.escrowStatus = 'REFUNDED_TO_COPIER';
-    sub.refundedAt = new Date();
-    sub.refundReason = refundNote;
-    await sub.save();
+    const refundNote = sub.refundReason || 'Trader did not finish the 30-day cycle in net profit';
 
-    // Credit Copy Trader Wallet (fund-only balance to subscribe to another trader)
-    const copier = await User.findById(sub.copierUserId);
+    // Atomically credit Copy Trader Wallet (fund-only balance to subscribe to another trader)
+    const copier = await User.findByIdAndUpdate(
+      sub.copierUserId,
+      { $inc: { walletBalance: fullFee } },
+      { new: true }
+    );
     if (copier) {
-      copier.walletBalance = Number(((copier.walletBalance || 0) + fullFee).toFixed(2));
-      await copier.save();
-
       await WalletTransaction.create({
         userId: String(sub.copierUserId),
         userRole: 'COPIER',
         type: 'REFUND',
         direction: 'CREDIT',
         amount: fullFee,
-        balanceAfter: copier.walletBalance,
+        balanceAfter: copier.walletBalance || 0,
         description: `100% Subscription Refund from ${sub.traderName} (${refundNote})`,
         reference: `SUB-REFUND-${String(sub._id)}`,
         status: 'COMPLETED',
       });
     }
 
-    // Deduct from Real Trader's walletBalance
+    // Deduct from Real Trader's walletBalance safely
     if (traderUserId) {
       const trader = await User.findById(traderUserId);
       if (trader) {
-        trader.walletBalance = Math.max(0, Number(((trader.walletBalance || 0) - traderCut).toFixed(2)));
-        await trader.save();
+        const currentBal = Number(trader.walletBalance || 0);
+        const deduction = Math.min(currentBal, traderCut);
+        const updatedTrader = await User.findByIdAndUpdate(
+          traderUserId,
+          { $inc: { walletBalance: -deduction } },
+          { new: true }
+        );
 
         await WalletTransaction.create({
           userId: String(traderUserId),
           userRole: 'TRADER',
           type: 'SUBSCRIBER_REFUND_DEDUCTION',
           direction: 'DEBIT',
-          amount: traderCut,
-          balanceAfter: trader.walletBalance,
+          amount: deduction,
+          balanceAfter: updatedTrader?.walletBalance || 0,
           description: `Subscriber refund deduction (${sub.strategyTitle} refunded to Copy Trader Wallet)`,
           reference: `TRADER-REFUND-${String(sub._id)}`,
           status: 'COMPLETED',
@@ -172,7 +191,11 @@ export async function settleSubscriptionGuarantee(
     }
 
     if (strategy) {
-      strategy.subscribersCount = Math.max(0, (strategy.subscribersCount || 0) - 1);
+      const activeCount = await Subscription.countDocuments({
+        strategyId: strategy._id,
+        status: 'ACTIVE',
+      });
+      strategy.subscribersCount = activeCount;
       await strategy.save();
     }
 
@@ -205,28 +228,26 @@ export async function settleSubscriptionGuarantee(
       message: `$${fullFee.toFixed(2)} has been refunded to the Copy Trader's Wallet under the 30-Day Win-Guarantee.`,
     };
   } else {
-    // TRADER WON THE 30-DAY CYCLE -> UNLOCK INTO REAL TRADER'S WITHDRAWABLE WALLET
-    sub.escrowStatus = 'RELEASED_TO_TRADER';
-    await sub.save();
-
+    // TRADER WON THE 30-DAY CYCLE -> RELEASE ESCROW LOCK WITHOUT DOUBLE-CREDITING WALLET
     const copier = await User.findById(sub.copierUserId);
-    if (copier) {
-      copier.escrowBalance = Math.max(0, Number(((copier.escrowBalance || 0) - fullFee).toFixed(2)));
-      await copier.save();
+    if (copier && (copier.escrowBalance || 0) >= fullFee) {
+      await User.findByIdAndUpdate(sub.copierUserId, {
+        $inc: { escrowBalance: -fullFee },
+      });
     }
 
     if (traderUserId) {
       const trader = await User.findById(traderUserId);
-      if (trader) {
-        trader.escrowBalance = Math.max(0, Number(((trader.escrowBalance || 0) - traderCut).toFixed(2)));
-        trader.walletBalance = Number(((trader.walletBalance || 0) + traderCut).toFixed(2));
-        await trader.save();
+      if (trader && (trader.escrowBalance || 0) >= traderCut) {
+        await User.findByIdAndUpdate(traderUserId, {
+          $inc: { escrowBalance: -traderCut, walletBalance: traderCut },
+        });
       }
 
       await dispatchNotification({
         userId: String(traderUserId),
         title: '✅ 30-Day Subscriber Payout Unlocked!',
-        message: `You delivered a winning 30-day cycle! $${traderCut.toFixed(2)} has been unlocked from escrow into your withdrawable Trader Wallet.`,
+        message: `You delivered a winning 30-day cycle! $${traderCut.toFixed(2)} is verified unlocked in your Trader Wallet.`,
         traderName: sub.traderName,
         type: 'ESCROW_RELEASED',
         profit: traderCut,

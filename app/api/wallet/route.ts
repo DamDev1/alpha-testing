@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Strategy from '@/models/Strategy';
+import Subscription from '@/models/Subscription';
+import TradeLog from '@/models/TradeLog';
 import PayoutRequest from '@/models/PayoutRequest';
 import WalletTransaction from '@/models/WalletTransaction';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { settleSubscriptionGuarantee } from '@/lib/escrow';
 import { dispatchNotification } from '@/lib/notifications';
@@ -99,15 +103,74 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, amount, subscriptionId, didTraderWin, reason } = body;
 
-    // SETTLE 30-DAY WIN-GUARANTEE ESCROW (Can be triggered by Admin, Trader, or Copier)
+    // SETTLE 30-DAY WIN-GUARANTEE ESCROW
     if (action === 'SETTLE_30D_CYCLE') {
-      if (!subscriptionId) {
-        return NextResponse.json({ error: 'Subscription ID is required' }, { status: 400 });
+      if (!subscriptionId || !mongoose.Types.ObjectId.isValid(String(subscriptionId))) {
+        return NextResponse.json({ error: 'Valid Subscription ID is required' }, { status: 400 });
+      }
+
+      const sub = await Subscription.findById(String(subscriptionId)).lean();
+      if (!sub) {
+        return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
+      }
+
+      const isAdmin = payload.role === 'ADMIN';
+      const isOwningCopier = String(sub.copierUserId) === payload.userId;
+
+      if (!isAdmin && !isOwningCopier) {
+        return NextResponse.json(
+          { error: 'Forbidden: Only Admin or the subscribing Copy Trader can claim a guarantee refund.' },
+          { status: 403 }
+        );
+      }
+
+      let resolvedDidWin = Boolean(didTraderWin);
+      if (!isAdmin) {
+        // Copiers can only claim a no-win guarantee refund after the 30-day cycle ends with <= 0 net profit
+        resolvedDidWin = false;
+
+        if (sub.expiryDate && new Date() < new Date(sub.expiryDate)) {
+          return NextResponse.json(
+            {
+              error: `30-day win-guarantee period has not ended yet (ends ${new Date(sub.expiryDate).toLocaleDateString()}).`,
+            },
+            { status: 400 }
+          );
+        }
+
+        const closedAgg = await TradeLog.aggregate([
+          {
+            $match: {
+              subscriptionId: sub._id,
+              status: 'CLOSED',
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              netProfit: {
+                $sum: {
+                  $ifNull: ['$profit', { $ifNull: ['$realizedProfit', 0] }],
+                },
+              },
+            },
+          },
+        ]);
+
+        const netProfit = Number(closedAgg?.[0]?.netProfit || 0);
+        if (netProfit > 0.01) {
+          return NextResponse.json(
+            {
+              error: `This strategy finished your cycle in net profit (+$${netProfit.toFixed(2)}) and is not eligible for a no-win guarantee refund.`,
+            },
+            { status: 400 }
+          );
+        }
       }
 
       const result = await settleSubscriptionGuarantee(
         String(subscriptionId),
-        Boolean(didTraderWin),
+        resolvedDidWin,
         reason
       );
 
@@ -145,41 +208,99 @@ export async function POST(req: NextRequest) {
       }
 
       const fundAmount = Number(amount);
-      if (!fundAmount || fundAmount <= 0) {
-        return NextResponse.json({ error: 'Please enter a valid deposit amount' }, { status: 400 });
+      if (!Number.isFinite(fundAmount) || fundAmount < 5 || fundAmount > 100000) {
+        return NextResponse.json(
+          { error: 'Please enter a valid deposit amount ($5 - $100,000 USD).' },
+          { status: 400 }
+        );
       }
 
-      const secretKey = process.env.FLUTTERWAVE_SECRET_KEY;
-      if (secretKey && secretKey.trim().length > 0 && body.transaction_id) {
+      const secretKey = process.env.FLUTTERWAVE_SECRET_KEY?.trim();
+      const currency = String(body.currency || 'USD').toUpperCase();
+      const paidAmount = body.paidAmount ? Number(body.paidAmount) : fundAmount;
+      let verifiedRef = '';
+
+      if (secretKey) {
+        if (!body.transaction_id) {
+          return NextResponse.json(
+            { error: 'Missing Flutterwave transaction_id for payment verification.' },
+            { status: 400 }
+          );
+        }
+
+        const txIdClean = encodeURIComponent(String(body.transaction_id).trim());
+        let flwRes: Response;
+        let flwData: { status?: string; message?: string; data?: { id?: number | string; status?: string; amount?: number; currency?: string } };
         try {
-          const flwRes = await fetch(
-            `https://api.flutterwave.com/v3/transactions/${body.transaction_id}/verify`,
+          flwRes = await fetch(
+            `https://api.flutterwave.com/v3/transactions/${txIdClean}/verify`,
             {
               method: 'GET',
               headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${secretKey.trim()}`,
+                Authorization: `Bearer ${secretKey}`,
               },
             }
           );
-          const flwData = await flwRes.json();
-          if (!flwRes.ok || flwData.status !== 'success' || flwData.data?.status !== 'successful') {
-            return NextResponse.json(
-              { error: flwData.message || 'Payment verification failed at Flutterwave' },
-              { status: 400 }
-            );
-          }
-        } catch (err: unknown) {
-          console.warn('Flutterwave API verification warning:', err);
+          flwData = await flwRes.json();
+        } catch {
+          return NextResponse.json(
+            { error: 'Could not reach Flutterwave verification gateway. Please retry.' },
+            { status: 502 }
+          );
         }
+
+        if (!flwRes.ok || flwData.status !== 'success' || flwData.data?.status !== 'successful') {
+          return NextResponse.json(
+            { error: flwData.message || 'Payment verification failed at Flutterwave.' },
+            { status: 400 }
+          );
+        }
+
+        const flwCurrency = String(flwData.data.currency || '').toUpperCase();
+        const flwPaid = Number(flwData.data.amount || 0);
+        const settings = await getPlatformSettings();
+        const expectedMin =
+          flwCurrency === 'NGN'
+            ? fundAmount * (settings.usdToNgnRate || 1600) * 0.98
+            : fundAmount * 0.99;
+
+        if ((flwCurrency !== 'USD' && flwCurrency !== 'NGN') || !Number.isFinite(flwPaid) || flwPaid < expectedMin) {
+          return NextResponse.json(
+            { error: 'Verified Flutterwave payment amount or currency does not match deposit request.' },
+            { status: 400 }
+          );
+        }
+
+        verifiedRef = `FLW-TX-${String(flwData.data.id || body.transaction_id)}`;
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return NextResponse.json(
+            { error: 'Payment gateway is not configured on the server.' },
+            { status: 503 }
+          );
+        }
+        verifiedRef = String(body.paymentRef || body.tx_ref || `SANDBOX-DEP-${Date.now()}`);
       }
 
-      user.walletBalance = Number(((user.walletBalance || 0) + fundAmount).toFixed(2));
-      await user.save();
+      const duplicateTx = await WalletTransaction.findOne({ reference: verifiedRef }).lean();
+      if (duplicateTx) {
+        return NextResponse.json(
+          { error: 'This payment reference has already been credited to a wallet.' },
+          { status: 409 }
+        );
+      }
 
-      const currency = body.currency || 'USD';
-      const paidAmount = body.paidAmount ? Number(body.paidAmount) : fundAmount;
-      const refId = body.paymentRef || body.tx_ref || `FLW-DEP-${Date.now()}`;
+      const updatedUser = await User.findByIdAndUpdate(
+        user._id,
+        { $inc: { walletBalance: fundAmount } },
+        { new: true }
+      );
+      if (!updatedUser) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+
+      const newBalance = Number((updatedUser.walletBalance || 0).toFixed(2));
       const desc =
         currency === 'NGN'
           ? `Funded Subscription Wallet via Flutterwave (₦${paidAmount.toLocaleString()} NGN → $${fundAmount.toFixed(2)} USD)`
@@ -191,9 +312,9 @@ export async function POST(req: NextRequest) {
         type: 'DEPOSIT',
         direction: 'CREDIT',
         amount: fundAmount,
-        balanceAfter: user.walletBalance,
+        balanceAfter: newBalance,
         description: desc,
-        reference: refId,
+        reference: verifiedRef,
         status: 'COMPLETED',
       });
 
@@ -211,8 +332,8 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        walletBalance: user.walletBalance,
-        escrowBalance: user.escrowBalance || 0,
+        walletBalance: newBalance,
+        escrowBalance: updatedUser.escrowBalance || 0,
         walletHistory,
         message: `Successfully funded $${fundAmount.toFixed(2)} to your Subscription Wallet!`,
       });
@@ -230,8 +351,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const withdrawAmount = Number(amount || user.walletBalance || 0);
-      if (withdrawAmount <= 0 || withdrawAmount > (user.walletBalance || 0)) {
+      const withdrawAmount =
+        amount === undefined || amount === null
+          ? Number(user.walletBalance || 0)
+          : Number(amount);
+      if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0 || withdrawAmount > (user.walletBalance || 0)) {
         return NextResponse.json(
           {
             error: `Insufficient unlocked balance ($${(user.walletBalance || 0).toFixed(2)} available).`,
@@ -259,8 +383,20 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      user.walletBalance = Number(((user.walletBalance || 0) - withdrawAmount).toFixed(2));
-      await user.save();
+      const debitedUser = await User.findOneAndUpdate(
+        { _id: user._id, walletBalance: { $gte: withdrawAmount } },
+        { $inc: { walletBalance: -withdrawAmount } },
+        { new: true }
+      );
+      if (!debitedUser) {
+        return NextResponse.json(
+          {
+            error: `Insufficient unlocked balance ($${(user.walletBalance || 0).toFixed(2)} available).`,
+          },
+          { status: 400 }
+        );
+      }
+      const remainingBalance = Number((debitedUser.walletBalance || 0).toFixed(2));
 
       const payoutReq = await PayoutRequest.create({
         traderUserId: String(user._id),
@@ -278,7 +414,7 @@ export async function POST(req: NextRequest) {
         type: 'WITHDRAWAL_REQUEST',
         direction: 'DEBIT',
         amount: withdrawAmount,
-        balanceAfter: user.walletBalance,
+        balanceAfter: remainingBalance,
         description: `Withdrawal requested to ${bankName} (${accountNumber})`,
         reference: `PAYOUT-${String(payoutReq._id)}`,
         status: 'PENDING',
@@ -298,9 +434,9 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        walletBalance: user.walletBalance,
-        escrowBalance: user.escrowBalance || 0,
-        totalWithdrawn: user.totalWithdrawn || 0,
+        walletBalance: remainingBalance,
+        escrowBalance: debitedUser.escrowBalance || 0,
+        totalWithdrawn: debitedUser.totalWithdrawn || 0,
         payoutRequestId: String(payoutReq._id),
         walletHistory,
         message: `Withdrawal request of $${withdrawAmount.toFixed(2)} submitted for Admin payout approval!`,

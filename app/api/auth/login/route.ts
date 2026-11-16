@@ -1,7 +1,15 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import { comparePassword, hashPassword, signToken } from '@/lib/auth';
+
+function safeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,11 +25,16 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Check dedicated Admin credentials from environment variables
-    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@alphasync.io').toLowerCase().trim();
-    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@2026';
+    // 1. Check dedicated Admin credentials only when explicitly configured via env
+    const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD;
 
-    if (normalizedEmail === adminEmail && password === adminPassword) {
+    if (
+      adminEmail &&
+      adminPassword &&
+      normalizedEmail === adminEmail &&
+      safeStringEqual(String(password), adminPassword)
+    ) {
       let adminId = 'admin_master';
       let adminName = 'Platform Admin';
 

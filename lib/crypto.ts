@@ -3,7 +3,10 @@ import crypto from 'crypto';
 const ALGORITHM = 'aes-256-gcm';
 
 function getDerivedKey(): Buffer {
-  const secret = process.env.AES_ENCRYPTION_KEY || 'default_trade_copier_encryption_key_32b';
+  const secret = process.env.AES_ENCRYPTION_KEY?.trim();
+  if (!secret) {
+    throw new Error('AES_ENCRYPTION_KEY environment variable is required.');
+  }
   return crypto.createHash('sha256').update(String(secret)).digest();
 }
 

@@ -210,21 +210,25 @@ export async function POST(req: NextRequest) {
     const platformFee = Number((monthlyPrice * feeRatio).toFixed(2));
     const traderPayout = Number((monthlyPrice - platformFee).toFixed(2));
 
-    // Subscriptions are strictly funded from the Copy Trader's Wallet balance
-    const copierUser = await User.findById(user.userId);
-    if (!copierUser) {
+    // Subscriptions are strictly funded atomically from the Copy Trader's Wallet balance
+    const existingCopier = await User.findById(user.userId).lean();
+    if (!existingCopier) {
       return NextResponse.json({ error: 'User account not found' }, { status: 404 });
     }
 
-    if ((copierUser.walletBalance || 0) < monthlyPrice) {
+    const copierUser = await User.findOneAndUpdate(
+      { _id: user.userId, walletBalance: { $gte: monthlyPrice } },
+      { $inc: { walletBalance: -monthlyPrice } },
+      { new: true }
+    );
+    if (!copierUser) {
       return NextResponse.json(
         {
-          error: `Insufficient Subscription Wallet balance ($${(copierUser.walletBalance || 0).toFixed(2)} available; $${monthlyPrice.toFixed(2)} required). Please fund your wallet first.`,
+          error: `Insufficient Subscription Wallet balance ($${(existingCopier.walletBalance || 0).toFixed(2)} available; $${monthlyPrice.toFixed(2)} required). Please fund your wallet first.`,
         },
         { status: 400 }
       );
     }
-    copierUser.walletBalance = Number(((copierUser.walletBalance || 0) - monthlyPrice).toFixed(2));
 
     const startDate = new Date();
     const expiryDate = new Date();
@@ -238,17 +242,60 @@ export async function POST(req: NextRequest) {
       tag: enc.tag,
     };
 
-    // Update User model with verified MT5 copier account and updated wallet balance
-    copierUser.mt5Account = {
-      server: mt5Server.trim(),
-      login: String(mt5Login).trim(),
-      accountType: 'MASTER',
-      encryptedPassword: encryptedCreds.encrypted,
-      iv: encryptedCreds.iv,
-      tag: encryptedCreds.tag,
-      connectedAt: new Date(),
-    };
-    await copierUser.save();
+    const copierConnectedBalance = liveBrokerData.balance || 0;
+    const copierConnectedEquity = liveBrokerData.equity || copierConnectedBalance;
+
+    let subscription;
+    try {
+      subscription = await Subscription.create({
+        copierUserId: user.userId,
+        copierEmail: user.email,
+        strategyId: strategy._id,
+        strategyTitle: strategy.strategyTitle,
+        traderName: strategy.traderName,
+        traderUserId: strategy.userId,
+        mt5Server: mt5Server || strategy.mt5Server,
+        mt5Login: mt5Login ? String(mt5Login) : 'Pending MT5 setup',
+        initialBalance: copierConnectedBalance,
+        currentBalance: copierConnectedBalance,
+        currentEquity: copierConnectedEquity,
+        lotSize: lotSize ? Number(lotSize) : 0.05,
+        lotSizingMode: lotSizingMode || 'PROPORTIONAL',
+        lotMultiplier: lotMultiplier ? Number(lotMultiplier) : 1.0,
+        emergencyStopEquity: emergencyStopEquity ? Number(emergencyStopEquity) : undefined,
+        maxOpenTrades: maxOpenTrades ? Number(maxOpenTrades) : 3,
+        encryptedPassword: encryptedCreds.encrypted,
+        iv: encryptedCreds.iv,
+        tag: encryptedCreds.tag,
+        monthlyPrice,
+        platformFee,
+        traderPayout,
+        status: 'ACTIVE',
+        escrowStatus: 'LOCKED',
+        cycleNetProfit: 0,
+        startDate,
+        expiryDate,
+        flutterwaveRef: flutterwaveRef || `WALLET-SUB-${Date.now()}`,
+      });
+    } catch (createErr) {
+      await User.findByIdAndUpdate(user.userId, { $inc: { walletBalance: monthlyPrice } });
+      throw createErr;
+    }
+
+    // Update User model with verified MT5 copier account (using $set to avoid clobbering walletBalance)
+    await User.findByIdAndUpdate(user.userId, {
+      $set: {
+        mt5Account: {
+          server: mt5Server.trim(),
+          login: String(mt5Login).trim(),
+          accountType: 'MASTER',
+          encryptedPassword: encryptedCreds.encrypted,
+          iv: encryptedCreds.iv,
+          tag: encryptedCreds.tag,
+          connectedAt: new Date(),
+        },
+      },
+    });
 
     // Credit Real Trader's Wallet balance when subscriber connects
     if (strategy.userId) {
@@ -256,40 +303,6 @@ export async function POST(req: NextRequest) {
         $inc: { walletBalance: traderPayout },
       });
     }
-
-    const copierConnectedBalance = liveBrokerData.balance || 0;
-    const copierConnectedEquity = liveBrokerData.equity || copierConnectedBalance;
-
-    const subscription = await Subscription.create({
-      copierUserId: user.userId,
-      copierEmail: user.email,
-      strategyId: strategy._id,
-      strategyTitle: strategy.strategyTitle,
-      traderName: strategy.traderName,
-      traderUserId: strategy.userId,
-      mt5Server: mt5Server || strategy.mt5Server,
-      mt5Login: mt5Login ? String(mt5Login) : 'Pending MT5 setup',
-      initialBalance: copierConnectedBalance,
-      currentBalance: copierConnectedBalance,
-      currentEquity: copierConnectedEquity,
-      lotSize: lotSize ? Number(lotSize) : 0.05,
-      lotSizingMode: lotSizingMode || 'PROPORTIONAL',
-      lotMultiplier: lotMultiplier ? Number(lotMultiplier) : 1.0,
-      emergencyStopEquity: emergencyStopEquity ? Number(emergencyStopEquity) : undefined,
-      maxOpenTrades: maxOpenTrades ? Number(maxOpenTrades) : 3,
-      encryptedPassword: encryptedCreds.encrypted,
-      iv: encryptedCreds.iv,
-      tag: encryptedCreds.tag,
-      monthlyPrice,
-      platformFee,
-      traderPayout,
-      status: 'ACTIVE',
-      escrowStatus: 'LOCKED',
-      cycleNetProfit: 0,
-      startDate,
-      expiryDate,
-      flutterwaveRef: flutterwaveRef || `WALLET-SUB-${Date.now()}`,
-    });
 
     // Record Copy Trader Wallet Debit
     await WalletTransaction.create({
