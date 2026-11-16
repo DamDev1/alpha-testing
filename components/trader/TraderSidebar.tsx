@@ -113,7 +113,7 @@ export default function TraderSidebar() {
               const Icon = link.icon;
               const isActive =
                 link.href === '/dashboard'
-                  ? pathname === '/dashboard' || pathname === '/trader/dashboard'
+                  ? pathname === '/dashboard'
                   : pathname.startsWith(link.href);
 
               return (

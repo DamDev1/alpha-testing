@@ -191,7 +191,7 @@ export default function AdminTradersPage() {
                         </div>
 
                         <Link
-                          href={`/admin/dashboard/traders/${strat.id}`}
+                          href={`/admin/traders/${strat.id}`}
                           className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1.5 shrink-0"
                         >
                           <span>Inspect Full Profile</span>
@@ -348,7 +348,7 @@ export default function AdminTradersPage() {
                         <td className="py-3 font-sans">
                           <div className="flex items-center gap-1.5">
                             <Link
-                              href={`/admin/dashboard/traders/${strat.id}`}
+                              href={`/admin/traders/${strat.id}`}
                               className="font-semibold text-alpha-black hover:underline"
                             >
                               {strat.traderName}

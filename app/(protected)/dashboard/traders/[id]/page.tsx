@@ -60,7 +60,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
 
   useEffect(() => {
     if (user?.role === 'ADMIN' && traderId) {
-      router.replace(`/admin/dashboard/traders/${traderId}`);
+      router.replace(`/admin/traders/${traderId}`);
     }
   }, [user, traderId, router]);
 

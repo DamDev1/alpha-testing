@@ -908,7 +908,7 @@ export default function AdminCopierPortfolioPage() {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <Link
-                                  href={`/admin/dashboard/traders/${sub.strategyId}`}
+                                  href={`/admin/traders/${sub.strategyId}`}
                                   className="font-bold text-sm text-alpha-black hover:underline"
                                 >
                                   {sub.traderName}
@@ -981,7 +981,7 @@ export default function AdminCopierPortfolioPage() {
 
                           <div className="flex items-center gap-2">
                             <Link
-                              href={`/admin/dashboard/traders/${sub.strategyId}`}
+                              href={`/admin/traders/${sub.strategyId}`}
                               className="px-2.5 py-1 rounded-lg border border-alpha-border bg-alpha-white text-[11px] font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1"
                             >
                               <span>View Trader</span>

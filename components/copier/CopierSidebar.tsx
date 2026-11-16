@@ -128,7 +128,7 @@ export default function CopierSidebar({
               const Icon = link.icon;
               const isActive =
                 link.href === '/dashboard'
-                  ? pathname === '/dashboard' || pathname === '/copier/dashboard'
+                  ? pathname === '/dashboard'
                   : pathname.startsWith(link.href);
 
               return (
