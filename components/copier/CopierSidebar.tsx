@@ -60,7 +60,9 @@ export default function CopierSidebar({
 
   const handleNav = (link: CopierNavLinkItem) => {
     router.push(link.href);
-    setCurrentTab(link.tab);
+    if (link.href === '/dashboard') {
+      setCurrentTab(link.tab);
+    }
     setMobileOpen(false);
   };
 

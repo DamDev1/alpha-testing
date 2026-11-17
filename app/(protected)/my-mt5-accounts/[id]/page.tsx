@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, use, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Input, Modal, ModalFooter, Card, Badge, Spinner } from '@/components/ui';
@@ -621,17 +620,12 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
 }
 
 export default function AccountDetailPage({ params }: PageProps) {
-  const router = useRouter();
-
   return (
     <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
       <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
         <DashboardSidebar
           currentTab="copier-mt5"
-          setCurrentTab={(tab) => {
-            if (tab === 'copier-mt5') return;
-            router.push('/dashboard');
-          }}
+          setCurrentTab={() => {}}
         />
       </Suspense>
       <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">

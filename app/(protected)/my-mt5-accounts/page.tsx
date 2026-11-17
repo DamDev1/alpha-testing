@@ -2,7 +2,6 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCopierAccounts, queryKeys } from '@/lib/queries';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Modal } from '@/components/ui';
@@ -37,7 +36,6 @@ interface CopierAccountItem {
 }
 
 export default function MyMT5AccountsPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, refetch } = useCopierAccounts();
@@ -125,10 +123,7 @@ export default function MyMT5AccountsPage() {
       <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
         <DashboardSidebar
           currentTab="copier-mt5"
-          setCurrentTab={(tab) => {
-            if (tab === 'copier-mt5') return;
-            router.push('/dashboard');
-          }}
+          setCurrentTab={() => {}}
         />
       </Suspense>
 

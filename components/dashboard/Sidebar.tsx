@@ -108,7 +108,9 @@ export default function DashboardSidebar({
 
   const handleNav = (link: NavLinkItem) => {
     router.push(link.href);
-    setCurrentTab(link.tab);
+    if (link.href === '/dashboard') {
+      setCurrentTab(link.tab);
+    }
     setMobileOpen(false);
   };
 

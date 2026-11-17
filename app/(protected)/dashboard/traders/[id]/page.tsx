@@ -82,10 +82,6 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
     ? (reviewsList.reduce((acc, r) => acc + r.rating, 0) / reviewsList.length).toFixed(1)
     : null;
 
-  const handleSidebarNav = () => {
-    router.push('/dashboard');
-  };
-
   const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewComment.trim() || !trader) return;
@@ -130,7 +126,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   if (!trader) {
     return (
       <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
-        <DashboardSidebar currentTab="browse" setCurrentTab={handleSidebarNav} />
+        <DashboardSidebar currentTab="browse" setCurrentTab={() => {}} />
         <main className="flex-1 lg:ml-64 pt-16 lg:pt-0 min-h-screen flex flex-col items-center justify-center p-6 text-center">
           <Card className="p-8 max-w-md w-full space-y-4">
             <AlertCircle className="w-10 h-10 text-theme-muted mx-auto opacity-50" />
@@ -154,7 +150,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
       {/* ── SIDEBAR NAVIGATION ── */}
       <DashboardSidebar
         currentTab="browse"
-        setCurrentTab={handleSidebarNav}
+        setCurrentTab={() => {}}
       />
 
       {/* ── MAIN CONTENT AREA ── */}
