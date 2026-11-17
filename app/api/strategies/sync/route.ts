@@ -16,6 +16,12 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
+    if (user.role !== 'TRADER') {
+      return NextResponse.json(
+        { error: 'Only Real Trader accounts can sync strategy metrics.' },
+        { status: 403 }
+      );
+    }
 
     await connectToDatabase();
 

@@ -1,26 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
 import { useTradeHistory } from '@/lib/queries';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Card, Badge, Spinner } from '@/components/ui';
 import {
   Clock,
-  TrendingUp,
   RefreshCw,
   Search,
-  Filter,
-  DollarSign,
   Activity,
-  CheckCircle2,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight,
-  ExternalLink,
 } from 'lucide-react';
 
 interface TradeHistoryItem {
@@ -40,8 +29,6 @@ interface TradeHistoryItem {
 }
 
 export default function TradeHistoryPage() {
-  const router = useRouter();
-
   // ⚡ Trade history via TanStack Query (auto-polls every 30s)
   const { data: rawHistory = [], isLoading: loading, isFetching: refreshing, refetch } = useTradeHistory();
   const history = rawHistory as TradeHistoryItem[];
@@ -65,7 +52,6 @@ export default function TradeHistoryPage() {
 
   const totalCopiedProfit = history.reduce((sum, h) => sum + (h.profit || 0), 0);
   const winningTrades = history.filter((h) => h.profit > 0).length;
-  const losingTrades = history.filter((h) => h.profit < 0).length;
   const winRate = history.length > 0 ? Math.round((winningTrades / history.length) * 100) : 0;
 
   return (

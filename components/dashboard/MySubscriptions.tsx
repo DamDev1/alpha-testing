@@ -10,13 +10,9 @@ import {
   Server,
   Zap,
   CheckCircle2,
-  Clock,
   ArrowRight,
   ShieldCheck,
   Sliders,
-  X,
-  Lock,
-  Percent,
 } from 'lucide-react';
 
 interface MySubscriptionsProps {

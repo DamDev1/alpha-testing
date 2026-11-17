@@ -3,29 +3,20 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
 import { useCopierAccounts, queryKeys } from '@/lib/queries';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Modal, ModalFooter, Card, Badge, Spinner } from '@/components/ui';
-import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
+import { Button, Input, Modal } from '@/components/ui';
+import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
   Server,
-  Wallet,
-  TrendingUp,
   Plus,
   Zap,
-  ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
   Lock,
-  Layers,
   Sparkles,
   ChevronRight,
-  User,
-  Activity,
-  X,
 } from 'lucide-react';
 
 interface CopierAccountItem {
@@ -47,7 +38,6 @@ interface CopierAccountItem {
 
 export default function MyMT5AccountsPage() {
   const router = useRouter();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, refetch } = useCopierAccounts();

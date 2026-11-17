@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
-import Subscription from '@/models/Subscription';
+import Subscription, { ISubscription } from '@/models/Subscription';
 import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { CopierSnapshotDoc } from '@/types';
 import mongoose from 'mongoose';
 
 export async function GET(req: NextRequest) {
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const maxAllowed = (user as any).maxAccountsLimit || 3;
+    const maxAllowed = (user as { maxAccountsLimit?: number }).maxAccountsLimit || 3;
 
     // 1. Fetch user's copier accounts
     let accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
@@ -101,15 +102,17 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Enrich each account with latest live snapshot from worker
-    const snapshotCollection = mongoose.connection.db?.collection('copier_snapshots');
+    const snapshotCollection =
+      mongoose.connection.db?.collection<CopierSnapshotDoc>('copier_snapshots');
     const enriched = await Promise.all(
       accounts.map(async (acc) => {
-        let snap: any = null;
+        let snap: CopierSnapshotDoc | null = null;
         try {
-          snap = await snapshotCollection?.findOne({
-            copierUserId: new mongoose.Types.ObjectId(decoded.userId),
-            copierLogin: String(acc.login),
-          });
+          snap =
+            (await snapshotCollection?.findOne({
+              copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+              copierLogin: String(acc.login),
+            })) || null;
           // Only fall back to legacy snapshot if it has no copierLogin or matches this login
           if (!snap) {
             const legacySnap = await snapshotCollection?.findOne({
@@ -125,7 +128,7 @@ export async function GET(req: NextRequest) {
         let balance = snap?.balance ?? acc.balance ?? 0;
         let equity = snap?.equity ?? acc.equity ?? 0;
         let marginFree = snap?.marginFree ?? acc.marginFree ?? 0;
-        let margin = snap?.margin ?? acc.margin ?? 0;
+        const margin = snap?.margin ?? acc.margin ?? 0;
         let leverage = acc.leverage || snap?.leverage || 500;
         let currency = acc.currency || snap?.currency || 'USD';
 
@@ -202,7 +205,7 @@ export async function GET(req: NextRequest) {
 
         const openPositionsCount = snap?.positions ? snap.positions.length : 0;
         const alphaSyncPositionsCount = snap?.positions
-          ? snap.positions.filter((p: any) => p.isAlphaSync).length
+          ? snap.positions.filter((p) => p.isAlphaSync).length
           : 0;
 
         return {
@@ -251,6 +254,12 @@ export async function POST(req: NextRequest) {
     if (!decoded) {
       return NextResponse.json({ error: 'Unauthorized. Please sign in.' }, { status: 401 });
     }
+    if (decoded.role !== 'COPIER' && decoded.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Only Copy Trader accounts can add copier MT5 accounts.' },
+        { status: 403 }
+      );
+    }
 
     await connectToDatabase();
     const user = await User.findById(decoded.userId).lean();
@@ -258,7 +267,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const maxAllowed = (user as any).maxAccountsLimit || 3;
+    const maxAllowed = (user as { maxAccountsLimit?: number }).maxAccountsLimit || 3;
     const currentCount = await CopierAccount.countDocuments({ userId: decoded.userId });
 
     // GUARDRAIL: Strictly enforce max 3 accounts unless upgraded
@@ -304,7 +313,7 @@ export async function POST(req: NextRequest) {
     const enc = encryptPassword(String(mt5MasterPassword).trim());
 
     // Optional connected strategy
-    let subDoc: any = null;
+    let subDoc: ISubscription | null = null;
     if (strategyId) {
       subDoc = await Subscription.findOne({
         copierUserId: decoded.userId,

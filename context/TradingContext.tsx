@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   TraderStrategy,
@@ -126,8 +126,8 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const isLoggedIn = Boolean(user);
 
-  // Live mode counter (allows screens like live-trades to request 3s sync rate)
-  const [liveCount, setLiveCount] = useState(0);
+  // Live mode counter (allows screens like live-trades to track live view mount state)
+  const [, setLiveCount] = useState(0);
   const setLivePositions = useCallback((on: boolean) => {
     setLiveCount((c) => Math.max(0, c + (on ? 1 : -1)));
   }, []);
@@ -191,14 +191,15 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   }, [isLoggedIn]);
 
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    queueMicrotask(() => {
       setWalletBalance(user.walletBalance || 0);
       setEscrowBalance(user.escrowBalance || 0);
       setTotalWithdrawn(user.totalWithdrawn || 0);
-      syncWalletAndNotifications();
+      void syncWalletAndNotifications();
       queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all });
-    }
+    });
   }, [user, syncWalletAndNotifications, queryClient]);
 
   // Real-time Server-Sent Events (SSE) listener for instant strategy & copier updates
@@ -256,9 +257,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
                 const incoming = msg.data.positions as OpenTradePosition[];
                 if (!Array.isArray(old)) return incoming;
                 const preservedOtherLogins = targetLogin
-                  ? old.filter((pos: any) => pos.copierLogin && String(pos.copierLogin) !== targetLogin)
+                  ? old.filter((pos) => pos.copierLogin && String(pos.copierLogin) !== targetLogin)
                   : [];
-                const mergedIncoming = incoming.map((fresh: any) => {
+                const mergedIncoming = incoming.map((fresh) => {
                   const prev = old.find((p) => Number(p.ticket) === Number(fresh.ticket));
                   return prev
                     ? {
@@ -274,13 +275,25 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (typeof msg.data?.equity === 'number' && typeof msg.data?.balance === 'number') {
-            queryClient.setQueriesData<any>(
+            type AccountListCache = {
+              accounts?: Array<{
+                login?: string | number;
+                balance?: number;
+                equity?: number;
+                openPositionsCount?: number;
+              }>;
+            };
+            type AccountDetailCache = {
+              account?: { login?: string | number; balance?: number; equity?: number };
+              positions?: OpenTradePosition[];
+            };
+            queryClient.setQueriesData<AccountListCache>(
               { queryKey: queryKeys.accounts.list() },
-              (old: any) =>
+              (old) =>
                 old && Array.isArray(old.accounts)
                   ? {
                       ...old,
-                      accounts: old.accounts.map((acc: any) =>
+                      accounts: old.accounts.map((acc) =>
                         String(acc.login) === targetLogin
                           ? {
                               ...acc,
@@ -295,9 +308,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
                     }
                   : old
             );
-            queryClient.setQueriesData<any>(
+            queryClient.setQueriesData<AccountDetailCache>(
               { queryKey: queryKeys.accounts.all },
-              (old: any) =>
+              (old) =>
                 old && old.account && String(old.account.login) === targetLogin
                   ? {
                       ...old,
@@ -306,7 +319,9 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
                         balance: msg.data.balance,
                         equity: msg.data.equity,
                       },
-                      positions: Array.isArray(msg.data.positions) ? msg.data.positions : old.positions,
+                      positions: Array.isArray(msg.data.positions)
+                        ? (msg.data.positions as OpenTradePosition[])
+                        : old.positions,
                     }
                   : old
             );
@@ -870,63 +885,41 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Memoize context value to guarantee components only re-render when the actual data changes
-  const contextValue = useMemo(
-    () => ({
-      strategies,
-      subscriptions,
-      openPositions,
-      walletBalance,
-      escrowBalance,
-      totalWithdrawn,
-      payoutRequests,
-      walletHistory,
-      fundCopierWallet,
-      withdrawTraderEarnings,
-      settleSubscriptionGuaranteeCycle,
-      registerStrategy,
-      approveStrategy,
-      rejectStrategy,
-      pauseStrategy,
-      toggleFeatured,
-      deleteStrategy,
-      subscribeToStrategy,
-      updateSubscriptionRiskSettings,
-      notifications,
-      activeToast,
-      clearActiveToast,
-      markNotificationRead,
-      clearAllNotifications,
-      cancelSubscription,
-      closePosition,
-      panicLiquidateAll,
-      alert,
-      clearAlert,
-      refreshData,
-      refreshPositions,
-      setLivePositions,
-    }),
-    [
-      strategies,
-      subscriptions,
-      openPositions,
-      walletBalance,
-      escrowBalance,
-      totalWithdrawn,
-      payoutRequests,
-      walletHistory,
-      notifications,
-      activeToast,
-      clearActiveToast,
-      clearAllNotifications,
-      markNotificationRead,
-      alert,
-      clearAlert,
-      refreshData,
-      refreshPositions,
-      setLivePositions,
-    ]
-  );
+  // Provide context value cleanly without stale memo dependency drift
+  const contextValue: TradingContextType = {
+    strategies,
+    subscriptions,
+    openPositions,
+    walletBalance,
+    escrowBalance,
+    totalWithdrawn,
+    payoutRequests,
+    walletHistory,
+    fundCopierWallet,
+    withdrawTraderEarnings,
+    settleSubscriptionGuaranteeCycle,
+    registerStrategy,
+    approveStrategy,
+    rejectStrategy,
+    pauseStrategy,
+    toggleFeatured,
+    deleteStrategy,
+    subscribeToStrategy,
+    updateSubscriptionRiskSettings,
+    notifications,
+    activeToast,
+    clearActiveToast,
+    markNotificationRead,
+    clearAllNotifications,
+    cancelSubscription,
+    closePosition,
+    panicLiquidateAll,
+    alert,
+    clearAlert,
+    refreshData,
+    refreshPositions,
+    setLivePositions,
+  };
 
   return <TradingContext.Provider value={contextValue}>{children}</TradingContext.Provider>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
@@ -10,14 +10,6 @@ import { Card, Badge } from '@/components/ui';
 import {
   Users,
   DollarSign,
-  TrendingUp,
-  Server,
-  Activity,
-  CheckCircle2,
-  Calendar,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
   Zap,
 } from 'lucide-react';
 
@@ -32,7 +24,6 @@ export default function MySubscribersPage() {
     }
   }, [user, router]);
 
-  const isTrader = user?.role === 'TRADER';
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const totalMonthlyRevenue = activeSubs.length * 49;
 

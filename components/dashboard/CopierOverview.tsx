@@ -17,9 +17,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  TrendingUp,
   Wallet,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
@@ -144,7 +142,7 @@ function StrategyCard({
   );
 }
 
-export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
+export default function CopierOverview({}: CopierOverviewProps) {
   const router = useRouter();
   const { user } = useAuth();
   const {
@@ -254,7 +252,7 @@ export default function CopierOverview({ onNavigate }: CopierOverviewProps) {
 
           {/* 3 Step Guidance Cards */}
           <div className="mt-6 grid grid-cols-1 gap-3 border-t border-alpha-border pt-6 md:grid-cols-3">
-            {onboardingSteps.map(({ active, description, href, Icon, step, title }) => (
+            {onboardingSteps.map(({ description, href, Icon, step, title }) => (
               <Link
                 key={step}
                 href={href}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
@@ -19,7 +19,6 @@ import {
   AlertCircle,
   Wallet,
   Lock,
-  ExternalLink,
 } from 'lucide-react';
 
 interface SubscribeDrawerProps {
@@ -57,16 +56,16 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const [lotMode, setLotMode] = useState<LotSizingMode>('PROPORTIONAL');
   const [lotMultiplier, setLotMultiplier] = useState<number>(1.0);
   const [fixedLotSize, setFixedLotSize] = useState<number>(0.05);
-  const [enableEquityStop, setEnableEquityStop] = useState<boolean>(true);
+  const [enableEquityStop] = useState<boolean>(true);
   const [emergencyEquityStop, setEmergencyEquityStop] = useState<number>(500);
-  const [maxOpenTrades, setMaxOpenTrades] = useState<number>(3);
+  const [maxOpenTrades] = useState<number>(3);
 
   const [linking, setLinking] = useState(false);
   const [success, setSuccess] = useState(false);
 
   // Auto-cached copier accounts via TanStack Query
   const { data: accountsData } = useCopierAccounts();
-  const savedAccounts = accountsData?.accounts || [];
+  const savedAccounts = useMemo(() => accountsData?.accounts || [], [accountsData?.accounts]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
   const [maxCopiersPerTrader, setMaxCopiersPerTrader] = useState<number>(5);
 
@@ -91,9 +90,12 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   // Pre-fill copier MT5 accounts if available
   useEffect(() => {
     if (isOpen && savedAccounts.length > 0 && selectedAccountId === 'new') {
-      setSelectedAccountId(savedAccounts[0].id);
-      setServer(savedAccounts[0].server || '');
-      setLogin(savedAccounts[0].login || '');
+      const first = savedAccounts[0];
+      queueMicrotask(() => {
+        setSelectedAccountId(first.id);
+        setServer(first.server || '');
+        setLogin(first.login || '');
+      });
     }
   }, [isOpen, savedAccounts, selectedAccountId]);
 

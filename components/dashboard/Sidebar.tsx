@@ -10,7 +10,6 @@ import TraderSidebar from '@/components/trader/TraderSidebar';
 import CopierSidebar from '@/components/copier/CopierSidebar';
 import {
   ArrowLeftRight,
-  BrainCircuit,
   CandlestickChart,
   ChartNoAxesCombined,
   CircleDollarSign,
@@ -59,7 +58,7 @@ export default function DashboardSidebar({
   setCurrentTab,
 }: SidebarProps) {
   const { user, logout } = useAuth();
-  const { subscriptions, openPositions, strategies, walletBalance, escrowBalance } = useTrading();
+  const { subscriptions, openPositions, strategies, walletBalance } = useTrading();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();

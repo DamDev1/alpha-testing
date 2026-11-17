@@ -11,12 +11,9 @@ import {
   DollarSign,
   Wallet,
   CheckCircle2,
-  Clock,
   Download,
   CreditCard,
   Building,
-  Lock,
-  ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
 
@@ -31,7 +28,6 @@ export default function EarningsPage() {
     payoutRequests,
     walletHistory,
     withdrawTraderEarnings,
-    settleSubscriptionGuaranteeCycle,
   } = useTrading();
 
   React.useEffect(() => {
@@ -45,12 +41,10 @@ export default function EarningsPage() {
   );
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
-  const lockedEscrowSubs = activeSubs.filter((s) => !s.escrowStatus || s.escrowStatus === 'LOCKED');
 
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
   const [withdrawing, setWithdrawing] = useState(false);
-  const [settlingId, setSettlingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleOpenWithdraw = () => {
@@ -75,31 +69,6 @@ export default function EarningsPage() {
       setFeedback({ type: 'error', text: msg });
     } finally {
       setWithdrawing(false);
-    }
-  };
-
-  const handleSettleCycle = async (subId: string, didWin: boolean) => {
-    setSettlingId(subId);
-    setFeedback(null);
-    try {
-      await settleSubscriptionGuaranteeCycle(
-        subId,
-        didWin,
-        didWin
-          ? 'Trader delivered a winning 30-day cycle'
-          : '30-day guarantee period ended without a net win — refunded to copier'
-      );
-      setFeedback({
-        type: 'success',
-        text: didWin
-          ? '30-day cycle completed with a net win! Subscription earnings are now available in your balance.'
-          : '30-day cycle completed without a net win: Fee refunded to subscriber.',
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to settle 30-day cycle';
-      setFeedback({ type: 'error', text: msg });
-    } finally {
-      setSettlingId(null);
     }
   };
 

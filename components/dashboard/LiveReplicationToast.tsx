@@ -2,14 +2,12 @@
 
 import React from 'react';
 import { useTrading } from '@/context/TradingContext';
-import { Zap, X, ArrowUpRight, ArrowDownRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Zap, X } from 'lucide-react';
 
 export default function LiveReplicationToast() {
   const { activeToast, clearActiveToast } = useTrading();
 
   if (!activeToast) return null;
-
-  const isProfit = (activeToast.profit || 0) >= 0;
 
   return (
     <div className="fixed bottom-5 right-5 z-50 max-w-sm w-full animate-fade-in-up">

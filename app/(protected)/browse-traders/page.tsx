@@ -4,7 +4,6 @@ import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
-import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import { Button, Card, Badge } from '@/components/ui';
@@ -161,7 +160,7 @@ export default function BrowseTradersPage() {
               {/* Sort selector */}
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => setSortBy(e.target.value as 'gain' | 'winrate' | 'copiers')}
                 className="px-3 py-2 rounded-xl surface-elevated border border-theme-subtle text-xs font-bold text-theme-primary focus:outline-none focus:border-[var(--profit)] cursor-pointer"
               >
                 <option value="gain">Highest Gain %</option>

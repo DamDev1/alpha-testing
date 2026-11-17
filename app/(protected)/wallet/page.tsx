@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
@@ -10,7 +9,6 @@ import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import { Button, Card, Badge, Modal, ModalFooter, Input } from '@/components/ui';
 import { Subscription, LotSizingMode, TraderStrategy } from '@/types';
 import {
-  DollarSign,
   Calendar,
   Server,
   Zap,
@@ -29,12 +27,10 @@ import {
   Globe,
   Building2,
   CreditCard,
-  ArrowRight,
   AlertCircle,
 } from 'lucide-react';
 
 export default function WalletPage() {
-  const router = useRouter();
   const { user } = useAuth();
   const {
     subscriptions,
@@ -110,14 +106,21 @@ export default function WalletPage() {
     const chargedAmount = isNgn ? Math.round(fundAmount * USD_TO_NGN_RATE) : fundAmount;
     const txRef = `ALPHASYNC-FUND-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const flwWindow =
+      typeof window !== 'undefined'
+        ? (window as unknown as {
+            FlutterwaveCheckout?: (opts: Record<string, unknown>) => void;
+          })
+        : null;
+
     if (
-      typeof window !== 'undefined' &&
-      typeof (window as any).FlutterwaveCheckout === 'function' &&
+      flwWindow &&
+      typeof flwWindow.FlutterwaveCheckout === 'function' &&
       publicKey &&
       publicKey.trim().length > 0
     ) {
       try {
-        (window as any).FlutterwaveCheckout({
+        flwWindow.FlutterwaveCheckout({
           public_key: publicKey.trim(),
           tx_ref: txRef,
           amount: chargedAmount,
@@ -132,10 +135,13 @@ export default function WalletPage() {
             description: `Deposit $${fundAmount} USD into AlphaSync Wallet (${isNgn ? `₦${chargedAmount.toLocaleString()} NGN` : `$${fundAmount} USD`})`,
             logo: 'https://alphasync.io/favicon.ico',
           },
-          callback: async function (response: any) {
+          callback: async function (response: { transaction_id?: string | number; tx_ref?: string }) {
             try {
               await fundCopierWallet(fundAmount, {
-                transaction_id: response.transaction_id,
+                transaction_id:
+                  response.transaction_id !== undefined
+                    ? String(response.transaction_id)
+                    : undefined,
                 tx_ref: response.tx_ref || txRef,
                 paymentRef: `FLW-${response.transaction_id || txRef}`,
                 currency: fundCurrency,

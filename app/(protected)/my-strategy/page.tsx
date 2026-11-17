@@ -50,13 +50,15 @@ export default function MyStrategyPage() {
 
   React.useEffect(() => {
     if (myStrategy) {
-      if (myStrategy.strategyTitle) setStrategyTitle(myStrategy.strategyTitle);
-      if (myStrategy.description) setDescription(myStrategy.description);
-      if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
-      if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
-      if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
-      if (myStrategy.payoutBank) setPayoutBank(myStrategy.payoutBank);
-      if (myStrategy.payoutAccount) setPayoutAccount(myStrategy.payoutAccount);
+      queueMicrotask(() => {
+        if (myStrategy.strategyTitle) setStrategyTitle(myStrategy.strategyTitle);
+        if (myStrategy.description) setDescription(myStrategy.description);
+        if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
+        if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
+        if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
+        if (myStrategy.payoutBank) setPayoutBank(myStrategy.payoutBank);
+        if (myStrategy.payoutAccount) setPayoutAccount(myStrategy.payoutAccount);
+      });
     }
   }, [myStrategy]);
 

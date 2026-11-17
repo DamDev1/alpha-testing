@@ -164,7 +164,9 @@ export default function AdminCopierPortfolioPage() {
       } else if (user.role !== 'ADMIN') {
         router.replace('/dashboard');
       } else {
-        fetchPortfolio();
+        queueMicrotask(() => {
+          void fetchPortfolio();
+        });
       }
     }
   }, [user, isLoading, router, fetchPortfolio]);

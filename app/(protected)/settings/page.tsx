@@ -2,9 +2,8 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Input, Card, Badge } from '@/components/ui';
+import { Button, Input, Card } from '@/components/ui';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import {
@@ -17,11 +16,10 @@ import {
 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const router = useRouter();
   const { user } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
+  const [email] = useState(user?.email || '');
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [tradeExecutionToasts, setTradeExecutionToasts] = useState(true);
   const [saved, setSaved] = useState(false);

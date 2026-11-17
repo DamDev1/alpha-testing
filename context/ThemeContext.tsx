@@ -18,18 +18,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>('light');
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-      if (saved === 'dark' || saved === 'light') {
-        setThemeState(saved);
-        document.documentElement.classList.toggle('dark', saved === 'dark');
-      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        setThemeState('dark');
-        document.documentElement.classList.add('dark');
+    const applySavedTheme = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
+        if (saved === 'dark' || saved === 'light') {
+          setThemeState(saved);
+          document.documentElement.classList.toggle('dark', saved === 'dark');
+        } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          setThemeState('dark');
+          document.documentElement.classList.add('dark');
+        }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
-    }
+    };
+    queueMicrotask(applySavedTheme);
   }, []);
 
   const setTheme = useCallback((mode: ThemeMode) => {

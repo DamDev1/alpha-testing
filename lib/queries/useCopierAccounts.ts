@@ -1,7 +1,21 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { OpenTradePosition, TradeHistoryItem } from '@/types';
 import { queryKeys } from './keys';
+
+export interface ConnectedCopierTraderInfo {
+  subscriptionId?: string;
+  strategyId?: string;
+  traderName?: string;
+  strategyTitle?: string;
+  lotSizingMode?: string;
+  lotMultiplier?: number;
+  lotSize?: number;
+  emergencyStopEquity?: number;
+  maxOpenTrades?: number;
+  expiryDate?: string;
+}
 
 export interface CopierAccountItem {
   id: string;
@@ -19,7 +33,7 @@ export interface CopierAccountItem {
   openPositionsCount: number;
   alphaSyncPositionsCount?: number;
   totalCopiedProfit?: number;
-  connectedTrader?: any;
+  connectedTrader?: ConnectedCopierTraderInfo | null;
   connectedTraderName?: string | null;
   connectedStrategyTitle?: string | null;
   status?: string;
@@ -29,8 +43,8 @@ export interface CopierAccountItem {
 
 export interface CopierAccountDetailResponse {
   account: CopierAccountItem;
-  positions: any[];
-  history: any[];
+  positions: OpenTradePosition[];
+  history: TradeHistoryItem[];
 }
 
 // ── GET ALL CONNECTED COPIER ACCOUNTS ──

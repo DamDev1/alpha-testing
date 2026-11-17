@@ -7,7 +7,7 @@ import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import { useStrategy, useSubmitReview } from '@/lib/queries';
 import { TraderStrategy, ClosedTrade, CopierReview } from '@/types';
-import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
+import DashboardSidebar from '@/components/dashboard/Sidebar';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import EquityGrowthChart from '@/components/dashboard/EquityGrowthChart';
 import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
@@ -25,9 +25,7 @@ import {
   MessageSquare,
   Server,
   PenSquare,
-  X,
   AlertCircle,
-  Activity,
 } from 'lucide-react';
 
 interface PageProps {
@@ -65,11 +63,10 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
   }, [user, traderId, router]);
 
   useEffect(() => {
-    if (trader?.reviews) {
-      setReviewsList(trader.reviews);
-    } else {
-      setReviewsList([]);
-    }
+    const nextReviews = trader?.reviews || [];
+    queueMicrotask(() => {
+      setReviewsList(nextReviews);
+    });
   }, [trader]);
 
   // Review mutation via TanStack Query
@@ -85,7 +82,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
     ? (reviewsList.reduce((acc, r) => acc + r.rating, 0) / reviewsList.length).toFixed(1)
     : null;
 
-  const handleSidebarNav = (tab: DashboardTab) => {
+  const handleSidebarNav = () => {
     router.push('/dashboard');
   };
 

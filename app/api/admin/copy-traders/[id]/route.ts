@@ -8,6 +8,12 @@ import Strategy from '@/models/Strategy';
 import TradeLog from '@/models/TradeLog';
 import { verifyToken } from '@/lib/auth';
 import { getUserWalletHistory } from '@/lib/walletHistory';
+import { ClosedTrade, CopierSnapshotDoc, PopulatedStrategySummary } from '@/types';
+import { ITradeLog } from '@/models/TradeLog';
+
+type PopulatedLog = Omit<ITradeLog, 'strategyId'> & {
+  strategyId?: PopulatedStrategySummary | null;
+};
 
 function requireAdmin(req: NextRequest) {
   const cookieToken = req.cookies.get('token')?.value;
@@ -55,12 +61,15 @@ export async function GET(
     ]);
 
     // Check live worker snapshot if available
-    let snapshot: any = null;
+    let snapshot: CopierSnapshotDoc | null = null;
     try {
       if (mongoose.Types.ObjectId.isValid(id)) {
-        snapshot = await mongoose.connection.db?.collection('copier_snapshots')?.findOne({
-          copierUserId: new mongoose.Types.ObjectId(id),
-        });
+        snapshot =
+          (await mongoose.connection.db
+            ?.collection<CopierSnapshotDoc>('copier_snapshots')
+            ?.findOne({
+              copierUserId: new mongoose.Types.ObjectId(id),
+            })) || null;
       }
     } catch {
       // ignore
@@ -121,9 +130,21 @@ export async function GET(
       };
     });
 
-    let openPositions: any[] = [];
+    let openPositions: Array<{
+      id: string;
+      ticket: number;
+      traderName: string;
+      strategyTitle: string;
+      symbol: string;
+      type: 'BUY' | 'SELL';
+      lots: number;
+      openPrice: number;
+      currentPrice: number;
+      floatingProfit: number;
+      openTime: string;
+    }> = [];
     if (snapshot && Array.isArray(snapshot.positions) && snapshot.positions.length > 0) {
-      openPositions = snapshot.positions.map((pos: any) => ({
+      openPositions = snapshot.positions.map((pos) => ({
         id: String(pos.ticket),
         ticket: pos.ticket,
         traderName: pos.isAlphaSync ? 'Master Trader' : 'Manual Order',
@@ -139,7 +160,7 @@ export async function GET(
           : '',
       }));
     } else {
-      openPositions = openLogs.map((log: any) => ({
+      openPositions = (openLogs as unknown as PopulatedLog[]).map((log) => ({
         id: String(log._id),
         ticket: log.copierTicket || 0,
         traderName: log.strategyId?.traderName || 'Master Trader',
@@ -156,7 +177,7 @@ export async function GET(
       }));
     }
 
-    let tradeHistory = closedLogs.map((log: any) => {
+    let tradeHistory = (closedLogs as unknown as PopulatedLog[]).map((log) => {
       const rawProfit =
         log.profit !== undefined && log.profit !== null
           ? Number(log.profit)
@@ -192,8 +213,10 @@ export async function GET(
 
       const syncedTrades: typeof tradeHistory = [];
       for (const strat of connectedStrategies) {
-        const recent = Array.isArray(strat.recentTrades) ? strat.recentTrades : [];
-        recent.forEach((t: any, idx: number) => {
+        const recent = (Array.isArray(strat.recentTrades) ? strat.recentTrades : []) as Array<
+          ClosedTrade & { id?: string }
+        >;
+        recent.forEach((t, idx: number) => {
           syncedTrades.push({
             id: t.id || `${String(strat._id)}_${idx}`,
             ticket: Number(t.id) || 880000 + idx,

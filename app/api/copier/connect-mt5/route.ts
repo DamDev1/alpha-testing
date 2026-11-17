@@ -6,6 +6,7 @@ import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { CopierSnapshotDoc, PopulatedStrategySummary } from '@/types';
 
 export async function GET(req: NextRequest) {
   try {
@@ -34,12 +35,15 @@ export async function GET(req: NextRequest) {
       .lean();
 
     // Fetch latest live snapshot from worker (includes real-time balance, equity, free margin)
-    let snapshot: any = null;
+    let snapshot: CopierSnapshotDoc | null = null;
     try {
       const mongoose = (await import('mongoose')).default;
-      snapshot = await mongoose.connection.db?.collection('copier_snapshots')?.findOne({
-        copierUserId: new mongoose.Types.ObjectId(decoded.userId),
-      });
+      snapshot =
+        (await mongoose.connection.db
+          ?.collection<CopierSnapshotDoc>('copier_snapshots')
+          ?.findOne({
+            copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+          })) || null;
     } catch {
       // ignore
     }
@@ -47,7 +51,7 @@ export async function GET(req: NextRequest) {
     let balance = snapshot?.balance ?? user.mt5Account.balance ?? 0;
     let equity = snapshot?.equity ?? user.mt5Account.equity ?? 0;
     let marginFree = snapshot?.marginFree ?? user.mt5Account.marginFree ?? 0;
-    let margin = snapshot?.margin ?? user.mt5Account.margin ?? 0;
+    const margin = snapshot?.margin ?? user.mt5Account.margin ?? 0;
     let currency = snapshot?.currency || user.mt5Account.currency || 'USD';
     let leverage = user.mt5Account.leverage || 500;
 
@@ -88,18 +92,21 @@ export async function GET(req: NextRequest) {
         currency,
         leverage,
         connectedAt: user.mt5Account.connectedAt,
-        connectedTrader: activeSub ? {
-          subscriptionId: String(activeSub._id),
-          strategyId: String((activeSub.strategyId as any)?._id || activeSub.strategyId),
-          traderName: (activeSub.strategyId as any)?.traderName || activeSub.traderName || 'Master Trader',
-          strategyTitle: (activeSub.strategyId as any)?.strategyTitle || activeSub.strategyTitle || 'Strategy',
-          lotSizingMode: activeSub.lotSizingMode || 'PROPORTIONAL',
-          lotMultiplier: activeSub.lotMultiplier || 1.0,
-          lotSize: activeSub.lotSize || 0.05,
-          emergencyStopEquity: activeSub.emergencyStopEquity || 500,
-          maxOpenTrades: activeSub.maxOpenTrades || 3,
-          expiryDate: activeSub.expiryDate,
-        } : null,
+        connectedTrader: activeSub ? (() => {
+          const stratSummary = activeSub.strategyId as unknown as PopulatedStrategySummary | null;
+          return {
+            subscriptionId: String(activeSub._id),
+            strategyId: String(stratSummary?._id || activeSub.strategyId),
+            traderName: stratSummary?.traderName || activeSub.traderName || 'Master Trader',
+            strategyTitle: stratSummary?.strategyTitle || activeSub.strategyTitle || 'Strategy',
+            lotSizingMode: activeSub.lotSizingMode || 'PROPORTIONAL',
+            lotMultiplier: activeSub.lotMultiplier || 1.0,
+            lotSize: activeSub.lotSize || 0.05,
+            emergencyStopEquity: activeSub.emergencyStopEquity || 500,
+            maxOpenTrades: activeSub.maxOpenTrades || 3,
+            expiryDate: activeSub.expiryDate,
+          };
+        })() : null,
       },
     });
   } catch (error: unknown) {
@@ -117,6 +124,12 @@ export async function POST(req: NextRequest) {
     const decoded = actualToken ? verifyToken(actualToken) : null;
     if (!decoded) {
       return NextResponse.json({ error: 'Unauthorized. Please sign in.' }, { status: 401 });
+    }
+    if (decoded.role !== 'COPIER' && decoded.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Only Copy Trader accounts can link copier MT5 accounts.' },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();

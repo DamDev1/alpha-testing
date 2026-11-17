@@ -51,7 +51,9 @@ export default function AdminCopyTradersPage() {
       } else if (user.role !== 'ADMIN') {
         router.replace('/dashboard');
       } else {
-        fetchCopyTraders();
+        queueMicrotask(() => {
+          void fetchCopyTraders();
+        });
       }
     }
   }, [user, isLoading, router, fetchCopyTraders]);

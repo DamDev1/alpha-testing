@@ -99,6 +99,12 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Invalid or expired session' }, { status: 401 });
     }
+    if (user.role !== 'TRADER') {
+      return NextResponse.json(
+        { error: 'Only Real Trader accounts can create a strategy.' },
+        { status: 403 }
+      );
+    }
 
     await connectToDatabase();
 

@@ -9,10 +9,6 @@ import {
   ArrowDownRight,
   X,
   AlertOctagon,
-  TrendingUp,
-  Clock,
-  Shield,
-  CheckCircle2,
 } from 'lucide-react';
 
 export default function MyTrades() {

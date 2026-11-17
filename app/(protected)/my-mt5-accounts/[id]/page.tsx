@@ -4,7 +4,7 @@ import React, { useState, useEffect, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
-import DashboardSidebar, { DashboardTab } from '@/components/dashboard/Sidebar';
+import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Input, Modal, ModalFooter, Card, Badge, Spinner } from '@/components/ui';
 import {
   Server,
@@ -23,10 +23,7 @@ import {
   User,
   Sliders,
   Activity,
-  Lock,
   Eye,
-  SlidersHorizontal,
-  X,
 } from 'lucide-react';
 
 interface PageProps {
@@ -34,7 +31,6 @@ interface PageProps {
 }
 
 function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id: string }> }) {
-  const router = useRouter();
   const resolvedParams = use(paramsPromise);
   const accountId = resolvedParams.id;
 
@@ -62,9 +58,11 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
 
   useEffect(() => {
     if (account) {
-      setEditServer(account.server || '');
-      setEditLogin(account.login || '');
-      setEditName(account.accountName || '');
+      queueMicrotask(() => {
+        setEditServer(account.server || '');
+        setEditLogin(account.login || '');
+        setEditName(account.accountName || '');
+      });
     }
   }, [account]);
 

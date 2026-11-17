@@ -108,7 +108,9 @@ export default function AdminTraderProfilePage() {
       } else if (user.role !== 'ADMIN') {
         router.replace(`/dashboard/traders/${strategyId}`);
       } else {
-        fetchTraderProfile();
+        queueMicrotask(() => {
+          void fetchTraderProfile();
+        });
       }
     }
   }, [user, isLoading, router, strategyId, fetchTraderProfile]);

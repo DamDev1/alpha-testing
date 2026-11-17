@@ -1,17 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  queryKeys,
   useConnectedMT5Status,
   useConnectMT5Account,
   useOpenPositions,
   useTradeHistory,
 } from '@/lib/queries';
-import { OpenTradePosition, TradeHistoryItem } from '@/types';
-import { Button, Input, Card, Badge, Spinner } from '@/components/ui';
+import { Button, Card, Badge, Spinner } from '@/components/ui';
 import {
   Server,
   Lock,
@@ -20,20 +16,16 @@ import {
   RefreshCw,
   ShieldCheck,
   Zap,
-  ArrowRight,
   TrendingUp,
   Activity,
   Layers,
-  DollarSign,
   Clock,
   User,
   Sliders,
   Wallet,
   ArrowUpRight,
   ArrowDownRight,
-  Filter,
   Eye,
-  Check,
 } from 'lucide-react';
 
 const POPULAR_SERVERS = [
@@ -71,9 +63,6 @@ interface ConnectedAccount {
 }
 
 export default function CopierMT5Setup() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-
   // Queries via TanStack Query (auto-cached, deduplicated, pauses in background)
   const {
     data: connectedData,
@@ -82,12 +71,10 @@ export default function CopierMT5Setup() {
   } = useConnectedMT5Status();
   const {
     data: positions = [],
-    isLoading: loadingPositions,
     refetch: refetchPositions,
   } = useOpenPositions();
   const {
     data: history = [],
-    isLoading: loadingHistory,
     refetch: refetchHistory,
   } = useTradeHistory();
 
@@ -159,10 +146,6 @@ export default function CopierMT5Setup() {
   // Filter positions based on user's active toggle
   const alphaSyncPositions = positions.filter((p) => p.isAlphaSync !== false);
   const displayedPositions = filterScope === 'alphasync' ? alphaSyncPositions : positions;
-
-  // Calculate live floating PnL
-  const totalFloating = positions.reduce((sum, p) => sum + (p.floatingProfit || 0), 0);
-  const alphaSyncFloating = alphaSyncPositions.reduce((sum, p) => sum + (p.floatingProfit || 0), 0);
 
   // Closed trade history stats
   const totalCopiedProfit = history.reduce((sum, h) => sum + (h.profit || 0), 0);

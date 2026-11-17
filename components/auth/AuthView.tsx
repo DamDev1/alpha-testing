@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import AuthForm from './AuthForm';
@@ -14,22 +15,16 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
   const { login, signup, user, isLoading } = useAuth();
 
   const [mode, setMode] = useState<'register' | 'signin'>(defaultMode);
-  const [role, setRole] = useState<SelectedAuthRole>('copier');
+  const roleParam = searchParams.get('role')?.toUpperCase();
+  const paramRole: SelectedAuthRole = roleParam === 'TRADER' ? 'trader' : 'copier';
+  const [roleOverride, setRoleOverride] = useState<SelectedAuthRole | null>(null);
+  const role = roleOverride ?? paramRole;
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const registering = mode === 'register';
-
-  useEffect(() => {
-    const roleParam = searchParams.get('role')?.toUpperCase();
-    if (roleParam === 'TRADER') {
-      setRole('trader');
-    } else if (roleParam === 'COPIER') {
-      setRole('copier');
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -153,7 +148,7 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
               <RoleSelector
                 selectedRole={role}
                 onSelect={(nextRole) => {
-                  setRole(nextRole);
+                  setRoleOverride(nextRole);
                   setStatusMessage('');
                   setErrorMessage('');
                 }}
@@ -216,19 +211,19 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
 
           <p className="mx-auto mt-6 max-w-xs text-center text-[11px] leading-relaxed text-alpha-navy/60 lg:max-w-sm">
             By continuing, you agree to AlphaSync&apos;s{' '}
-            <a
+            <Link
               href="/#terms"
               className="underline hover:text-alpha-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange"
             >
               Terms
-            </a>{' '}
+            </Link>{' '}
             and{' '}
-            <a
+            <Link
               href="/#privacy"
               className="underline hover:text-alpha-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange"
             >
               Privacy Policy
-            </a>
+            </Link>
             .
           </p>
         </div>

@@ -18,9 +18,7 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  PauseCircle,
   RotateCcw,
-  Star,
   RefreshCw,
 } from 'lucide-react';
 
@@ -31,8 +29,6 @@ export default function AdminTradersPage() {
     strategies,
     approveStrategy,
     rejectStrategy,
-    pauseStrategy,
-    toggleFeatured,
     deleteStrategy,
     refreshData,
   } = useTrading();
@@ -160,7 +156,6 @@ export default function AdminTradersPage() {
                   const trades90d = scorecard?.trades90d ?? strat.totalTrades ?? 0;
                   const dd90d = scorecard?.maxDrawdownPercent ?? strat.drawdownPercent ?? 0;
                   const winRate = scorecard?.winRatePercent ?? strat.winRatePercent ?? 0;
-                  const profitFactor = scorecard?.profitFactor ?? (winRate >= 50 ? 1.6 : 1.0);
                   const flags = scorecard?.flags || [];
 
                   return (

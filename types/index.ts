@@ -225,3 +225,38 @@ export interface CopyNotification {
   read: boolean;
 }
 
+export interface SnapshotPosition {
+  ticket: number;
+  symbol: string;
+  type: 'BUY' | 'SELL';
+  lots: number;
+  openPrice: number;
+  currentPrice?: number;
+  floatingProfit?: number;
+  isAlphaSync?: boolean;
+  magic?: number;
+  comment?: string;
+  openTime?: string | Date;
+  _copierLogin?: string;
+}
+
+export interface CopierSnapshotDoc {
+  copierLogin?: string;
+  balance?: number;
+  equity?: number;
+  marginFree?: number;
+  margin?: number;
+  currency?: string;
+  leverage?: number;
+  positions?: SnapshotPosition[];
+}
+
+export interface PopulatedStrategySummary {
+  _id?: unknown;
+  traderName?: string;
+  strategyTitle?: string;
+  balance?: number;
+  gainPercent?: number;
+  monthlyPrice?: number;
+}
+

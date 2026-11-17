@@ -1,20 +1,15 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity,
   ArrowRight,
-  ArrowUpRight,
-  ArrowDownRight,
   Award,
   Check,
   Clock,
-  DollarSign,
   ExternalLink,
   History,
   Landmark,
-  Percent,
   RefreshCw,
   Search,
   Server,
@@ -27,15 +22,16 @@ import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { DashboardTab } from '@/components/dashboard/Sidebar';
 import { Badge } from '@/components/ui';
+import { ClosedTrade } from '@/types';
+
+const EMPTY_TRADES: ClosedTrade[] = [];
 
 interface RealTraderDashboardProps {
   currentTab?: DashboardTab;
   onTabChange?: (tab: DashboardTab) => void;
 }
 
-export default function RealTraderDashboard({
-  currentTab: _currentTab = 'overview',
-}: RealTraderDashboardProps) {
+export default function RealTraderDashboard({}: RealTraderDashboardProps) {
   const { user } = useAuth();
   const { strategies, subscriptions, walletBalance, totalWithdrawn, refreshData } = useTrading();
 
@@ -71,25 +67,20 @@ export default function RealTraderDashboard({
   const drawdownPercent = myStrategy?.drawdownPercent || 0;
   const winRatePercent = myStrategy?.winRatePercent || 0;
   const totalTrades = myStrategy?.totalTrades || 0;
-  const recentTrades = useMemo(() => myStrategy?.recentTrades || [], [myStrategy]);
+  const strategyTitle = myStrategy?.strategyTitle;
+  const auditProfitFactor = myStrategy?.auditScorecard?.profitFactor;
+  const recentTrades = myStrategy?.recentTrades ?? EMPTY_TRADES;
 
   // Active subscribers copying this Real Trader
-  const myActiveSubscribers = useMemo(
-    () => subscriptions.filter((s) => s.status === 'ACTIVE'),
-    [subscriptions]
-  );
+  const myActiveSubscribers = subscriptions.filter((s) => s.status === 'ACTIVE');
 
-  const totalCopierCurrentCapital = useMemo(
-    () =>
-      myActiveSubscribers.reduce(
-        (sum, s) => sum + (s.currentEquity || s.currentBalance || s.initialBalance || 0),
-        0
-      ),
-    [myActiveSubscribers]
+  const totalCopierCurrentCapital = myActiveSubscribers.reduce(
+    (sum, s) => sum + (s.currentEquity || s.currentBalance || s.initialBalance || 0),
+    0
   );
 
   // Build interactive chart points strictly from real audited trades anchored to live currentEquity
-  const chartPoints = useMemo(() => {
+  const chartPoints = (() => {
     const baseCap = initialBalance > 0 ? initialBalance : currentEquity > 0 ? currentEquity : 0;
     const chronological = [...recentTrades].reverse();
 
@@ -99,7 +90,7 @@ export default function RealTraderDashboard({
       return Array.from({ length: steps }, (_, idx) => ({
         step: idx,
         label: idx === 0 ? 'Connected' : 'Current',
-        symbol: myStrategy ? myStrategy.strategyTitle : 'Not Connected',
+        symbol: strategyTitle || 'Not Connected',
         tradeProfit: 0,
         cumPnl: idx === 0 ? 0 : totalDiff,
         equity: idx === 0 ? Number(baseCap.toFixed(2)) : Number(currentEquity.toFixed(2)),
@@ -134,10 +125,10 @@ export default function RealTraderDashboard({
     });
 
     return pts;
-  }, [recentTrades, initialBalance, currentEquity, myStrategy]);
+  })();
 
   // Trade analytics breakdown
-  const tradeStats = useMemo(() => {
+  const tradeStats = (() => {
     const wins = recentTrades.filter((t) => (t.profit || 0) > 0);
     const losses = recentTrades.filter((t) => (t.profit || 0) < 0);
     const grossProfit = Number(
@@ -157,7 +148,7 @@ export default function RealTraderDashboard({
         ? Number((grossProfit / grossLoss).toFixed(2))
         : grossProfit > 0
         ? 9.99
-        : myStrategy?.auditScorecard?.profitFactor || 0;
+        : auditProfitFactor || 0;
 
     return {
       winsCount: wins.length,
@@ -169,19 +160,17 @@ export default function RealTraderDashboard({
       bestTrade,
       profitFactor,
     };
-  }, [recentTrades, myStrategy]);
+  })();
 
-  const filteredTrades = useMemo(() => {
-    return recentTrades.filter((t) => {
-      const p = t.profit || 0;
-      if (tradeFilter === 'WINS' && p <= 0) return false;
-      if (tradeFilter === 'LOSSES' && p >= 0) return false;
-      if (symbolSearch.trim()) {
-        return t.symbol.toLowerCase().includes(symbolSearch.toLowerCase());
-      }
-      return true;
-    });
-  }, [recentTrades, tradeFilter, symbolSearch]);
+  const filteredTrades = recentTrades.filter((t) => {
+    const p = t.profit || 0;
+    if (tradeFilter === 'WINS' && p <= 0) return false;
+    if (tradeFilter === 'LOSSES' && p >= 0) return false;
+    if (symbolSearch.trim()) {
+      return t.symbol.toLowerCase().includes(symbolSearch.toLowerCase());
+    }
+    return true;
+  });
 
   const checklist = [
     {

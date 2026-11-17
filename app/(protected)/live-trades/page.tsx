@@ -1,10 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useTrading } from '@/context/TradingContext';
-import { useAuth } from '@/context/AuthContext';
 import {
   useOpenPositions,
   useCloseTrade,
@@ -14,21 +11,11 @@ import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Card, Badge, Modal, ModalFooter, Spinner } from '@/components/ui';
 import {
   Activity,
-  ArrowUpRight,
-  ArrowDownRight,
   X,
   AlertOctagon,
-  TrendingUp,
-  Clock,
-  Shield,
   CheckCircle2,
   RefreshCw,
-  Server,
-  Zap,
-  SlidersHorizontal,
   ChevronRight,
-  ExternalLink,
-  Layers,
 } from 'lucide-react';
 
 interface LivePosition {
@@ -47,9 +34,6 @@ interface LivePosition {
 }
 
 export default function LiveTradesPage() {
-  const router = useRouter();
-  const { user } = useAuth();
-
   // ⚡ Live Positions via TanStack Query (updated in-memory via SSE; zero interval polling)
   const { data: rawPositions = [], isLoading: loading, refetch } = useOpenPositions();
   const [manualRefreshing, setManualRefreshing] = useState(false);

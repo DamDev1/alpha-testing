@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { ClosedTrade } from '@/types';
 
@@ -32,13 +32,14 @@ export default function EquityGrowthChart({
 }: EquityGrowthChartProps) {
   const [timeframe, setTimeframe] = useState<'7D' | '30D' | '90D' | 'ALL'>('90D');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [referenceNow] = useState(() => Date.now());
 
   const liveEquity = currentEquity ?? currentBalance ?? initialBalance;
   const displayStartCap = initialBalance > 0 ? initialBalance : liveEquity;
 
   // Build audited equity curve directly from real MT5 closed trades (no synthetic multipliers)
   const points: EquityPoint[] = useMemo(() => {
-    const now = Date.now();
+    const now = referenceNow;
     const cutoffDays =
       timeframe === '7D' ? 7 : timeframe === '30D' ? 30 : timeframe === '90D' ? 90 : 3650;
     const cutoffMs = now - cutoffDays * 24 * 60 * 60 * 1000;
@@ -98,7 +99,7 @@ export default function EquityGrowthChart({
       { date: startLabel, gain: 0, equity: Number(base.toFixed(2)) },
       { date: endLabel, gain: Number((gainPercent || 0).toFixed(1)), equity: Number(endEq.toFixed(2)) },
     ];
-  }, [timeframe, recentTrades, liveEquity, displayStartCap, gainPercent]);
+  }, [timeframe, recentTrades, liveEquity, displayStartCap, gainPercent, referenceNow]);
 
   // SVG Coordinates calculation
   const svgWidth = 700;
@@ -110,26 +111,31 @@ export default function EquityGrowthChart({
   const minGain = Math.min(0, ...gains);
   const maxGain = Math.max(minGain + 1, ...gains) * 1.08;
 
-  const getX = (index: number) => {
-    return paddingX + (index / Math.max(1, points.length - 1)) * (svgWidth - paddingX * 2);
-  };
+  const getX = useCallback(
+    (index: number) =>
+      paddingX + (index / Math.max(1, points.length - 1)) * (svgWidth - paddingX * 2),
+    [points.length]
+  );
 
-  const getY = (val: number) => {
-    const ratio = (val - minGain) / (maxGain - minGain || 1);
-    return svgHeight - paddingY - ratio * (svgHeight - paddingY * 2);
-  };
+  const getY = useCallback(
+    (val: number) => {
+      const ratio = (val - minGain) / (maxGain - minGain || 1);
+      return svgHeight - paddingY - ratio * (svgHeight - paddingY * 2);
+    },
+    [minGain, maxGain]
+  );
 
   // Build SVG Path
   const linePath = useMemo(() => {
     return points
       .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(p.gain).toFixed(1)}`)
       .join(' ');
-  }, [points, minGain, maxGain]);
+  }, [points, getX, getY]);
 
   const areaPath = useMemo(() => {
     const bottomY = svgHeight - paddingY;
     return `${linePath} L ${getX(points.length - 1).toFixed(1)} ${bottomY} L ${getX(0).toFixed(1)} ${bottomY} Z`;
-  }, [linePath, points]);
+  }, [linePath, points.length, getX]);
 
   const activePoint = hoverIndex !== null && points[hoverIndex] ? points[hoverIndex] : points[points.length - 1];
   const isPositiveActive = activePoint.gain >= 0;

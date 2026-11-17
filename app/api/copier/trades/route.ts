@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
-import TradeLog from '@/models/TradeLog';
+import TradeLog, { ITradeLog } from '@/models/TradeLog';
 import CopierAccount from '@/models/CopierAccount';
 import Subscription from '@/models/Subscription';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { closeRealMT5Positions, MT5ClosedPosition } from '@/lib/mt5';
+import {
+  ClosedTrade,
+  CopierSnapshotDoc,
+  OpenTradePosition,
+  PopulatedStrategySummary,
+  SnapshotPosition,
+} from '@/types';
+
+type PopulatedTradeLog = Omit<ITradeLog, 'strategyId'> & {
+  strategyId?: PopulatedStrategySummary | null;
+};
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,10 +34,10 @@ export async function GET(req: NextRequest) {
     const mongoose = (await import('mongoose')).default;
 
     // 1. Fetch live snapshots from worker across all copier accounts for this user
-    let snapshotPositions: any[] = [];
+    const snapshotPositions: SnapshotPosition[] = [];
     try {
       const snapshots = await mongoose.connection.db
-        ?.collection('copier_snapshots')
+        ?.collection<CopierSnapshotDoc>('copier_snapshots')
         ?.find({ copierUserId: new mongoose.Types.ObjectId(user.userId) })
         ?.toArray();
       if (Array.isArray(snapshots)) {
@@ -47,24 +58,24 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Fetch open tradelogs to match master strategy names
-    const openLogs = await TradeLog.find({
+    const openLogs = (await TradeLog.find({
       copierUserId: user.userId,
       status: 'OPEN',
     })
       .populate('strategyId', 'traderName strategyTitle')
-      .lean();
+      .lean()) as unknown as PopulatedTradeLog[];
 
-    const openLogMapByCopierTicket: Record<number, any> = {};
-    const openLogMapByMasterTicket: Record<number, any> = {};
+    const openLogMapByCopierTicket: Record<number, PopulatedTradeLog> = {};
+    const openLogMapByMasterTicket: Record<number, PopulatedTradeLog> = {};
     for (const log of openLogs) {
       if (log.copierTicket) openLogMapByCopierTicket[log.copierTicket] = log;
       if (log.masterTicket) openLogMapByMasterTicket[log.masterTicket] = log;
     }
 
     // 3. Format positions from live snapshots (includes personal manual trades)
-    let positions: any[] = [];
+    let positions: OpenTradePosition[] = [];
     if (snapshotPositions.length > 0) {
-      positions = snapshotPositions.map((pos: any) => {
+      positions = snapshotPositions.map((pos) => {
         const matchedLog = openLogMapByCopierTicket[pos.ticket] || null;
         const traderName = matchedLog?.strategyId?.traderName || (pos.isAlphaSync ? 'Master Trader' : 'Personal Manual Trade');
         const strategyTitle = matchedLog?.strategyId?.strategyTitle || (pos.isAlphaSync ? 'Copied Strategy' : 'Manual MT5 Order');
@@ -92,7 +103,7 @@ export async function GET(req: NextRequest) {
       });
     } else {
       // Fallback to open TradeLog records
-      positions = openLogs.map((log: any) => ({
+      positions = openLogs.map((log) => ({
         id: String(log._id),
         ticket: log.copierTicket || 0,
         subscriptionId: String(log.subscriptionId || ''),
@@ -116,17 +127,17 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. Fetch closed trade history for this copier
-    const closedLogs = await TradeLog.find({
+    const closedLogs = (await TradeLog.find({
       copierUserId: user.userId,
       status: 'CLOSED',
     })
       .sort({ closeTime: -1 })
       .limit(30)
       .populate('strategyId', 'traderName strategyTitle')
-      .lean();
+      .lean()) as unknown as PopulatedTradeLog[];
 
     // Helper to accurately extract broker profit or compute safe fallback
-    const computeTradeProfit = (log: any): number => {
+    const computeTradeProfit = (log: PopulatedTradeLog): number => {
       if (log.profit !== undefined && log.profit !== null && !isNaN(Number(log.profit))) {
         return Number(Number(log.profit).toFixed(2));
       }
@@ -157,7 +168,7 @@ export async function GET(req: NextRequest) {
       return Number(((closeP - openP) * dir * lots).toFixed(2));
     };
 
-    let history = closedLogs.map((log: any) => ({
+    let history = closedLogs.map((log) => ({
       id: String(log._id),
       ticket: log.copierTicket || 0,
       traderName: log.strategyId?.traderName || 'Master Trader',
@@ -178,17 +189,17 @@ export async function GET(req: NextRequest) {
       const StrategyModel = (await import('@/models/Strategy')).default;
       const userStrategy = await StrategyModel.findOne({ userId: user.userId }).lean();
       if (userStrategy) {
-        const strategyLogs = await TradeLog.find({
+        const strategyLogs = (await TradeLog.find({
           strategyId: userStrategy._id,
           status: 'CLOSED',
         })
           .sort({ closeTime: -1 })
           .limit(50)
           .populate('strategyId', 'traderName strategyTitle')
-          .lean();
+          .lean()) as unknown as PopulatedTradeLog[];
 
         if (strategyLogs.length > 0) {
-          history = strategyLogs.map((log: any) => ({
+          history = strategyLogs.map((log) => ({
             id: String(log._id),
             ticket: log.copierTicket || log.masterTicket || 0,
             traderName: userStrategy.traderName,
@@ -204,9 +215,9 @@ export async function GET(req: NextRequest) {
             isAlphaSync: true,
           }));
         } else if (userStrategy.recentTrades && Array.isArray(userStrategy.recentTrades) && userStrategy.recentTrades.length > 0) {
-          history = userStrategy.recentTrades.map((t: any, idx: number) => ({
+          history = (userStrategy.recentTrades as ClosedTrade[]).map((t, idx: number) => ({
             id: t.id || `st_${idx}`,
-            ticket: t.ticket || (960000000 + idx),
+            ticket: Number(t.id) || (960000000 + idx),
             traderName: userStrategy.traderName,
             strategyTitle: userStrategy.strategyTitle,
             symbol: t.symbol,
@@ -215,7 +226,7 @@ export async function GET(req: NextRequest) {
             openPrice: t.openPrice,
             closePrice: t.closePrice,
             profit: Number((t.profit || 0).toFixed(2)),
-            openTime: t.openTime || '',
+            openTime: t.closeTime || '',
             closeTime: t.closeTime || '',
             isAlphaSync: true,
           }));

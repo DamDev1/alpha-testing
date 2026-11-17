@@ -107,6 +107,12 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized. Please sign in.' }, { status: 401 });
     }
+    if (user.role !== 'COPIER' && user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Only Copy Trader accounts can subscribe to strategies.' },
+        { status: 403 }
+      );
+    }
 
     await connectToDatabase();
 
@@ -122,7 +128,6 @@ export async function POST(req: NextRequest) {
       emergencyStopEquity,
       maxOpenTrades,
       flutterwaveRef,
-      payWithWallet,
     } = body;
 
     if (!strategyId) {
@@ -190,8 +195,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!existingAccount) {
-      const userDoc = await User.findById(user.userId).lean();
-      const maxAllowed = (userDoc as any)?.maxAccountsLimit || 3;
+      const userDoc = (await User.findById(user.userId).lean()) as { maxAccountsLimit?: number } | null;
+      const maxAllowed = userDoc?.maxAccountsLimit || 3;
       const currentCount = await CopierAccount.countDocuments({ userId: user.userId });
       if (currentCount >= maxAllowed) {
         return NextResponse.json(

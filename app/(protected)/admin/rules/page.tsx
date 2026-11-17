@@ -50,7 +50,9 @@ export default function AdminPlatformRulesPage() {
       } else if (user.role !== 'ADMIN') {
         router.replace('/dashboard');
       } else {
-        fetchSettings();
+        queueMicrotask(() => {
+          void fetchSettings();
+        });
       }
     }
   }, [user, isLoading, router, fetchSettings]);

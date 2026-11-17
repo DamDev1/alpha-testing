@@ -8,6 +8,17 @@ import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
 import mongoose from 'mongoose';
+import {
+  ClosedTrade,
+  CopierSnapshotDoc,
+  OpenTradePosition,
+  PopulatedStrategySummary,
+} from '@/types';
+import { ITradeLog } from '@/models/TradeLog';
+
+type PopulatedTradeLog = Omit<ITradeLog, 'strategyId'> & {
+  strategyId?: PopulatedStrategySummary | null;
+};
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -25,6 +36,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+    }
 
     await connectToDatabase();
 
@@ -38,17 +52,29 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     // 1. Fetch connected strategy/subscription info
-    let connectedTrader: any = null;
+    let connectedTrader: {
+      subscriptionId: string;
+      strategyId: string;
+      traderName: string;
+      strategyTitle: string;
+      lotSizingMode: string;
+      lotMultiplier: number;
+      lotSize: number;
+      emergencyStopEquity: number;
+      maxOpenTrades: number;
+      expiryDate: Date;
+    } | null = null;
     if (account.connectedSubscriptionId) {
       const sub = await Subscription.findById(account.connectedSubscriptionId)
         .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
         .lean();
       if (sub) {
+        const stratSummary = sub.strategyId as unknown as PopulatedStrategySummary | null;
         connectedTrader = {
           subscriptionId: String(sub._id),
-          strategyId: String((sub.strategyId as any)?._id || sub.strategyId),
-          traderName: (sub.strategyId as any)?.traderName || sub.traderName,
-          strategyTitle: (sub.strategyId as any)?.strategyTitle || sub.strategyTitle,
+          strategyId: String(stratSummary?._id || sub.strategyId),
+          traderName: stratSummary?.traderName || sub.traderName,
+          strategyTitle: stratSummary?.strategyTitle || sub.strategyTitle,
           lotSizingMode: sub.lotSizingMode || 'PROPORTIONAL',
           lotMultiplier: sub.lotMultiplier || 1.0,
           lotSize: sub.lotSize || 0.05,
@@ -60,18 +86,21 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     // 2. Fetch live metrics from snapshot
-    let snapshot: any = null;
+    let snapshot: CopierSnapshotDoc | null = null;
     try {
-      const snapshotCollection = mongoose.connection.db?.collection('copier_snapshots');
-      snapshot = await snapshotCollection?.findOne({
-        copierUserId: new mongoose.Types.ObjectId(decoded.userId),
-        copierLogin: String(account.login),
-      });
-      if (!snapshot) {
-        snapshot = await snapshotCollection?.findOne({
+      const snapshotCollection =
+        mongoose.connection.db?.collection<CopierSnapshotDoc>('copier_snapshots');
+      snapshot =
+        (await snapshotCollection?.findOne({
           copierUserId: new mongoose.Types.ObjectId(decoded.userId),
-          $or: [{ copierLogin: { $exists: false } }, { copierLogin: String(account.login) }],
-        });
+          copierLogin: String(account.login),
+        })) || null;
+      if (!snapshot) {
+        snapshot =
+          (await snapshotCollection?.findOne({
+            copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+            $or: [{ copierLogin: { $exists: false } }, { copierLogin: String(account.login) }],
+          })) || null;
       }
     } catch {
       // ignore
@@ -80,10 +109,10 @@ export async function GET(req: NextRequest, context: RouteContext) {
     let balance = snapshot?.balance ?? account.balance ?? 0;
     let equity = snapshot?.equity ?? account.equity ?? 0;
     let marginFree = snapshot?.marginFree ?? account.marginFree ?? 0;
-    let margin = snapshot?.margin ?? account.margin ?? 0;
+    const margin = snapshot?.margin ?? account.margin ?? 0;
     let leverage = account.leverage || 500;
     let currency = account.currency || 'USD';
-    let brokerRecentTrades: any[] = [];
+    let brokerRecentTrades: ClosedTrade[] = [];
 
     const isRefresh = req.nextUrl.searchParams.get('refresh') === 'true';
 
@@ -144,7 +173,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     // 3. Format open positions (AlphaSync + manual)
-    const positions: any[] = [];
+    const positions: OpenTradePosition[] = [];
     if (snapshot && Array.isArray(snapshot.positions)) {
       for (const pos of snapshot.positions) {
         positions.push({
@@ -175,7 +204,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       .lean();
 
     // Helper to accurately extract broker profit or compute safe fallback
-    const computeTradeProfit = (log: any): number => {
+    const computeTradeProfit = (log: PopulatedTradeLog): number => {
       if (log.profit !== undefined && log.profit !== null && !isNaN(Number(log.profit))) {
         return Number(Number(log.profit).toFixed(2));
       }
@@ -207,7 +236,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     };
 
     const history = closedLogs.length > 0
-      ? closedLogs.map((log: any) => ({
+      ? (closedLogs as unknown as PopulatedTradeLog[]).map((log) => ({
           id: String(log._id),
           ticket: log.copierTicket || 0,
           traderName: log.strategyId?.traderName || 'Master Trader',
@@ -222,7 +251,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
           closeTime: log.closeTime ? new Date(log.closeTime).toISOString().replace('T', ' ').slice(0, 19) : '',
           isAlphaSync: true,
         }))
-      : brokerRecentTrades.map((rt: any) => ({
+      : brokerRecentTrades.map((rt) => ({
           id: String(rt.id),
           ticket: Number(rt.id),
           traderName: connectedTrader?.traderName || 'Master Trader',
@@ -275,6 +304,10 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+    }
+
     const body = await req.json();
     const { mt5Server, mt5Login, mt5MasterPassword, accountName } = body;
 
@@ -283,6 +316,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     if (!account) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
+
+    const previousServer = account.server;
+    const previousLogin = account.login;
 
     if (mt5Server && mt5Login && mt5MasterPassword) {
       const liveBrokerData = await verifyRealMT5Credentials(
@@ -306,6 +342,27 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       account.tag = enc.tag;
       account.balance = liveBrokerData.balance || 0;
       account.equity = liveBrokerData.equity || 0;
+
+      // Keep active subscriptions linked to this MT5 account synced with updated credentials
+      await Subscription.updateMany(
+        {
+          copierUserId: decoded.userId,
+          status: 'ACTIVE',
+          $or: [
+            ...(account.connectedSubscriptionId ? [{ _id: account.connectedSubscriptionId }] : []),
+            { mt5Login: previousLogin, mt5Server: previousServer },
+          ],
+        },
+        {
+          $set: {
+            mt5Server: account.server,
+            mt5Login: account.login,
+            encryptedPassword: enc.encrypted,
+            iv: enc.iv,
+            tag: enc.tag,
+          },
+        }
+      );
     }
 
     if (accountName) {
@@ -342,11 +399,76 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+    }
+
     await connectToDatabase();
 
-    await CopierAccount.deleteOne({ _id: id, userId: decoded.userId });
+    const account = await CopierAccount.findOne({ _id: id, userId: decoded.userId });
+    if (!account) {
+      return NextResponse.json({ error: 'Account not found' }, { status: 404 });
+    }
 
-    return NextResponse.json({ success: true, message: 'Account removed successfully' });
+    // Cancel any active copy subscriptions tied to this MT5 account so worker stops copying to it
+    const activeSubFilter = {
+      copierUserId: decoded.userId,
+      status: 'ACTIVE' as const,
+      $or: [
+        ...(account.connectedSubscriptionId ? [{ _id: account.connectedSubscriptionId }] : []),
+        { mt5Login: account.login, mt5Server: account.server },
+      ],
+    };
+    const affectedSubs = await Subscription.find(activeSubFilter, { _id: 1, strategyId: 1 }).lean();
+    if (affectedSubs.length > 0) {
+      await Subscription.updateMany(
+        { _id: { $in: affectedSubs.map((s) => s._id) } },
+        { $set: { status: 'CANCELLED' } }
+      );
+
+      const StrategyModel = (await import('@/models/Strategy')).default;
+      const affectedStrategyIds = Array.from(
+        new Set(affectedSubs.map((s) => String(s.strategyId)).filter(Boolean))
+      );
+      for (const sid of affectedStrategyIds) {
+        const activeCount = await Subscription.countDocuments({
+          strategyId: sid,
+          status: 'ACTIVE',
+        });
+        await StrategyModel.findByIdAndUpdate(sid, { subscribersCount: activeCount });
+      }
+    }
+
+    await CopierAccount.deleteOne({ _id: account._id, userId: decoded.userId });
+
+    // Prevent deleted account from being auto-reseeded from User.mt5Account
+    await User.updateOne(
+      {
+        _id: decoded.userId,
+        'mt5Account.login': account.login,
+        'mt5Account.server': account.server,
+      },
+      { $unset: { mt5Account: '' } }
+    );
+
+    // Clear stale snapshot cache for this copier login
+    try {
+      await mongoose.connection.db?.collection('copier_snapshots')?.deleteMany({
+        copierUserId: new mongoose.Types.ObjectId(decoded.userId),
+        copierLogin: String(account.login),
+      });
+    } catch {
+      // ignore snapshot cleanup errors
+    }
+
+    return NextResponse.json({
+      success: true,
+      cancelledSubscriptions: affectedSubs.length,
+      message:
+        affectedSubs.length > 0
+          ? `Account removed and ${affectedSubs.length} active copy subscription(s) cancelled.`
+          : 'Account removed successfully',
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to remove account';
     return NextResponse.json({ error: message }, { status: 500 });

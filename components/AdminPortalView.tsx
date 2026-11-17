@@ -59,7 +59,9 @@ export default function AdminPortalView() {
   }, []);
 
   useEffect(() => {
-    fetchAdminOverview();
+    queueMicrotask(() => {
+      void fetchAdminOverview();
+    });
   }, [fetchAdminOverview]);
 
   const subsList = allSubscriptions.length > 0 ? allSubscriptions : contextSubscriptions;

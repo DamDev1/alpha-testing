@@ -17,6 +17,15 @@ export async function POST(req: NextRequest) {
     const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
 
     const user = actualToken ? verifyToken(actualToken) : null;
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (user.role !== 'TRADER') {
+      return NextResponse.json(
+        { error: 'Only Real Trader accounts can connect a master MT5 strategy.' },
+        { status: 403 }
+      );
+    }
 
     const body = await req.json();
     const {
