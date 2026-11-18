@@ -5,6 +5,38 @@ import WalletTransaction from '@/models/WalletTransaction';
 import { dispatchNotification } from '@/lib/notifications';
 
 /**
+ * Deducts a refunded subscriber's locked trader payout from `escrowBalance` first,
+ * falling back to `walletBalance` only if legacy unlocked funds remain.
+ */
+async function deductTraderEscrowForRefund(
+  traderUserId: string,
+  traderCut: number
+): Promise<{ deducted: number; balanceAfter: number }> {
+  const trader = await User.findById(traderUserId);
+  if (!trader) {
+    return { deducted: 0, balanceAfter: 0 };
+  }
+
+  const currentEscrow = Number(trader.escrowBalance || 0);
+  const currentWallet = Number(trader.walletBalance || 0);
+  const fromEscrow = Math.min(currentEscrow, traderCut);
+  const remainingCut = Math.max(0, Number((traderCut - fromEscrow).toFixed(2)));
+  const fromWallet = Math.min(currentWallet, remainingCut);
+
+  const nextEscrow = Number(Math.max(0, currentEscrow - fromEscrow).toFixed(2));
+  const nextWallet = Number(Math.max(0, currentWallet - fromWallet).toFixed(2));
+
+  trader.escrowBalance = nextEscrow;
+  trader.walletBalance = nextWallet;
+  await trader.save();
+
+  return {
+    deducted: Number((fromEscrow + fromWallet).toFixed(2)),
+    balanceAfter: nextEscrow,
+  };
+}
+
+/**
  * Triggers the Auto-Pause Circuit Breaker on a strategy (e.g. when live drawdown > 30%).
  * - Hides the strategy from Browse Traders (`verifiedStatus = 'PAUSED'`, `isPublic = false`).
  * - Refunds all active subscriptions with `escrowStatus === 'LOCKED'` back to each Copy Trader's Wallet.
@@ -52,13 +84,9 @@ export async function triggerStrategyCircuitBreaker(
       },
     });
 
-    // 3. Deduct from Real Trader's walletBalance if not yet withdrawn
+    // 3. Deduct locked payout from Real Trader's escrowBalance (or legacy walletBalance)
     if (strategy.userId) {
-      const traderDoc = await User.findById(strategy.userId);
-      if (traderDoc) {
-        traderDoc.walletBalance = Math.max(0, Number(((traderDoc.walletBalance || 0) - traderLockedCut).toFixed(2)));
-        await traderDoc.save();
-      }
+      await deductTraderEscrowForRefund(String(strategy.userId), traderLockedCut);
     }
 
     // 4. Notify Copy Trader (In-App + Email)
@@ -164,30 +192,24 @@ export async function settleSubscriptionGuarantee(
       });
     }
 
-    // Deduct from Real Trader's walletBalance safely
+    // Deduct from Real Trader's escrowBalance (with legacy walletBalance fallback)
     if (traderUserId) {
-      const trader = await User.findById(traderUserId);
-      if (trader) {
-        const currentBal = Number(trader.walletBalance || 0);
-        const deduction = Math.min(currentBal, traderCut);
-        const updatedTrader = await User.findByIdAndUpdate(
-          traderUserId,
-          { $inc: { walletBalance: -deduction } },
-          { new: true }
-        );
+      const { deducted, balanceAfter } = await deductTraderEscrowForRefund(
+        String(traderUserId),
+        traderCut
+      );
 
-        await WalletTransaction.create({
-          userId: String(traderUserId),
-          userRole: 'TRADER',
-          type: 'SUBSCRIBER_REFUND_DEDUCTION',
-          direction: 'DEBIT',
-          amount: deduction,
-          balanceAfter: updatedTrader?.walletBalance || 0,
-          description: `Subscriber refund deduction (${sub.strategyTitle} refunded to Copy Trader Wallet)`,
-          reference: `TRADER-REFUND-${String(sub._id)}`,
-          status: 'COMPLETED',
-        });
-      }
+      await WalletTransaction.create({
+        userId: String(traderUserId),
+        userRole: 'TRADER',
+        type: 'SUBSCRIBER_REFUND_DEDUCTION',
+        direction: 'DEBIT',
+        amount: deducted,
+        balanceAfter,
+        description: `Subscriber refund deduction (${sub.strategyTitle} refunded to Copy Trader Wallet)`,
+        reference: `TRADER-REFUND-${String(sub._id)}`,
+        status: 'COMPLETED',
+      });
     }
 
     if (strategy) {

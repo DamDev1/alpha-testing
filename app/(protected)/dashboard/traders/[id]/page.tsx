@@ -179,12 +179,12 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               size="sm"
             >
               {trader.verifiedStatus === 'VERIFIED'
-                ? 'MT5 Audited & Public'
+                ? 'MT5 Verified & Public'
                 : trader.verifiedStatus === 'PAUSED'
                 ? 'Auto-Paused (Drawdown > 30%)'
                 : trader.verifiedStatus === 'REJECTED'
                 ? 'Unlisted (Verification Declined)'
-                : 'Unlisted (Pending 90-Day Audit)'}
+                : 'Unlisted (Pending Live Probation)'}
             </Badge>
           </div>
 

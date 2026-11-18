@@ -441,7 +441,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       type: resData?.strategy?.verifiedStatus === 'PAUSED' ? 'error' : 'success',
       message:
         resData?.message ||
-        `MT5 Investor Account connected! Your 90-day trade history is now in the verification queue. Profile is Unlisted until approved.`,
+        `Real MT5 account connected! Complete the 15-second phone ownership check and live probation to go live on the Marketplace.`,
     });
   };
 
@@ -458,20 +458,27 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
 
     queryClient.setQueryData<TraderStrategy[]>(queryKeys.strategies.list('all', user?.role), (old = []) =>
       old.map((s) =>
-        s.id === strategyId ? { ...s, verifiedStatus: 'VERIFIED' as VerificationStatus, isPublic: true } : s
+        s.id === strategyId
+          ? {
+              ...s,
+              verifiedStatus: 'VERIFIED' as VerificationStatus,
+              probationStatus: 'VERIFIED',
+              isPublic: true,
+            }
+          : s
       )
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
     setAlert({
       type: 'success',
-      message: 'Real Trader verified and published to Browse Traders! In-app and Email notifications dispatched.',
+      message: 'Real Trader verified and published to Marketplace! In-app and Email notifications dispatched.',
     });
   };
 
   const rejectStrategy = async (strategyId: string, rejectionReason?: string) => {
     const reason =
       rejectionReason ||
-      'Did not meet 90-day Real Trader audit requirements (requires Live Server, >= 20-30 trades in 3 months, and <= 30% max drawdown).';
+      'Did not meet live MT5 verification criteria (Real account ownership + live probation + <= 30% max drawdown).';
     try {
       await fetch(`/api/admin/strategies/${strategyId}`, {
         method: 'PATCH',

@@ -43,7 +43,7 @@ const onboardingSteps = [
     step: '02',
     title: 'Discover verified strategies',
     description:
-      'Explore 90-day audited Real Traders by audited return, drawdown, and win rate.',
+      'Explore live-verified Real Traders by tracked return, drawdown, and win rate.',
     Icon: Compass,
     active: false,
     href: '/browse-traders',
@@ -85,7 +85,7 @@ function StrategyCard({
               <span
                 aria-label="Verified strategy"
                 className="inline-flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white"
-                title="Verified 90-day MT5 audit"
+                title="Verified Live MT5 Trader"
               >
                 <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
               </span>
@@ -102,7 +102,7 @@ function StrategyCard({
       <div className="my-2 grid grid-cols-3 gap-2 rounded-xl border border-alpha-border bg-alpha-border/20 p-3 font-mono-nums">
         <div>
           <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
-            90D Return
+            Live Return
           </span>
           <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
             {gain >= 0 ? `+${gain.toFixed(1)}%` : `${gain.toFixed(1)}%`}
@@ -313,7 +313,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
               {activeSubs.length} <span className="text-sm font-normal text-slate-500 font-sans">Active</span>
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Explore 90-day audited Real Traders on the marketplace
+              Explore live-verified Real Traders on the marketplace
             </p>
           </Link>
         </div>
@@ -326,7 +326,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
                 Verified Strategies to Explore
               </h2>
               <p className="text-xs text-slate-500">
-                90-day audited MT5 master traders ready for automated copying
+                Live-verified MT5 master traders ready for automated copying
               </p>
             </div>
             <div className="relative w-full sm:w-64">
@@ -543,7 +543,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
               No verified strategies published yet
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Verified master traders will appear here as soon as they complete their 90-day MT5 audit.
+              Verified master traders will appear here as soon as they complete live probation.
             </p>
           </div>
         )}

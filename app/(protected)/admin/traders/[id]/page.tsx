@@ -143,7 +143,7 @@ export default function AdminTraderProfilePage() {
     try {
       await rejectStrategy(
         data.strategy.id,
-        rejectReason.trim() || 'Did not meet 90-day MT5 verification criteria.'
+        rejectReason.trim() || 'Did not meet live MT5 verification criteria.'
       );
       setFeedback({
         type: 'success',
@@ -438,7 +438,7 @@ export default function AdminTraderProfilePage() {
                 </div>
               )}
 
-              {/* ── 2. CONNECTED CAPITAL VS CURRENT BALANCE & 90-DAY AUDIT METRICS ── */}
+              {/* ── 2. CONNECTED CAPITAL VS CURRENT BALANCE & LIVE VERIFICATION METRICS ── */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 font-mono-nums">
                 <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
                   <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
@@ -468,13 +468,13 @@ export default function AdminTraderProfilePage() {
 
                 <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
                   <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    90-Day Return
+                    Live Return
                   </span>
                   <span className="text-lg font-bold text-alpha-navy mt-1 block">
-                    +{(trader.gainPercent || 0).toFixed(1)}%
+                    {(trader.gainPercent || 0) >= 0 ? `+${(trader.gainPercent || 0).toFixed(1)}%` : `${(trader.gainPercent || 0).toFixed(1)}%`}
                   </span>
                   <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    Verified MT5 growth
+                    {trader.ownershipVerified ? 'Ownership verified' : 'Phone check pending'}
                   </span>
                 </div>
 

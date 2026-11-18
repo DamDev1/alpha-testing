@@ -3,7 +3,7 @@ import sys
 import os
 import signal
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pymongo import MongoClient
 import MetaTrader5 as mt5
 from colorama import init, Fore, Style
@@ -25,6 +25,7 @@ _live_strategy_baselines = {}
 _last_tick_copier_emit = {}
 _last_tick_strategy_emit = {}
 _last_idle_strategy_sync = {}
+_last_strategy_metrics_sync = {}
 
 def signal_handler(sig, frame):
     global RUNNING
@@ -460,8 +461,48 @@ def run_tick_engine():
         except Exception:
             time.sleep(0.5)
 
+def _get_verification_rules(db):
+    """Loads probation/auto-approve rules from global PlatformSettings with safe defaults."""
+    try:
+        doc = db.platformsettings.find_one({'key': 'GLOBAL'}) or {}
+    except Exception:
+        doc = {}
+    return {
+        'min_trades': int(doc.get('minProbationTrades') or 3),
+        'min_gain_pct': float(doc.get('minProbationGainPercent') or 10.0),
+        'auto_approve_hours': float(doc.get('autoApproveAfterHours') or 24.0),
+        'max_dd_pct': float(doc.get('maxAllowedDrawdownPercent') or 30.0),
+    }
+
+
+def _notify_trader_in_db(db, user_id, title, message, trader_name, notif_type='VERIFICATION_APPROVED'):
+    if not user_id:
+        return
+    try:
+        db.users.update_one(
+            {'_id': user_id},
+            {
+                '$push': {
+                    'notifications': {
+                        '$each': [{
+                            'title': title,
+                            'message': message,
+                            'traderName': trader_name,
+                            'type': notif_type,
+                            'read': False,
+                            'createdAt': datetime.now(timezone.utc),
+                        }],
+                        '$slice': -50,
+                    }
+                }
+            }
+        )
+    except Exception:
+        pass
+
+
 def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
-    """Synchronizes strategy metrics/history and mirrors open master positions to active copiers"""
+    """Synchronizes strategy metrics/probation and mirrors open master positions to active copiers."""
     strategy_id = strategy['_id']
     trader_name = strategy.get('traderName', 'Master')
     master_login = strategy.get('mt5Login')
@@ -470,8 +511,42 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
     if not master_login or not master_server:
         return
 
-    # Find all non-expired active subscriptions for this strategy
+    # Auto-publish strategies whose 24h Admin review window has elapsed
     now_utc = datetime.now(timezone.utc)
+    if (
+        strategy.get('verifiedStatus') == 'PENDING_REVIEW'
+        and strategy.get('probationStatus') == 'PASSED_WAITING_ADMIN'
+        and strategy.get('autoApproveAt') is not None
+    ):
+        auto_dt = strategy['autoApproveAt']
+        if isinstance(auto_dt, datetime) and auto_dt.tzinfo is None:
+            auto_dt = auto_dt.replace(tzinfo=timezone.utc)
+        if isinstance(auto_dt, datetime) and now_utc >= auto_dt:
+            db.strategies.update_one(
+                {'_id': strategy_id, 'verifiedStatus': 'PENDING_REVIEW'},
+                {
+                    '$set': {
+                        'verifiedStatus': 'VERIFIED',
+                        'isPublic': True,
+                        'probationStatus': 'VERIFIED',
+                        'verifiedAt': now_utc,
+                        'updatedAt': datetime.now(),
+                    }
+                }
+            )
+            _notify_trader_in_db(
+                db,
+                strategy.get('userId'),
+                '🚀 Strategy Auto-Published to Marketplace!',
+                f'Your strategy "{strategy.get("strategyTitle", "Master")}" passed probation and went live automatically after the review window.',
+                trader_name,
+                'VERIFICATION_APPROVED',
+            )
+            strategy['verifiedStatus'] = 'VERIFIED'
+            strategy['isPublic'] = True
+            strategy['probationStatus'] = 'VERIFIED'
+
+    # Find all non-expired active subscriptions for this strategy
     subs = list(db.subscriptions.find({
         'strategyId': strategy_id,
         'status': 'ACTIVE',
@@ -514,69 +589,10 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
         return
 
     with mt5_engine.MT5_LOCK:
-        cache_key = (str(master_server).strip(), master_login_int)
-        audit = master_audit_cache.get(cache_key) if master_audit_cache is not None else None
-        if audit is None:
-            # Audit master account balance, equity, and 90-day deal history
-            audit = mt5_engine.verify_and_audit_account(master_server, master_login_int, master_pass)
-            if not audit or not audit.get("success"):
-                err_msg = audit.get("error") if isinstance(audit, dict) else "Unknown audit error"
-                print(f"{Fore.YELLOW}[Master Login Warn] {trader_name} (#{master_login}): {err_msg}{Style.RESET_ALL}")
-                return
-            if master_audit_cache is not None:
-                master_audit_cache[cache_key] = audit
-        else:
-            m_ok, m_err = login_account(master_login_int, master_pass, master_server)
-            if not m_ok:
-                print(f"{Fore.YELLOW}[Master Login Warn] {trader_name} (#{master_login}): {m_err}{Style.RESET_ALL}")
-                return
-
-        try:
-            existing_init = float(strategy.get("initialBalance") or 0)
-            net_profit_90d = float(audit.get("auditScorecard", {}).get("netProfit90d", 0))
-            init_bal = existing_init if existing_init > 0 else round(max(10.0, float(audit["balance"]) - net_profit_90d), 2)
-            db.strategies.update_one(
-                {'_id': strategy_id},
-                {
-                    '$set': {
-                        'balance': audit["balance"],
-                        'equity': audit["equity"],
-                        'initialBalance': init_bal,
-                        'gainPercent': audit["gainPercent"],
-                        'drawdownPercent': audit["drawdownPercent"],
-                        'winRatePercent': audit["winRatePercent"],
-                        'totalTrades': audit["totalTrades"],
-                        'lastTrade': audit["lastTrade"],
-                        'recentTrades': audit["recentTrades"],
-                        'auditScorecard': audit["auditScorecard"],
-                        'updatedAt': datetime.now(),
-                    }
-                }
-            )
-            strat_state = (
-                audit["balance"],
-                audit["equity"],
-                audit["totalTrades"],
-                (audit.get("lastTrade") or {}).get("id"),
-            )
-            if _last_strategy_state.get(str(strategy_id)) != strat_state:
-                _last_strategy_state[str(strategy_id)] = strat_state
-                event_bus.broadcast("strategy_updated", {
-                    "strategyId": str(strategy_id),
-                    "mt5Login": str(master_login),
-                    "balance": audit["balance"],
-                    "equity": audit["equity"],
-                    "initialBalance": init_bal,
-                    "gainPercent": audit["gainPercent"],
-                    "drawdownPercent": audit["drawdownPercent"],
-                    "winRatePercent": audit["winRatePercent"],
-                    "totalTrades": audit["totalTrades"],
-                    "lastTrade": audit["lastTrade"],
-                    "recentTrades": audit["recentTrades"],
-                    "auditScorecard": audit["auditScorecard"],
-                })
-        except Exception as strat_err:
-            print(f"{Fore.YELLOW}[Strategy Sync Warn] Failed to update strategy {strategy_id}: {strat_err}{Style.RESET_ALL}")
+        m_ok, m_err = login_account(master_login_int, master_pass, master_server)
+        if not m_ok:
+            print(f"{Fore.YELLOW}[Master Login Warn] {trader_name} (#{master_login}): {m_err}{Style.RESET_ALL}")
+            return
 
         master_account = mt5.account_info()
         if not master_account or master_account.login != master_login_int or not mt5_engine._is_account_hydrated(master_account):
@@ -585,7 +601,7 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
         master_balance = master_account.balance
         master_equity = master_account.equity
 
-        # Fetch currently open master positions with connection guard
+        # Fetch currently open master positions immediately (no 90-day audit blocking close/open!)
         master_positions = mt5.positions_get()
         if master_positions is None:
             err = mt5.last_error()
@@ -593,6 +609,94 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
             return
 
         _update_strategy_tick_baseline(strategy_id, master_login, master_account, master_positions)
+
+        # Periodically sync strategy performance/probation metrics (every 15s; never blocks hot copier path)
+        sid_str = str(strategy_id)
+        now_ts = time.time()
+        should_sync_metrics = (now_ts - _last_strategy_metrics_sync.get(sid_str, 0.0)) >= 15.0
+        if should_sync_metrics:
+            _last_strategy_metrics_sync[sid_str] = now_ts
+            try:
+                bal_rounded = round(float(master_balance), 2)
+                eq_rounded = round(float(master_equity), 2)
+                prob_status = strategy.get('probationStatus') or ('VERIFIED' if strategy.get('verifiedStatus') == 'VERIFIED' else 'OWNERSHIP_PENDING')
+
+                update_fields = {
+                    'balance': bal_rounded,
+                    'equity': eq_rounded,
+                    'updatedAt': datetime.now(),
+                }
+
+                # Track deals strictly from when trader verified ownership (ignoring pre-join history & deposits)
+                if strategy.get('ownershipVerified') and prob_status in ('MONITORING', 'PASSED_WAITING_ADMIN', 'VERIFIED'):
+                    baseline_bal = float(strategy.get('probationBaselineBalance') or strategy.get('initialBalance') or bal_rounded or 1.0)
+                    started_at = strategy.get('probationStartedAt') or strategy.get('ownershipVerifiedAt') or strategy.get('createdAt') or now_utc
+                    since_unix = int((started_at.replace(tzinfo=timezone.utc) if isinstance(started_at, datetime) and started_at.tzinfo is None else started_at).timestamp()) if isinstance(started_at, datetime) else int(time.time())
+                    # Use stored broker start timestamp if captured on challenge verify
+                    if strategy.get('ownershipChallenge') and strategy['ownershipChallenge'].get('brokerChallengeTime'):
+                        since_unix = int(strategy['ownershipChallenge']['brokerChallengeTime'])
+
+                    deal_stats = mt5_engine.audit_deals_since_locked(master_login_int, since_unix, baseline_bal)
+                    if deal_stats and deal_stats.get('success'):
+                        closed_count = int(deal_stats['closedTradesCount'])
+                        net_profit = float(deal_stats['netProfit'])
+                        gain_pct = float(deal_stats['gainPercent'])
+                        win_rate = float(deal_stats['winRatePercent'])
+                        dd_pct = float(deal_stats['drawdownPercent'])
+
+                        update_fields.update({
+                            'totalTrades': closed_count,
+                            'winRatePercent': win_rate,
+                            'gainPercent': gain_pct,
+                            'drawdownPercent': dd_pct,
+                            'probationTradesCount': closed_count,
+                            'probationNetProfit': net_profit,
+                            'probationGainPercent': gain_pct,
+                            'lastTrade': deal_stats.get('lastTrade'),
+                            'recentTrades': deal_stats.get('recentTrades', []),
+                        })
+
+                        if strategy.get('verifiedStatus') == 'PENDING_REVIEW' and prob_status == 'MONITORING':
+                            rules = _get_verification_rules(db)
+                            if closed_count >= rules['min_trades'] and gain_pct > rules['min_gain_pct']:
+                                auto_approve_at = now_utc + timedelta(hours=rules['auto_approve_hours'])
+                                update_fields.update({
+                                    'probationStatus': 'PASSED_WAITING_ADMIN',
+                                    'probationPassedAt': now_utc,
+                                    'autoApproveAt': auto_approve_at,
+                                })
+                                _notify_trader_in_db(
+                                    db,
+                                    strategy.get('userId'),
+                                    '🎯 Live Probation Target Reached!',
+                                    f'"{strategy.get("strategyTitle", "Master")}" achieved +{gain_pct:.1f}% across {closed_count} live trades! Waiting for Admin review (auto-publishes in {int(rules["auto_approve_hours"])}h if not reviewed sooner).',
+                                    trader_name,
+                                    'TRADE_CLOSE',
+                                )
+
+                db.strategies.update_one({'_id': strategy_id}, {'$set': update_fields})
+                strat_state = (
+                    bal_rounded,
+                    eq_rounded,
+                    update_fields.get('totalTrades', strategy.get('totalTrades', 0)),
+                    (update_fields.get('lastTrade') or {}).get('id'),
+                )
+                if _last_strategy_state.get(sid_str) != strat_state:
+                    _last_strategy_state[sid_str] = strat_state
+                    event_bus.broadcast("strategy_updated", {
+                        "strategyId": sid_str,
+                        "mt5Login": str(master_login),
+                        "balance": bal_rounded,
+                        "equity": eq_rounded,
+                        "gainPercent": update_fields.get('gainPercent', strategy.get('gainPercent', 0)),
+                        "drawdownPercent": update_fields.get('drawdownPercent', strategy.get('drawdownPercent', 0)),
+                        "winRatePercent": update_fields.get('winRatePercent', strategy.get('winRatePercent', 0)),
+                        "totalTrades": update_fields.get('totalTrades', strategy.get('totalTrades', 0)),
+                        "lastTrade": update_fields.get('lastTrade', strategy.get('lastTrade')),
+                        "recentTrades": update_fields.get('recentTrades', strategy.get('recentTrades', [])),
+                    })
+            except Exception as strat_err:
+                print(f"{Fore.YELLOW}[Strategy Sync Warn] Failed to update strategy {strategy_id}: {strat_err}{Style.RESET_ALL}")
 
         if strategy.get('verifiedStatus') != 'VERIFIED' or not unique_subs:
             return
@@ -639,37 +743,6 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
 
             copier_user_id = sub.get('copierUserId')
 
-            # Sync live financial metrics to User and Subscription records
-            try:
-                bal_rounded = round(float(copier_account.balance), 2)
-                eq_rounded = round(float(copier_account.equity), 2)
-                if copier_user_id:
-                    db.users.update_one(
-                        {'_id': copier_user_id},
-                        {
-                            '$set': {
-                                'mt5Account.balance': bal_rounded,
-                                'mt5Account.equity': eq_rounded,
-                                'mt5Account.marginFree': round(float(copier_account.margin_free), 2),
-                                'mt5Account.margin': round(float(copier_account.margin), 2),
-                                'mt5Account.currency': str(copier_account.currency),
-                                'mt5Account.leverage': int(copier_account.leverage),
-                                'mt5Account.lastSyncTime': datetime.now(),
-                            }
-                        }
-                    )
-                db.subscriptions.update_one(
-                    {'_id': sub['_id']},
-                    {
-                        '$set': {
-                            'currentBalance': bal_rounded,
-                            'currentEquity': eq_rounded,
-                        }
-                    }
-                )
-            except Exception:
-                pass
-
             # 1. Emergency Stop Equity Floor Check (with zero-equity hydration guard)
             stop_equity = sub.get('emergencyStopEquity')
             if stop_equity and float(copier_account.equity) < float(stop_equity):
@@ -703,11 +776,7 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
                 print(f"{Fore.YELLOW}[Copier Position Error] Failed to read #{copier_login} positions: {err}. Skipping sub.{Style.RESET_ALL}")
                 continue
 
-            # Save live snapshot distinguishing AlphaSync vs Manual trades
-            _persist_and_broadcast_copier_snapshot(
-                db, strategy_id, copier_user_id, copier_login, trader_name, copier_account, copier_positions
-            )
-
+            orders_mutated = False
             strat_magic = get_strategy_magic(strategy_id)
             strat_tag = str(strategy_id)[-4:]
 
@@ -884,7 +953,6 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
                 pass
 
             # 3. Check for New Master Positions -> Mirror to copier
-            orders_mutated = False
             max_trades = sub.get('maxOpenTrades', 5)
             current_copier_trades = len(copier_positions) if copier_positions else 0
 
@@ -990,16 +1058,42 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
                         else:
                             print(f"{Fore.RED}[Mirror Failed] Order for #{copier_login} failed: {res.comment if res else mt5.last_error()}{Style.RESET_ALL}")
 
-            if orders_mutated and copier_user_id:
-                try:
-                    fresh_acc = mt5.account_info()
-                    fresh_pos = mt5.positions_get()
-                    if fresh_acc and fresh_acc.login == copier_login_int and fresh_pos is not None:
-                        _persist_and_broadcast_copier_snapshot(
-                            db, strategy_id, copier_user_id, copier_login, trader_name, fresh_acc, fresh_pos
-                        )
-                except Exception:
-                    pass
+            # Persist live balance/snapshot after close/open orders so execution is never delayed
+            try:
+                fresh_acc = mt5.account_info() if orders_mutated else copier_account
+                fresh_pos = mt5.positions_get() if orders_mutated else copier_positions
+                if not fresh_acc or fresh_acc.login != copier_login_int:
+                    fresh_acc = copier_account
+                if fresh_pos is None:
+                    fresh_pos = copier_positions
+
+                bal_rounded = round(float(fresh_acc.balance), 2)
+                eq_rounded = round(float(fresh_acc.equity), 2)
+                if copier_user_id:
+                    db.users.update_one(
+                        {'_id': copier_user_id},
+                        {
+                            '$set': {
+                                'mt5Account.balance': bal_rounded,
+                                'mt5Account.equity': eq_rounded,
+                                'mt5Account.marginFree': round(float(fresh_acc.margin_free), 2),
+                                'mt5Account.margin': round(float(fresh_acc.margin), 2),
+                                'mt5Account.currency': str(fresh_acc.currency),
+                                'mt5Account.leverage': int(fresh_acc.leverage),
+                                'mt5Account.lastSyncTime': datetime.now(),
+                            }
+                        }
+                    )
+                db.subscriptions.update_one(
+                    {'_id': sub['_id']},
+                    {'$set': {'currentBalance': bal_rounded, 'currentEquity': eq_rounded}}
+                )
+                if copier_user_id:
+                    _persist_and_broadcast_copier_snapshot(
+                        db, strategy_id, copier_user_id, copier_login, trader_name, fresh_acc, fresh_pos
+                    )
+            except Exception:
+                pass
 
 def expire_overdue_subscriptions(db):
     """Marks active subscriptions past their 30-day expiryDate as EXPIRED and updates strategy counts."""
@@ -1070,8 +1164,8 @@ def run_worker():
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 print(f"{Fore.BLUE}[Heartbeat {now_str}] Strategies Monitored: {len(strategies)} | Active Copier Subs: {total_active_subs}{Style.RESET_ALL}")
 
-            # Prioritize strategies with active subscribers on every poll;
-            # sync idle/pending strategies every 30s so many strategies don't starve live copying.
+            # Prioritize strategies with active subscribers or active live probation on every poll;
+            # sync idle/unverified strategies every 30s so they don't starve live copying.
             active_strategy_ids = set(
                 str(sid) for sid in db.subscriptions.distinct('strategyId', {'status': 'ACTIVE'})
             )
@@ -1079,14 +1173,19 @@ def run_worker():
             master_audit_cache = {}
             for strategy in strategies:
                 sid_str = str(strategy['_id'])
-                is_priority = (strategy.get('verifiedStatus') == 'VERIFIED') and (sid_str in active_strategy_ids)
+                is_probation_active = (
+                    strategy.get('verifiedStatus') == 'PENDING_REVIEW'
+                    and bool(strategy.get('ownershipVerified'))
+                    and strategy.get('probationStatus') in ('MONITORING', 'PASSED_WAITING_ADMIN')
+                )
+                is_priority = ((strategy.get('verifiedStatus') == 'VERIFIED') and (sid_str in active_strategy_ids)) or is_probation_active
                 if not is_priority:
                     if now_loop_ts - _last_idle_strategy_sync.get(sid_str, 0.0) < 30.0:
                         continue
                     _last_idle_strategy_sync[sid_str] = now_loop_ts
                 sync_trades_for_strategy(strategy, db, master_audit_cache)
 
-            time.sleep(config.POLL_INTERVAL_SECONDS)
+            time.sleep(min(0.6, config.POLL_INTERVAL_SECONDS) if active_strategy_ids else config.POLL_INTERVAL_SECONDS)
 
         except Exception as e:
             print(f"{Fore.RED}[Worker Exception] Unexpected error in polling loop: {str(e)}{Style.RESET_ALL}")

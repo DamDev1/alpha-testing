@@ -302,10 +302,10 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Credit Real Trader's Wallet balance when subscriber connects
+    // Lock Real Trader payout in 30-Day Escrow Balance until cycle completes profitably
     if (strategy.userId) {
       await User.findByIdAndUpdate(strategy.userId, {
-        $inc: { walletBalance: traderPayout },
+        $inc: { escrowBalance: traderPayout },
       });
     }
 
@@ -322,7 +322,7 @@ export async function POST(req: NextRequest) {
       status: 'COMPLETED',
     });
 
-    // Record Real Trader Wallet Earning Credit
+    // Record Real Trader Escrow Credit
     if (strategy.userId) {
       const updatedTrader = await User.findById(strategy.userId).lean();
       await WalletTransaction.create({
@@ -331,8 +331,8 @@ export async function POST(req: NextRequest) {
         type: 'SUBSCRIBER_EARNING',
         direction: 'CREDIT',
         amount: traderPayout,
-        balanceAfter: updatedTrader?.walletBalance || traderPayout,
-        description: `Subscriber payout credit from ${strategy.strategyTitle} (MT5 #${mt5Login})`,
+        balanceAfter: updatedTrader?.escrowBalance || traderPayout,
+        description: `Escrowed subscriber payout from ${strategy.strategyTitle} (MT5 #${mt5Login})`,
         reference: `TRADER-EARN-${String(subscription._id)}`,
         status: 'COMPLETED',
       });

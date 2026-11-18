@@ -1,5 +1,22 @@
 export type VerificationStatus = 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED' | 'PAUSED';
 
+export type ProbationStatus =
+  | 'OWNERSHIP_PENDING'
+  | 'MONITORING'
+  | 'PASSED_WAITING_ADMIN'
+  | 'VERIFIED';
+
+export interface OwnershipChallenge {
+  symbol: string;
+  orderType: 'BUY_LIMIT';
+  volume: number;
+  targetPrice: number;
+  otpDigits: string;
+  brokerChallengeTime: number;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export type UserRole = 'COPIER' | 'TRADER' | 'ADMIN';
 
 export interface AuditScorecard {
@@ -74,7 +91,10 @@ export interface PlatformSettingsConfig {
   platformFeePercent: number;
   maxCopiersPerTrader: number;
   maxAllowedDrawdownPercent: number;
-  minTrades90Days: number;
+  minProbationTrades: number;
+  minProbationGainPercent: number;
+  autoApproveAfterHours: number;
+  minTrades90Days?: number;
   usdToNgnRate?: number;
 }
 
@@ -124,6 +144,18 @@ export interface TraderStrategy {
   totalTrades?: number;
   subscribersCount: number;
   activeCopiers?: number;
+  ownershipVerified?: boolean;
+  ownershipVerifiedAt?: string;
+  ownershipChallenge?: OwnershipChallenge;
+  probationStatus?: ProbationStatus;
+  probationStartedAt?: string;
+  probationBaselineBalance?: number;
+  probationTradesCount?: number;
+  probationNetProfit?: number;
+  probationGainPercent?: number;
+  probationPassedAt?: string;
+  autoApproveAt?: string;
+  verifiedAt?: string;
   auditScorecard?: AuditScorecard;
   lastTrade?: ClosedTrade;
   recentTrades?: ClosedTrade[];

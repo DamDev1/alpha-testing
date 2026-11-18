@@ -98,11 +98,17 @@ async function handleAdminAction(
       {
         verifiedStatus: updatedStatus,
         isPublic,
-        rejectionReason:
-          action === 'REJECT'
-            ? rejectionReason ||
-              'Did not meet 90-day Real Trader audit criteria (requires Live Server, >= 20-30 trades in 3 months, and <= 25-30% max drawdown).'
-            : undefined,
+        ...(action === 'APPROVE'
+          ? {
+              probationStatus: 'VERIFIED',
+              verifiedAt: new Date(),
+              rejectionReason: undefined,
+            }
+          : {
+              rejectionReason:
+                rejectionReason ||
+                'Did not meet live MT5 verification criteria (Real account ownership + live probation performance + <= 30% max drawdown).',
+            }),
       },
       { new: true }
     );
@@ -117,7 +123,7 @@ async function handleAdminAction(
         await dispatchNotification({
           userId: String(strategy.userId),
           title: '✅ Real Trader Account Verified & Published!',
-          message: `Congratulations! Your 90-day MT5 track record for "${strategy.strategyTitle}" passed verification. Your profile is now live on Browse Traders and accepting subscribers under the 30-Day Win-Guarantee.`,
+          message: `Congratulations! Your live MT5 strategy "${strategy.strategyTitle}" is verified and now live on the Marketplace accepting subscribers under the 30-Day Win-Guarantee.`,
           traderName: strategy.traderName,
           type: 'VERIFICATION_APPROVED',
         });

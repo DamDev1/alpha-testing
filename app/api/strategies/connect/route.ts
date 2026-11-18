@@ -4,11 +4,15 @@ import Strategy, { findConflictingStrategyByMT5 } from '@/models/Strategy';
 import User from '@/models/User';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
-import { encryptPassword } from '@/lib/crypto';
-import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { encryptPassword, decryptPassword } from '@/lib/crypto';
+import {
+  requestMT5OwnershipChallenge,
+  verifyRealMT5Credentials,
+} from '@/lib/mt5';
 import { dispatchNotification } from '@/lib/notifications';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
-import { AuditScorecard, VerificationStatus } from '@/types';
+import { formatStrategyDto } from '@/lib/strategyVerification';
+import { OwnershipChallenge, ProbationStatus, VerificationStatus } from '@/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,7 +44,6 @@ export async function POST(req: NextRequest) {
       traderName: customTraderName,
     } = body;
 
-    // Validation
     if (!strategyTitle || !mt5Server || !mt5Login) {
       return NextResponse.json(
         {
@@ -54,10 +57,10 @@ export async function POST(req: NextRequest) {
     await connectToDatabase();
     const settings = await getPlatformSettings();
 
-    let existingStrategy = null;
-    if (user?.userId) {
-      existingStrategy = await Strategy.findOne({ userId: user.userId });
-    }
+    // Enforce 1 strategy per trader
+    const existingStrategy = user?.userId
+      ? await Strategy.findOne({ userId: user.userId })
+      : null;
 
     const normalizedLogin = String(mt5Login).trim();
     const normalizedServer = String(mt5Server).trim();
@@ -80,17 +83,16 @@ export async function POST(req: NextRequest) {
     if (!mt5InvestorPassword && !existingStrategy?.encryptedInvestorPassword) {
       return NextResponse.json(
         {
-          error:
-            'Please provide your Read-Only MT5 Investor Password so our engine can audit your past 3 months (90 days) of trade history.',
+          error: 'Please provide your Read-Only MT5 Investor Password to verify your live account.',
         },
         { status: 400 }
       );
     }
 
     const price = Number(monthlyPrice) >= 0 ? Number(monthlyPrice) : 49;
-    const traderDisplayName = customTraderName || user?.name || `Trader #${String(mt5Login).slice(-4)}`;
+    const traderDisplayName =
+      customTraderName || user?.name || `Trader #${String(mt5Login).slice(-4)}`;
 
-    // Encrypt the read-only investor password if provided
     const encrypted = mt5InvestorPassword
       ? encryptPassword(String(mt5InvestorPassword))
       : {
@@ -99,39 +101,78 @@ export async function POST(req: NextRequest) {
           tag: existingStrategy?.tag || '',
         };
 
-    // Attempt real live connection to MT5 broker using Python bridge (audits last 90 days of closed deals)
+    const plainPassword = mt5InvestorPassword
+      ? String(mt5InvestorPassword)
+      : existingStrategy?.encryptedInvestorPassword &&
+        existingStrategy.iv &&
+        existingStrategy.tag
+      ? decryptPassword(
+          existingStrategy.encryptedInvestorPassword,
+          existingStrategy.iv,
+          existingStrategy.tag
+        )
+      : '';
+
+    const isSameMT5Account = Boolean(
+      existingStrategy &&
+        existingStrategy.mt5Login === normalizedLogin &&
+        existingStrategy.mt5Server.toLowerCase() === normalizedServer.toLowerCase()
+    );
+
     let balance = existingStrategy?.balance ?? 0;
     let equity = existingStrategy?.equity ?? 0;
-    let winRatePercent = existingStrategy?.winRatePercent ?? 0;
-    let totalTrades = existingStrategy?.totalTrades ?? 0;
-    let gainPercent = existingStrategy?.gainPercent ?? 0;
-    let drawdownPercent = existingStrategy?.drawdownPercent ?? 4.8;
-    let lastTrade = existingStrategy?.lastTrade;
-    let recentTrades = existingStrategy?.recentTrades || [];
-    let auditScorecard: AuditScorecard | undefined = existingStrategy?.auditScorecard;
+    let drawdownPercent = existingStrategy?.drawdownPercent ?? 0;
+    let resolvedLogin = normalizedLogin;
+    let resolvedServer = normalizedServer;
 
-    if (mt5InvestorPassword) {
+    // Live check (any real balance allowed; Demo/Contest rejected instantly!)
+    if (mt5InvestorPassword || !existingStrategy) {
       const liveBrokerData = await verifyRealMT5Credentials(
-        mt5Server,
-        String(mt5Login),
-        String(mt5InvestorPassword)
+        normalizedServer,
+        normalizedLogin,
+        plainPassword
       );
 
-      // Strictly validate live broker credentials!
       if (!liveBrokerData || !liveBrokerData.success) {
         return NextResponse.json(
           {
+            isDemo: Boolean(liveBrokerData?.isDemo),
             error:
               liveBrokerData?.error ||
-              `Failed to authenticate MT5 account on broker server '${normalizedServer}'. Please check your Login ID and Read-Only Investor Password.`,
+              `Failed to authenticate MT5 account on broker server '${normalizedServer}'. Please verify your Login ID and Read-Only Investor Password.`,
           },
           { status: 400 }
         );
       }
 
-      const canonicalLogin = liveBrokerData.login ? String(liveBrokerData.login).trim() : normalizedLogin;
-      const canonicalServer = liveBrokerData.brokerServer ? String(liveBrokerData.brokerServer).trim() : normalizedServer;
-      if (canonicalLogin !== normalizedLogin || canonicalServer.toLowerCase() !== normalizedServer.toLowerCase()) {
+      const canonicalLogin = liveBrokerData.login
+        ? String(liveBrokerData.login).trim()
+        : normalizedLogin;
+      const canonicalServer = liveBrokerData.brokerServer
+        ? String(liveBrokerData.brokerServer).trim()
+        : normalizedServer;
+
+      const serverLower = canonicalServer.toLowerCase();
+      const isLiveAccount =
+        liveBrokerData.isLiveAccount ??
+        (!liveBrokerData.isDemo &&
+          !serverLower.includes('demo') &&
+          !serverLower.includes('contest'));
+
+      if (!isLiveAccount) {
+        return NextResponse.json(
+          {
+            isDemo: true,
+            error: `Demo or contest MT5 accounts are rejected immediately (${canonicalServer}). Please connect a Real/Live MT5 account.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        canonicalLogin !== normalizedLogin ||
+        canonicalServer.toLowerCase() !== normalizedServer.toLowerCase()
+      ) {
         const canonicalConflict = await findConflictingStrategyByMT5(
           canonicalLogin,
           canonicalServer,
@@ -140,132 +181,115 @@ export async function POST(req: NextRequest) {
         if (canonicalConflict) {
           return NextResponse.json(
             {
-              error: `MT5 account #${canonicalLogin} on '${canonicalServer}' is already registered to another strategy ("${canonicalConflict.strategyTitle}"). Each MT5 investor account can only be linked to one strategy.`,
+              error: `MT5 account #${canonicalLogin} on '${canonicalServer}' is already registered to another strategy ("${canonicalConflict.strategyTitle}").`,
             },
             { status: 409 }
           );
         }
       }
 
+      resolvedLogin = canonicalLogin;
+      resolvedServer = canonicalServer;
       balance = liveBrokerData.balance ?? 0;
-      equity = liveBrokerData.equity ?? 0;
-      winRatePercent = liveBrokerData.winRatePercent ?? 0;
-      totalTrades = liveBrokerData.totalTrades ?? 0;
-      lastTrade = liveBrokerData.lastTrade;
-      recentTrades = liveBrokerData.recentTrades || [];
-      gainPercent =
-        liveBrokerData.gainPercent ??
-        Math.max(0, Math.round(((equity - balance) / (balance || 1)) * 100));
-      drawdownPercent = liveBrokerData.drawdownPercent ?? 4.8;
-
-      const serverLower = mt5Server.toLowerCase();
-      const isLiveAccount =
-        liveBrokerData.auditScorecard?.isLiveAccount ??
-        (!serverLower.includes('demo') && !serverLower.includes('contest'));
-
-      const flags: string[] = liveBrokerData.auditScorecard?.flags || [];
-      if (!liveBrokerData.auditScorecard) {
-        if (!isLiveAccount) {
-          flags.push('Demo/Contest server detected (Real live account required)');
-        }
-        if (totalTrades < settings.minTrades90Days) {
-          flags.push(
-            `Insufficient 90-day trade count (${totalTrades} trades; minimum ${settings.minTrades90Days} required)`
-          );
-        }
-        if (drawdownPercent > settings.maxAllowedDrawdownPercent) {
-          flags.push(
-            `Max drawdown (${drawdownPercent}%) exceeds ${settings.maxAllowedDrawdownPercent}% maximum allowed limit`
-          );
-        } else if (drawdownPercent > settings.maxAllowedDrawdownPercent - 5) {
-          flags.push(
-            `Caution: Max drawdown (${drawdownPercent}%) is near the ${settings.maxAllowedDrawdownPercent}% threshold`
-          );
-        }
-      }
-
-      auditScorecard = liveBrokerData.auditScorecard || {
-        isLiveAccount,
-        trades90d: totalTrades,
-        maxDrawdownPercent: drawdownPercent,
-        winRatePercent,
-        profitFactor: winRatePercent >= 50 ? 1.65 : 1.1,
-        netProfit90d: Math.round((equity - balance) * 100) / 100,
-        activeWeeks: Math.min(12, Math.max(1, Math.ceil(totalTrades / 4))),
-        martingaleDetected: false,
-        passedAutomatedChecks:
-          isLiveAccount &&
-          totalTrades >= settings.minTrades90Days &&
-          drawdownPercent <= settings.maxAllowedDrawdownPercent,
-        flags,
-        auditedAt: new Date().toISOString(),
-      };
+      equity = liveBrokerData.equity ?? balance;
+      drawdownPercent = liveBrokerData.drawdownPercent ?? 0;
     }
 
-    // Determine Verification Status:
-    // Option 1: Users CANNOT automatically become public verified traders!
-    // Every new strategy or changed MT5 account is placed in 'PENDING_REVIEW' (unlisted from Browse Traders)
-    // until an Admin reviews the 90-day trade history scorecard and approves it.
+    // Preserve ownership & probation state if updating settings on the same MT5 account
     let targetStatus: VerificationStatus = 'PENDING_REVIEW';
     let isPublic = false;
-
-    const isSameMT5Account =
-      existingStrategy &&
-      existingStrategy.mt5Login === String(mt5Login).trim() &&
-      existingStrategy.mt5Server.toLowerCase() === mt5Server.trim().toLowerCase();
+    let ownershipVerified = isSameMT5Account ? Boolean(existingStrategy?.ownershipVerified) : false;
+    let probationStatus: ProbationStatus = isSameMT5Account
+      ? (existingStrategy?.probationStatus as ProbationStatus) || 'OWNERSHIP_PENDING'
+      : 'OWNERSHIP_PENDING';
+    let ownershipChallenge: OwnershipChallenge | undefined = isSameMT5Account
+      ? existingStrategy?.ownershipChallenge
+      : undefined;
 
     if (existingStrategy && isSameMT5Account && existingStrategy.verifiedStatus === 'VERIFIED') {
-      // Check Live Drawdown Circuit Breaker
       if (drawdownPercent > settings.maxAllowedDrawdownPercent) {
         targetStatus = 'PAUSED';
         isPublic = false;
       } else {
         targetStatus = 'VERIFIED';
         isPublic = true;
+        ownershipVerified = true;
+        probationStatus = 'VERIFIED';
+      }
+    }
+
+    // Auto-generate phone ownership challenge when connecting a fresh/changed account
+    let challengeWarning: string | undefined;
+    if (!ownershipVerified && plainPassword) {
+      const challengeRes = await requestMT5OwnershipChallenge({
+        server: resolvedServer,
+        login: resolvedLogin,
+        password: plainPassword,
+      });
+      if (challengeRes.success && challengeRes.symbol && challengeRes.targetPrice !== undefined) {
+        const now = new Date();
+        ownershipChallenge = {
+          symbol: challengeRes.symbol,
+          orderType: 'BUY_LIMIT',
+          volume: challengeRes.volume ?? 0.01,
+          targetPrice: challengeRes.targetPrice,
+          otpDigits: challengeRes.otpDigits || '000',
+          brokerChallengeTime: challengeRes.brokerChallengeTime || Math.floor(now.getTime() / 1000),
+          createdAt: now.toISOString(),
+          expiresAt: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
+        };
+      } else {
+        challengeWarning = challengeRes.error;
       }
     }
 
     let savedStrategy;
-
     if (existingStrategy) {
-      const preservedInitialBalance =
-        isSameMT5Account && existingStrategy.initialBalance && existingStrategy.initialBalance > 0
-          ? existingStrategy.initialBalance
-          : balance;
-
+      const resetAccountState = !isSameMT5Account;
       existingStrategy.strategyTitle = strategyTitle;
       existingStrategy.description = description || '';
-      existingStrategy.mt5Server = normalizedServer;
-      existingStrategy.mt5Login = normalizedLogin;
+      existingStrategy.mt5Server = resolvedServer;
+      existingStrategy.mt5Login = resolvedLogin;
       existingStrategy.monthlyPrice = price;
-      existingStrategy.payoutBank = payoutBank || '';
-      existingStrategy.payoutAccount = payoutAccount || '';
+      existingStrategy.payoutBank = payoutBank || existingStrategy.payoutBank || 'Pending Bank';
+      existingStrategy.payoutAccount = payoutAccount || existingStrategy.payoutAccount || '0000000000';
       existingStrategy.verifiedStatus = targetStatus;
       existingStrategy.isPublic = isPublic;
-      existingStrategy.initialBalance = preservedInitialBalance;
       existingStrategy.balance = balance;
       existingStrategy.equity = equity;
-      existingStrategy.gainPercent = gainPercent;
       existingStrategy.drawdownPercent = drawdownPercent;
-      existingStrategy.winRatePercent = winRatePercent;
-      existingStrategy.totalTrades = totalTrades;
       existingStrategy.encryptedInvestorPassword = encrypted.encrypted;
       existingStrategy.iv = encrypted.iv;
       existingStrategy.tag = encrypted.tag;
-      existingStrategy.lastTrade = lastTrade;
-      existingStrategy.recentTrades = recentTrades;
-      if (auditScorecard) {
-        existingStrategy.auditScorecard = auditScorecard;
+      existingStrategy.ownershipVerified = ownershipVerified;
+      existingStrategy.probationStatus = probationStatus;
+      existingStrategy.ownershipChallenge = ownershipChallenge;
+
+      if (resetAccountState) {
+        existingStrategy.initialBalance = balance;
+        existingStrategy.ownershipVerifiedAt = undefined;
+        existingStrategy.probationStartedAt = undefined;
+        existingStrategy.probationBaselineBalance = balance;
+        existingStrategy.probationTradesCount = 0;
+        existingStrategy.probationNetProfit = 0;
+        existingStrategy.probationGainPercent = 0;
+        existingStrategy.probationPassedAt = undefined;
+        existingStrategy.autoApproveAt = undefined;
+        existingStrategy.verifiedAt = undefined;
+        existingStrategy.totalTrades = 0;
+        existingStrategy.gainPercent = 0;
+        existingStrategy.winRatePercent = 0;
+        existingStrategy.lastTrade = undefined;
+        existingStrategy.recentTrades = [];
       }
 
       await existingStrategy.save();
       savedStrategy = existingStrategy;
 
-      // If drawdown breached 30% on a previously verified strategy, trigger auto-pause & refund copiers!
       if (targetStatus === 'PAUSED') {
         await triggerStrategyCircuitBreaker(
           String(existingStrategy._id),
-          `Live drawdown (${drawdownPercent}%) breached the 30% maximum allowed risk threshold`
+          `Live drawdown (${drawdownPercent}%) breached the ${settings.maxAllowedDrawdownPercent}% maximum allowed risk threshold`
         );
       }
     } else {
@@ -274,41 +298,41 @@ export async function POST(req: NextRequest) {
         traderName: traderDisplayName,
         strategyTitle,
         description: description || '',
-        mt5Server: normalizedServer,
-        mt5Login: normalizedLogin,
+        mt5Server: resolvedServer,
+        mt5Login: resolvedLogin,
         monthlyPrice: price,
         payoutBank: payoutBank || 'Pending Bank',
         payoutAccount: payoutAccount || '0000000000',
         verifiedStatus: 'PENDING_REVIEW',
         isPublic: false,
         isFeatured: false,
+        ownershipVerified: false,
+        probationStatus: 'OWNERSHIP_PENDING',
+        ownershipChallenge,
         initialBalance: balance,
+        probationBaselineBalance: balance,
         balance,
         equity,
-        gainPercent,
+        gainPercent: 0,
         drawdownPercent,
-        winRatePercent,
-        totalTrades,
+        winRatePercent: 0,
+        totalTrades: 0,
         subscribersCount: 0,
         encryptedInvestorPassword: encrypted.encrypted,
         iv: encrypted.iv,
         tag: encrypted.tag,
-        auditScorecard,
-        lastTrade,
-        recentTrades,
       });
     }
 
-    // Ensure user role is TRADER
     if (user?.userId) {
       await User.findByIdAndUpdate(user.userId, { role: 'TRADER' });
 
-      if (targetStatus === 'PENDING_REVIEW') {
+      if (targetStatus === 'PENDING_REVIEW' && !ownershipVerified) {
         await dispatchNotification({
           userId: user.userId,
           email: user.email,
-          title: '🔍 90-Day MT5 Track Record Submitted for Verification',
-          message: `We connected to ${mt5Server} (#${mt5Login}) via read-only Investor Password and audited your past 3 months (${totalTrades} trades, ${drawdownPercent}% max drawdown). Your profile is currently Unlisted while your scorecard is under review.`,
+          title: '📱 Real MT5 Connected — Complete Phone Ownership Check',
+          message: `Real account ${resolvedServer} (#${resolvedLogin}) verified as LIVE ($${balance.toFixed(2)}). Complete the 15-second pending order check to start live probation.`,
           traderName: traderDisplayName,
           type: 'TRADE_CLOSE',
         });
@@ -318,34 +342,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
+        challengeWarning,
         message:
-          targetStatus === 'PENDING_REVIEW'
-            ? 'MT5 Investor Account connected! Your 90-day trade history has been audited and submitted for verification. Your profile is private/unlisted until approved.'
-            : targetStatus === 'PAUSED'
-            ? 'Strategy auto-paused: Drawdown exceeded 30% limit. Active copiers in their 30-day guarantee window have been refunded.'
-            : 'Verified strategy settings updated successfully.',
+          targetStatus === 'PAUSED'
+            ? 'Strategy auto-paused: Drawdown exceeded safety limit. Active copiers have been refunded.'
+            : !ownershipVerified
+            ? 'Real MT5 account connected! Next, complete the 15-second phone ownership check below.'
+            : targetStatus === 'VERIFIED'
+            ? 'Verified strategy settings updated successfully.'
+            : 'Strategy settings saved.',
         isRealBrokerData: true,
-        strategy: {
-          id: String(savedStrategy._id),
-          userId: String(savedStrategy.userId || user?.userId || ''),
-          traderName: savedStrategy.traderName,
-          strategyTitle: savedStrategy.strategyTitle,
-          description: savedStrategy.description,
-          mt5Server: savedStrategy.mt5Server,
-          mt5Login: savedStrategy.mt5Login,
-          monthlyPrice: savedStrategy.monthlyPrice,
-          verifiedStatus: savedStrategy.verifiedStatus,
-          isPublic: savedStrategy.isPublic,
-          initialBalance: savedStrategy.initialBalance || savedStrategy.balance,
-          balance: savedStrategy.balance,
-          equity: savedStrategy.equity,
-          gainPercent: savedStrategy.gainPercent,
-          drawdownPercent: savedStrategy.drawdownPercent,
-          winRatePercent: savedStrategy.winRatePercent,
-          totalTrades: savedStrategy.totalTrades,
-          auditScorecard: savedStrategy.auditScorecard,
-          lastTrade: savedStrategy.lastTrade,
-        },
+        strategy: formatStrategyDto(savedStrategy.toObject(), true),
       },
       { status: 201 }
     );

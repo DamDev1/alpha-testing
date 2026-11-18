@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import {
+  applyProbationProgress,
+  formatStrategyDto,
+  promoteOverdueVerifiedStrategies,
+} from '@/lib/strategyVerification';
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
+    await promoteOverdueVerifiedStrategies();
 
     const strategy = await Strategy.findOne({ userId: user.userId });
     if (!strategy) {
@@ -49,10 +56,22 @@ export async function POST(req: NextRequest) {
       strategy.tag
     );
 
+    const sinceUnix = strategy.ownershipVerified
+      ? strategy.ownershipChallenge?.brokerChallengeTime ||
+        Math.floor(
+          (strategy.probationStartedAt || strategy.ownershipVerifiedAt || strategy.createdAt).getTime() /
+            1000
+        )
+      : undefined;
+
+    const baselineBalance =
+      strategy.probationBaselineBalance || strategy.initialBalance || strategy.balance || 0;
+
     const liveData = await verifyRealMT5Credentials(
       strategy.mt5Server,
       strategy.mt5Login,
-      decryptedPassword
+      decryptedPassword,
+      sinceUnix !== undefined ? { sinceUnix, baselineBalance } : undefined
     );
 
     if (!liveData || !liveData.success) {
@@ -66,61 +85,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!strategy.initialBalance || strategy.initialBalance <= 0) {
-      strategy.initialBalance = liveData.balance ?? strategy.balance ?? 0;
-    }
-
-    strategy.balance = liveData.balance ?? strategy.balance;
-    strategy.equity = liveData.equity ?? strategy.equity;
-    strategy.winRatePercent = liveData.winRatePercent ?? strategy.winRatePercent;
-    strategy.totalTrades = liveData.totalTrades ?? strategy.totalTrades;
-    strategy.gainPercent = liveData.gainPercent ?? strategy.gainPercent;
-    strategy.drawdownPercent = liveData.drawdownPercent ?? strategy.drawdownPercent;
-
-    if (liveData.lastTrade) {
-      strategy.lastTrade = liveData.lastTrade;
-    }
-    if (Array.isArray(liveData.recentTrades) && liveData.recentTrades.length > 0) {
-      strategy.recentTrades = liveData.recentTrades;
-    }
-    if (liveData.auditScorecard) {
-      strategy.auditScorecard = liveData.auditScorecard;
+    if (sinceUnix !== undefined && liveData.closedTradesCount !== undefined) {
+      const settings = await getPlatformSettings();
+      await applyProbationProgress(
+        strategy,
+        {
+          closedTradesCount: liveData.closedTradesCount,
+          netProfit: liveData.netProfit ?? 0,
+          gainPercent: liveData.gainPercent ?? 0,
+          winRatePercent: liveData.winRatePercent ?? 0,
+          drawdownPercent: liveData.drawdownPercent ?? 0,
+          balance: liveData.balance ?? strategy.balance ?? 0,
+          equity: liveData.equity ?? strategy.equity ?? 0,
+          lastTrade: liveData.lastTrade,
+          recentTrades: liveData.recentTrades,
+        },
+        settings
+      );
+    } else {
+      strategy.balance = liveData.balance ?? strategy.balance;
+      strategy.equity = liveData.equity ?? strategy.equity;
+      strategy.drawdownPercent = liveData.drawdownPercent ?? strategy.drawdownPercent;
     }
 
     await strategy.save();
 
-    await Strategy.updateMany(
-      { mt5Login: strategy.mt5Login, mt5Server: strategy.mt5Server },
-      {
-        $set: {
-          balance: strategy.balance,
-          equity: strategy.equity,
-          winRatePercent: strategy.winRatePercent,
-          totalTrades: strategy.totalTrades,
-          gainPercent: strategy.gainPercent,
-          drawdownPercent: strategy.drawdownPercent,
-          lastTrade: strategy.lastTrade,
-          recentTrades: strategy.recentTrades,
-          auditScorecard: strategy.auditScorecard,
-        },
-      }
-    );
-
     return NextResponse.json({
       success: true,
-      initialBalance: strategy.initialBalance,
-      balance: strategy.balance,
-      equity: strategy.equity,
-      totalTrades: strategy.totalTrades,
-      winRatePercent: strategy.winRatePercent,
-      gainPercent: strategy.gainPercent,
-      drawdownPercent: strategy.drawdownPercent,
-      lastTrade: strategy.lastTrade,
-      recentTrades: strategy.recentTrades,
+      ...formatStrategyDto(strategy.toObject(), true),
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to sync MT5 strategy';
+    const message = error instanceof Error ? error.message : 'Failed to sync strategy MT5 data';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
-

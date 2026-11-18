@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy, { findConflictingStrategyByMT5 } from '@/models/Strategy';
 import { verifyToken } from '@/lib/auth';
+import {
+  formatStrategyDto,
+  promoteOverdueVerifiedStrategies,
+} from '@/lib/strategyVerification';
 
 export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
+    await promoteOverdueVerifiedStrategies();
 
     const url = new URL(req.url);
     const statusParam = url.searchParams.get('status')?.toLowerCase().trim();
@@ -26,16 +31,12 @@ export async function GET(req: NextRequest) {
       } else if (statusParam === 'rejected') {
         filter = { verifiedStatus: 'REJECTED' };
       } else {
-        // 'all' or no specific filter: Admin sees all strategies across the platform
         filter = {};
       }
     } else if (user?.userId && user.role === 'TRADER') {
-      // Real Traders see verified public strategies PLUS their own strategy (even if PENDING_REVIEW / REJECTED / PAUSED)
       filter = {
         $or: [{ verifiedStatus: 'VERIFIED' }, { userId: user.userId }],
       };
-    } else {
-      filter = { verifiedStatus: 'VERIFIED' };
     }
 
     const strategies = await Strategy.find(filter)
@@ -47,38 +48,7 @@ export async function GET(req: NextRequest) {
       const canViewPrivate = Boolean(
         user && (user.role === 'ADMIN' || String(s.userId) === user.userId)
       );
-      return {
-        id: String(s._id),
-        userId: String(s.userId),
-        traderName: s.traderName,
-        strategyTitle: s.strategyTitle,
-        description: s.description,
-        mt5Server: s.mt5Server,
-        ...(canViewPrivate
-          ? {
-              mt5Login: s.mt5Login,
-              payoutBank: s.payoutBank,
-              payoutAccount: s.payoutAccount,
-            }
-          : {}),
-        monthlyPrice: s.monthlyPrice,
-        verifiedStatus: s.verifiedStatus,
-        rejectionReason: s.rejectionReason,
-        isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
-        isFeatured: s.isFeatured,
-        createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
-        initialBalance: s.initialBalance || s.balance || 0,
-        balance: s.balance || 0,
-        equity: s.equity || 0,
-        gainPercent: s.gainPercent || 0,
-        drawdownPercent: s.drawdownPercent || 0,
-        winRatePercent: s.winRatePercent || 0,
-        totalTrades: s.totalTrades || 0,
-        subscribersCount: s.subscribersCount || 0,
-        auditScorecard: s.auditScorecard || undefined,
-        lastTrade: s.lastTrade || null,
-        recentTrades: s.recentTrades || [],
-      };
+      return formatStrategyDto(s, canViewPrivate);
     });
 
     return NextResponse.json({ strategies: formatted });
@@ -108,6 +78,17 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
+    // Enforce 1 strategy per trader
+    const existingForUser = await Strategy.findOne({ userId: user.userId }).select('_id strategyTitle').lean();
+    if (existingForUser) {
+      return NextResponse.json(
+        {
+          error: `Each trader is limited to 1 strategy ("${existingForUser.strategyTitle}"). Update your existing strategy instead.`,
+        },
+        { status: 409 }
+      );
+    }
+
     const body = await req.json();
     const {
       strategyTitle,
@@ -128,6 +109,13 @@ export async function POST(req: NextRequest) {
 
     const normalizedLogin = String(mt5Login).trim();
     const normalizedServer = String(mt5Server).trim();
+    if (normalizedServer.toLowerCase().includes('demo') || normalizedServer.toLowerCase().includes('contest')) {
+      return NextResponse.json(
+        { error: 'Demo or contest MT5 accounts are rejected immediately. Please connect a Real/Live MT5 account.' },
+        { status: 400 }
+      );
+    }
+
     const conflict = await findConflictingStrategyByMT5(normalizedLogin, normalizedServer);
     if (conflict) {
       return NextResponse.json(
@@ -138,7 +126,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Option 1 Rule: Always start as PENDING_REVIEW
     const newStrategy = await Strategy.create({
       userId: user.userId,
       traderName: user.name,
@@ -150,6 +137,8 @@ export async function POST(req: NextRequest) {
       payoutBank: payoutBank || 'Default Bank',
       payoutAccount: payoutAccount || '0000000000',
       verifiedStatus: 'PENDING_REVIEW',
+      probationStatus: 'OWNERSHIP_PENDING',
+      ownershipVerified: false,
       subscribersCount: 0,
       gainPercent: 0,
       winRatePercent: 0,
@@ -164,7 +153,7 @@ export async function POST(req: NextRequest) {
           id: String(newStrategy._id),
           strategyTitle: newStrategy.strategyTitle,
           verifiedStatus: newStrategy.verifiedStatus,
-          message: 'Strategy submitted for Admin review under Option 1 verification guidelines.',
+          message: 'Strategy created. Connect MT5 credentials and verify account ownership next.',
         },
       },
       { status: 201 }

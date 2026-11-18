@@ -49,7 +49,7 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
           Browse Verified Traders
         </h1>
         <p className="text-sm text-alpha-navy/70 mt-1">
-          Inspect 90-day audited MT5 master traders and subscribe with 30-day win protection.
+          Inspect live-verified MT5 master traders and subscribe with 30-day win protection.
         </p>
       </div>
 
@@ -138,7 +138,7 @@ function TraderCard({
             <span className={`text-lg font-bold font-mono-nums leading-tight ${(strategy.gainPercent || 0) >= 0 ? 'text-alpha-navy' : 'text-red-600'}`}>
               {(strategy.gainPercent || 0) >= 0 ? `+${(strategy.gainPercent || 0).toFixed(1)}%` : `${(strategy.gainPercent || 0).toFixed(1)}%`}
             </span>
-            <span className="text-[10px] text-alpha-navy/70 block">90D Return</span>
+            <span className="text-[10px] text-alpha-navy/70 block">Live Return</span>
           </div>
         </div>
 

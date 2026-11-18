@@ -174,15 +174,22 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
 
   const checklist = [
     {
-      label: 'Connect read-only MT5 investor credentials',
+      label: 'Connect real MT5 investor credentials (demo accounts rejected)',
       done: Boolean(myStrategy?.mt5Login && myStrategy?.mt5Server),
     },
     {
-      label: '90-day track record audit (min 20 trades, max 30% drawdown)',
-      done: totalTrades >= 20 && drawdownPercent <= 30,
+      label: 'Verify account ownership (15s Buy Limit pending order check)',
+      done: Boolean(myStrategy?.ownershipVerified),
     },
     {
-      label: 'Verification & public marketplace listing',
+      label: 'Pass live probation (>10% profit & min closed trades, <=30% DD)',
+      done:
+        myStrategy?.probationStatus === 'PASSED_WAITING_ADMIN' ||
+        myStrategy?.probationStatus === 'VERIFIED' ||
+        status === 'VERIFIED',
+    },
+    {
+      label: 'Verification & public marketplace listing (auto-live after 24h)',
       done: status === 'VERIFIED',
     },
   ];
@@ -357,11 +364,11 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
 
       {/* ── 2. UNIFIED, PROFESSIONAL 4 KPI CARDS ── */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* 1. 90-Day Return */}
+        {/* 1. Live Return */}
         <div className="rounded-xl border border-alpha-border bg-alpha-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              90-Day Return
+              Live Return
             </span>
             <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <TrendingUp className="size-4" />
@@ -606,7 +613,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
         <div className="lg:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between space-y-5 shadow-xs">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white border-b border-alpha-border pb-3">
-              90-Day Win / Loss Analytics
+              Live Win / Loss Analytics
             </h2>
 
             <div className="flex items-center justify-center gap-6 py-5">
@@ -810,12 +817,12 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
           )}
         </div>
 
-        {/* Right 5 Cols: 90-Day Verification Checklist & Drawdown Safety */}
+        {/* Right 5 Cols: Live Verification Checklist & Drawdown Safety */}
         <div className="lg:col-span-5 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between space-y-4 shadow-xs">
           <div className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2 border-b border-alpha-border pb-3">
               <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-              <span>90-Day Verification Status</span>
+              <span>Live Verification Status</span>
             </h2>
 
             <ul className="space-y-2 text-xs">

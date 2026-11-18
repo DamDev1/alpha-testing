@@ -1,5 +1,6 @@
 import os
 import time
+import random
 import threading
 from datetime import datetime, timedelta
 import MetaTrader5 as mt5
@@ -272,6 +273,370 @@ def verify_and_audit_account(server: str, login: int, password: str):
                 "auditedAt": datetime.now().isoformat()
             }
         }
+
+
+def _is_real_live_account(info) -> bool:
+    trade_mode = getattr(info, 'trade_mode', 2)
+    server_lower = str(getattr(info, 'server', '')).lower()
+    real_mode = getattr(mt5, 'ACCOUNT_TRADE_MODE_REAL', 2)
+    return (
+        trade_mode == real_mode
+        and ('demo' not in server_lower)
+        and ('contest' not in server_lower)
+    )
+
+
+def inspect_live_account(server: str, login: int, password: str):
+    """
+    Fast live onboarding check without a 90-day history audit:
+    - Logs into MT5 via read-only investor credentials.
+    - Immediately rejects Demo/Contest accounts.
+    - Accepts any real account balance (e.g. $5+).
+    """
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
+
+        login_int = int(str(login).strip())
+        info = mt5.account_info()
+        if info is None or info.login != login_int or not _is_account_hydrated(info):
+            return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
+
+        if not _is_real_live_account(info):
+            return {
+                "success": False,
+                "isDemo": True,
+                "error": f"Demo or contest accounts are rejected immediately ({info.server}). Please connect a Real/Live MT5 account.",
+            }
+
+        bal = round(float(info.balance), 2)
+        eq = round(float(info.equity), 2)
+        dd_pct = round(((bal - eq) / bal) * 100.0, 1) if (bal > 0 and eq < bal) else 0.0
+
+        return {
+            "success": True,
+            "isDemo": False,
+            "isLiveAccount": True,
+            "brokerServer": info.server,
+            "login": info.login,
+            "currency": info.currency,
+            "balance": bal,
+            "equity": eq,
+            "profit": round(float(info.profit), 2),
+            "margin": round(float(info.margin), 2),
+            "freeMargin": round(float(info.margin_free), 2),
+            "leverage": info.leverage,
+            "drawdownPercent": dd_pct,
+        }
+
+
+def _pick_challenge_symbol_locked():
+    """Finds a broker-supported liquid symbol (with suffix awareness + weekend crypto fallback)."""
+    all_symbols = mt5.symbols_get() or []
+    by_name = {s.name: s for s in all_symbols}
+
+    preferred_bases = [
+        "EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "XAUUSD",
+        "BTCUSD", "ETHUSD", "BTCUSDT",
+    ]
+    full_mode = getattr(mt5, 'SYMBOL_TRADE_MODE_FULL', 4)
+
+    candidates = []
+    for base in preferred_bases:
+        if base in by_name:
+            candidates.append(by_name[base])
+        for s in all_symbols:
+            upper = s.name.upper()
+            if upper.startswith(base) and s not in candidates:
+                candidates.append(s)
+
+    for s in all_symbols[:40]:
+        if s not in candidates:
+            candidates.append(s)
+
+    for sym in candidates:
+        if getattr(sym, 'trade_mode', full_mode) != full_mode:
+            continue
+        mt5.symbol_select(sym.name, True)
+        tick = mt5.symbol_info_tick(sym.name)
+        info = mt5.symbol_info(sym.name)
+        if not info or not tick:
+            continue
+        bid = float(getattr(tick, 'bid', 0.0) or 0.0)
+        ask = float(getattr(tick, 'ask', 0.0) or 0.0)
+        if bid <= 0.0 or ask <= 0.0:
+            continue
+        # Ensure tick is reasonably fresh compared to other live ticks / non-zero timestamp
+        if int(getattr(tick, 'time', 0) or 0) <= 0:
+            continue
+        return info, tick
+
+    return None, None
+
+
+def create_ownership_challenge(server: str, login: int, password: str):
+    """
+    Generates a phone/desktop-friendly Buy Limit pending-order price challenge (~5% below market)
+    with randomized OTP digits so the trader proves execution control over the MT5 account.
+    """
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
+
+        login_int = int(str(login).strip())
+        info = mt5.account_info()
+        if info is None or info.login != login_int or not _is_account_hydrated(info):
+            return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
+
+        if not _is_real_live_account(info):
+            return {
+                "success": False,
+                "isDemo": True,
+                "error": f"Demo or contest accounts are rejected immediately ({info.server}).",
+            }
+
+        sym_info, tick = _pick_challenge_symbol_locked()
+        if not sym_info or not tick:
+            return {
+                "success": False,
+                "marketClosed": True,
+                "error": "No active market symbol tick found right now (broker market may be closed for the weekend). Try again when market opens.",
+            }
+
+        digits = int(getattr(sym_info, 'digits', 5) or 5)
+        point = float(getattr(sym_info, 'point', 10 ** (-digits)) or (10 ** (-digits)))
+        stops_level = int(getattr(sym_info, 'trade_stops_level', 0) or 0)
+        min_vol = float(getattr(sym_info, 'volume_min', 0.01) or 0.01)
+        bid = float(tick.bid)
+
+        min_dist = max(stops_level * point * 3.0, bid * 0.03, point * 500.0)
+        raw_target = max(point * 100.0, bid - max(bid * 0.05, min_dist))
+
+        otp = random.randint(101, 998)
+        if digits >= 3:
+            scale = 10 ** digits
+            base_int = int(round(raw_target * scale))
+            otp_int = (base_int // 1000) * 1000 + otp
+            target_price = round(otp_int / scale, digits)
+            # Ensure target_price stays safely below bid - min_dist
+            if target_price >= bid - min_dist:
+                otp_int = max(otp, ((base_int // 1000) - 2) * 1000 + otp)
+                target_price = round(otp_int / scale, digits)
+        else:
+            step_base = int(max(1000, round(raw_target)))
+            target_price = float((step_base // 1000) * 1000 + otp)
+            if target_price >= bid - min_dist:
+                target_price = float(max(otp, ((step_base // 1000) - 1) * 1000 + otp))
+
+        return {
+            "success": True,
+            "symbol": sym_info.name,
+            "orderType": "BUY_LIMIT",
+            "volume": round(min_vol, 2),
+            "targetPrice": target_price,
+            "digits": digits,
+            "otpDigits": str(otp),
+            "currentBid": round(bid, digits),
+            "brokerChallengeTime": int(getattr(tick, 'time', 0) or int(time.time())),
+        }
+
+
+def verify_ownership_challenge(
+    server: str,
+    login: int,
+    password: str,
+    symbol: str,
+    target_price: float,
+    broker_challenge_time: int,
+):
+    """
+    Checks active pending orders AND recently cancelled order history via investor password
+    to confirm the trader placed the Buy Limit ownership challenge order.
+    """
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
+
+        login_int = int(str(login).strip())
+        info = mt5.account_info()
+        if info is None or info.login != login_int or not _is_account_hydrated(info):
+            return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
+
+        if not _is_real_live_account(info):
+            return {
+                "success": False,
+                "isDemo": True,
+                "error": f"Demo or contest accounts are rejected immediately ({info.server}).",
+            }
+
+        mt5.symbol_select(symbol, True)
+        sym_info = mt5.symbol_info(symbol)
+        digits = int(getattr(sym_info, 'digits', 5) or 5) if sym_info else 5
+        point = float(getattr(sym_info, 'point', 10 ** (-digits)) or (10 ** (-digits)))
+        tolerance = max(point * 3.0, (10 ** (-digits)) * 1.5)
+
+        tick = mt5.symbol_info_tick(symbol)
+        broker_now = int(getattr(tick, 'time', 0) or int(time.time())) if tick else int(time.time())
+        min_setup_ts = int(broker_challenge_time) - 120
+
+        active_orders = mt5.orders_get(symbol=symbol) or ()
+        hist_orders = mt5.history_orders_get(
+            datetime.now() - timedelta(days=2),
+            datetime.now() + timedelta(days=2),
+        ) or ()
+
+        matched_order = None
+        for ord_item in list(active_orders) + list(hist_orders):
+            if str(getattr(ord_item, 'symbol', '')).strip() != str(symbol).strip():
+                continue
+            if int(getattr(ord_item, 'type', -1)) != mt5.ORDER_TYPE_BUY_LIMIT:
+                continue
+            setup_ts = int(getattr(ord_item, 'time_setup', 0) or 0)
+            if setup_ts < min_setup_ts:
+                continue
+            price_open = float(getattr(ord_item, 'price_open', 0.0) or 0.0)
+            if abs(price_open - float(target_price)) <= tolerance:
+                matched_order = ord_item
+                break
+
+        if not matched_order:
+            return {
+                "success": False,
+                "verified": False,
+                "error": f"Pending Buy Limit order on {symbol} at {target_price} was not found yet. Make sure you placed it on MT5 and try again.",
+            }
+
+        bal = round(float(info.balance), 2)
+        eq = round(float(info.equity), 2)
+        return {
+            "success": True,
+            "verified": True,
+            "orderTicket": int(getattr(matched_order, 'ticket', 0) or 0),
+            "balance": bal,
+            "equity": eq,
+            "brokerServer": info.server,
+            "login": info.login,
+            "brokerNow": broker_now,
+        }
+
+
+def audit_deals_since_locked(
+    login_int: int,
+    since_unix: int,
+    baseline_balance: float,
+):
+    """
+    Computes realized trading metrics strictly from `since_unix` onward (caller holds MT5_LOCK).
+    Ignores deposits/withdrawals/bonuses so traders cannot fake probation profit by adding funds.
+    """
+    info = mt5.account_info()
+    if info is None or info.login != login_int or not _is_account_hydrated(info):
+        return {"success": False, "error": f"Account #{login_int} not hydrated"}
+
+    current_balance = float(info.balance)
+    current_equity = float(info.equity)
+    baseline = float(baseline_balance) if float(baseline_balance or 0) > 0 else max(0.01, current_balance)
+
+    from_dt = datetime.fromtimestamp(max(0, int(since_unix) - 86400))
+    to_dt = datetime.now() + timedelta(days=2)
+    deals = mt5.history_deals_get(from_dt, to_dt) or ()
+
+    trade_deal_types = (mt5.DEAL_TYPE_BUY, mt5.DEAL_TYPE_SELL)
+    out_entries = (mt5.DEAL_ENTRY_OUT, getattr(mt5, 'DEAL_ENTRY_INOUT', 2))
+
+    entry_deals_by_pos = {}
+    for d in deals:
+        if getattr(d, 'type', None) not in trade_deal_types:
+            continue
+        if getattr(d, 'entry', None) == mt5.DEAL_ENTRY_IN:
+            pos_id = getattr(d, 'position_id', None)
+            if pos_id:
+                entry_deals_by_pos[pos_id] = {
+                    "price": float(d.price),
+                    "type": "BUY" if d.type == mt5.DEAL_TYPE_BUY else "SELL",
+                }
+
+    closed_trades = []
+    net_profit = 0.0
+    wins = 0
+    running_eq = baseline
+    peak_eq = baseline
+    max_dd_pct = 0.0
+
+    for d in deals:
+        if getattr(d, 'type', None) not in trade_deal_types:
+            continue
+        if getattr(d, 'entry', None) not in out_entries:
+            continue
+        if int(getattr(d, 'time', 0) or 0) < int(since_unix):
+            continue
+
+        profit = (
+            float(d.profit)
+            + float(getattr(d, 'swap', 0.0) or 0.0)
+            + float(getattr(d, 'commission', 0.0) or 0.0)
+        )
+        net_profit += profit
+        if profit > 0:
+            wins += 1
+
+        running_eq += profit
+        if running_eq > peak_eq:
+            peak_eq = running_eq
+        if peak_eq > 0:
+            dd = ((peak_eq - running_eq) / peak_eq) * 100.0
+            if dd > max_dd_pct:
+                max_dd_pct = dd
+
+        entry_info = entry_deals_by_pos.get(getattr(d, 'position_id', None))
+        open_price = entry_info["price"] if entry_info else float(d.price)
+        trade_type = entry_info["type"] if entry_info else ("SELL" if d.type == mt5.DEAL_TYPE_BUY else "BUY")
+        deal_dt = datetime.fromtimestamp(d.time)
+        closed_trades.append({
+            "id": str(d.ticket),
+            "symbol": d.symbol,
+            "type": trade_type,
+            "lots": float(d.volume),
+            "openPrice": open_price,
+            "closePrice": float(d.price),
+            "profit": round(profit, 2),
+            "closeTime": deal_dt.strftime('%Y-%m-%d %H:%M:%S'),
+        })
+
+    if current_balance > 0 and current_equity < current_balance:
+        floating_dd = ((current_balance - current_equity) / current_balance) * 100.0
+        if floating_dd > max_dd_pct:
+            max_dd_pct = floating_dd
+
+    total_closed = len(closed_trades)
+    win_rate = round((wins / total_closed) * 100.0, 1) if total_closed > 0 else 0.0
+    gain_pct = round((net_profit / baseline) * 100.0, 2) if baseline > 0 else 0.0
+    closed_trades.sort(key=lambda t: t['closeTime'], reverse=True)
+
+    return {
+        "success": True,
+        "balance": round(current_balance, 2),
+        "equity": round(current_equity, 2),
+        "closedTradesCount": total_closed,
+        "netProfit": round(net_profit, 2),
+        "gainPercent": gain_pct,
+        "winRatePercent": win_rate,
+        "drawdownPercent": round(max_dd_pct, 1),
+        "lastTrade": closed_trades[0] if closed_trades else None,
+        "recentTrades": closed_trades[:30],
+    }
+
+
+def audit_deals_since(server: str, login: int, password: str, since_unix: int, baseline_balance: float):
+    with MT5_LOCK:
+        success, msg = login_to_mt5(server, login, password)
+        if not success:
+            return {"success": False, "error": msg}
+        login_int = int(str(login).strip())
+        return audit_deals_since_locked(login_int, since_unix, baseline_balance)
 
 def get_live_positions(server: str, login: int, password: str):
     success, msg = login_to_mt5(server, login, password)

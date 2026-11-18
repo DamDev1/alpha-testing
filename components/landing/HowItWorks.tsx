@@ -51,9 +51,9 @@ const traderSteps: StepItem[] = [
   },
   {
     number: '02',
-    title: 'Set up your strategy',
+    title: 'Verify & pass probation',
     description:
-      'Configure your trading strategy and complete the 90-day track record verification process.',
+      'Confirm phone ownership in 15 seconds and clear live trading probation to unlock your public listing.',
     Icon: ShieldCheck,
   },
   {

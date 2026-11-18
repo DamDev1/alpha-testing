@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import { VerificationStatus } from '@/types';
+import { OwnershipChallenge, ProbationStatus, VerificationStatus } from '@/types';
 
 export interface IStrategy extends Document {
   userId: mongoose.Types.ObjectId;
@@ -15,6 +15,18 @@ export interface IStrategy extends Document {
   rejectionReason?: string;
   isPublic?: boolean;
   isFeatured: boolean;
+  ownershipVerified?: boolean;
+  ownershipVerifiedAt?: Date;
+  ownershipChallenge?: OwnershipChallenge;
+  probationStatus?: ProbationStatus;
+  probationStartedAt?: Date;
+  probationBaselineBalance?: number;
+  probationTradesCount?: number;
+  probationNetProfit?: number;
+  probationGainPercent?: number;
+  probationPassedAt?: Date;
+  autoApproveAt?: Date;
+  verifiedAt?: Date;
   initialBalance?: number;
   balance?: number;
   equity?: number;
@@ -135,6 +147,35 @@ const StrategySchema = new Schema<IStrategy>(
       type: Boolean,
       default: false,
     },
+    ownershipVerified: {
+      type: Boolean,
+      default: false,
+    },
+    ownershipVerifiedAt: { type: Date },
+    ownershipChallenge: {
+      symbol: { type: String },
+      orderType: { type: String, enum: ['BUY_LIMIT'] },
+      volume: { type: Number },
+      targetPrice: { type: Number },
+      otpDigits: { type: String },
+      brokerChallengeTime: { type: Number },
+      createdAt: { type: String },
+      expiresAt: { type: String },
+    },
+    probationStatus: {
+      type: String,
+      enum: ['OWNERSHIP_PENDING', 'MONITORING', 'PASSED_WAITING_ADMIN', 'VERIFIED'],
+      default: 'OWNERSHIP_PENDING',
+      index: true,
+    },
+    probationStartedAt: { type: Date },
+    probationBaselineBalance: { type: Number, default: 0 },
+    probationTradesCount: { type: Number, default: 0 },
+    probationNetProfit: { type: Number, default: 0 },
+    probationGainPercent: { type: Number, default: 0 },
+    probationPassedAt: { type: Date },
+    autoApproveAt: { type: Date, index: true },
+    verifiedAt: { type: Date },
     initialBalance: { type: Number, default: 0 },
     balance: { type: Number, default: 0 },
     equity: { type: Number, default: 0 },

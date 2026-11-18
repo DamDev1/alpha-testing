@@ -130,7 +130,18 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
                     return
 
                 login_int = int(login_str)
-                res = mt5_engine.verify_and_audit_account(server, login_int, password)
+                since_unix = body.get('sinceUnix')
+                baseline_balance = body.get('baselineBalance')
+                if since_unix is not None:
+                    res = mt5_engine.audit_deals_since(
+                        server,
+                        login_int,
+                        password,
+                        int(since_unix),
+                        float(baseline_balance or 0.0),
+                    )
+                else:
+                    res = mt5_engine.inspect_live_account(server, login_int, password)
                 self._send_json(200, res)
 
             except ValueError:
@@ -143,6 +154,62 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
                     "success": False,
                     "error": str(e)
                 })
+        elif url.path == '/api/ownership-challenge':
+            if not self._is_authorized():
+                return
+
+            try:
+                body = self._read_json_body()
+                server = str(body.get('server', '')).strip()
+                login_str = str(body.get('login', '')).strip()
+                password = str(body.get('password', '')).strip()
+
+                if not server or not login_str or not password:
+                    self._send_json(400, {
+                        "success": False,
+                        "error": "Missing required fields: server, login, or password."
+                    })
+                    return
+
+                res = mt5_engine.create_ownership_challenge(server, int(login_str), password)
+                self._send_json(200 if res.get('success') else 400, res)
+            except ValueError:
+                self._send_json(400, {"success": False, "error": "MT5 Login ID must be numeric."})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
+        elif url.path == '/api/ownership-verify':
+            if not self._is_authorized():
+                return
+
+            try:
+                body = self._read_json_body()
+                server = str(body.get('server', '')).strip()
+                login_str = str(body.get('login', '')).strip()
+                password = str(body.get('password', '')).strip()
+                symbol = str(body.get('symbol', '')).strip()
+                target_price = body.get('targetPrice')
+                broker_challenge_time = body.get('brokerChallengeTime')
+
+                if not server or not login_str or not password or not symbol or target_price is None or broker_challenge_time is None:
+                    self._send_json(400, {
+                        "success": False,
+                        "error": "Missing ownership challenge verification parameters."
+                    })
+                    return
+
+                res = mt5_engine.verify_ownership_challenge(
+                    server,
+                    int(login_str),
+                    password,
+                    symbol,
+                    float(target_price),
+                    int(broker_challenge_time),
+                )
+                self._send_json(200 if res.get('success') else 400, res)
+            except ValueError:
+                self._send_json(400, {"success": False, "error": "Invalid numeric verification parameter."})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
         elif url.path == '/api/close-position':
             if not self._is_authorized():
                 return

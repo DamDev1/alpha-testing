@@ -7,6 +7,10 @@ import PayoutRequest from '@/models/PayoutRequest';
 import PlatformSettings, { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { dispatchNotification } from '@/lib/notifications';
+import {
+  formatStrategyDto,
+  promoteOverdueVerifiedStrategies,
+} from '@/lib/strategyVerification';
 
 function requireAdmin(req: NextRequest) {
   const cookieToken = req.cookies.get('token')?.value;
@@ -30,6 +34,7 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
+    await promoteOverdueVerifiedStrategies();
 
     const [usersDocs, payoutDocs, subsDocs, strategiesDocs, settings] = await Promise.all([
       User.find({ role: { $in: ['COPIER', 'TRADER'] } })
@@ -94,33 +99,7 @@ export async function GET(req: NextRequest) {
       flutterwaveRef: s.flutterwaveRef,
     }));
 
-    const strategies = strategiesDocs.map((s) => ({
-      id: String(s._id),
-      userId: String(s.userId),
-      traderName: s.traderName,
-      strategyTitle: s.strategyTitle,
-      description: s.description,
-      mt5Server: s.mt5Server,
-      mt5Login: s.mt5Login,
-      monthlyPrice: s.monthlyPrice,
-      payoutBank: s.payoutBank,
-      payoutAccount: s.payoutAccount,
-      verifiedStatus: s.verifiedStatus,
-      rejectionReason: s.rejectionReason,
-      isPublic: s.isPublic ?? s.verifiedStatus === 'VERIFIED',
-      isFeatured: Boolean(s.isFeatured),
-      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : new Date().toISOString(),
-      initialBalance: s.initialBalance || s.balance || 0,
-      balance: s.balance || 0,
-      equity: s.equity || 0,
-      gainPercent: s.gainPercent || 0,
-      drawdownPercent: s.drawdownPercent || 0,
-      winRatePercent: s.winRatePercent || 0,
-      totalTrades: s.totalTrades || 0,
-      subscribersCount: s.subscribersCount || 0,
-      auditScorecard: s.auditScorecard || undefined,
-      lastTrade: s.lastTrade || null,
-    }));
+    const strategies = strategiesDocs.map((s) => formatStrategyDto(s, true));
 
     return NextResponse.json({
       users,
@@ -249,7 +228,18 @@ export async function POST(req: NextRequest) {
         80,
         Math.max(5, Number(body.maxAllowedDrawdownPercent ?? 30))
       );
-      const minTrades90Days = Math.min(500, Math.max(1, Number(body.minTrades90Days ?? 20)));
+      const minProbationTrades = Math.min(
+        100,
+        Math.max(1, Number(body.minProbationTrades ?? body.minTrades90Days ?? 3))
+      );
+      const minProbationGainPercent = Math.min(
+        500,
+        Math.max(1, Number(body.minProbationGainPercent ?? 10))
+      );
+      const autoApproveAfterHours = Math.min(
+        168,
+        Math.max(1, Number(body.autoApproveAfterHours ?? 24))
+      );
 
       const updated = await PlatformSettings.findOneAndUpdate(
         { key: 'GLOBAL' },
@@ -258,7 +248,10 @@ export async function POST(req: NextRequest) {
           platformFeePercent,
           maxCopiersPerTrader,
           maxAllowedDrawdownPercent,
-          minTrades90Days,
+          minProbationTrades,
+          minProbationGainPercent,
+          autoApproveAfterHours,
+          minTrades90Days: minProbationTrades,
         },
         { upsert: true, new: true }
       );
@@ -269,7 +262,10 @@ export async function POST(req: NextRequest) {
           platformFeePercent: updated.platformFeePercent,
           maxCopiersPerTrader: updated.maxCopiersPerTrader,
           maxAllowedDrawdownPercent: updated.maxAllowedDrawdownPercent,
-          minTrades90Days: updated.minTrades90Days,
+          minProbationTrades: updated.minProbationTrades,
+          minProbationGainPercent: updated.minProbationGainPercent,
+          autoApproveAfterHours: updated.autoApproveAfterHours,
+          minTrades90Days: updated.minProbationTrades,
         },
         message: 'Global platform rules updated and saved to MongoDB.',
       });

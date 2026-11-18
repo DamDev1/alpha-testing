@@ -111,7 +111,7 @@ export default function AdminTradersPage() {
                 Real Traders (Pending &amp; Approved)
               </h1>
               <p className="text-xs text-alpha-navy/70 mt-1">
-                Review 90-day MT5 Investor Password audits waiting for approval, and manage approved traders on Browse Traders.
+                Review Real MT5 accounts in ownership verification or live probation, and manage approved traders on Marketplace.
               </p>
             </div>
             <Button
@@ -134,7 +134,7 @@ export default function AdminTradersPage() {
                   <span>Pending Traders Waiting for Approval ({pending.length})</span>
                 </h2>
                 <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                  Unlisted from public Marketplace until you review their 90-day MT5 track record and click Approve.
+                  Unlisted from Marketplace until approved (or auto-published 24h after passing live probation).
                 </p>
               </div>
             </div>
@@ -143,7 +143,7 @@ export default function AdminTradersPage() {
               <div className="text-center py-10 text-xs text-alpha-navy/70 space-y-1">
                 <CheckCircle2 className="w-7 h-7 text-alpha-navy mx-auto mb-2 opacity-60" />
                 <p className="font-semibold text-alpha-black">No pending traders waiting for approval</p>
-                <p>When a Real Trader connects their MT5 Investor Password, their 90-day audit scorecard appears here.</p>
+                <p>When a Real Trader connects a live MT5 account, their ownership &amp; live probation status appears here.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -153,10 +153,17 @@ export default function AdminTradersPage() {
                     scorecard?.isLiveAccount ??
                     (!strat.mt5Server.toLowerCase().includes('demo') &&
                       !strat.mt5Server.toLowerCase().includes('contest'));
-                  const trades90d = scorecard?.trades90d ?? strat.totalTrades ?? 0;
-                  const dd90d = scorecard?.maxDrawdownPercent ?? strat.drawdownPercent ?? 0;
-                  const winRate = scorecard?.winRatePercent ?? strat.winRatePercent ?? 0;
+                  const tradesLive = strat.probationTradesCount ?? strat.totalTrades ?? 0;
+                  const ddLive = strat.drawdownPercent ?? scorecard?.maxDrawdownPercent ?? 0;
+                  const gainLive = strat.probationGainPercent ?? strat.gainPercent ?? 0;
+                  const winRate = strat.winRatePercent ?? scorecard?.winRatePercent ?? 0;
                   const flags = scorecard?.flags || [];
+                  const probStage =
+                    strat.probationStatus === 'PASSED_WAITING_ADMIN'
+                      ? 'PASSED PROBATION (AUTO-PUBLISH PENDING)'
+                      : strat.probationStatus === 'MONITORING'
+                      ? 'LIVE PROBATION MONITORING'
+                      : 'PHONE OWNERSHIP PENDING';
 
                   return (
                     <div
@@ -169,8 +176,8 @@ export default function AdminTradersPage() {
                             <h3 className="font-bold text-base text-alpha-black">
                               {strat.traderName} &mdash; {strat.strategyTitle}
                             </h3>
-                            <Badge variant="warning" size="xs">
-                              WAITING FOR APPROVAL
+                            <Badge variant={strat.probationStatus === 'PASSED_WAITING_ADMIN' ? 'profit' : 'warning'} size="xs">
+                              {probStage}
                             </Badge>
                           </div>
                           <p className="text-alpha-navy/70 mt-1 font-mono-nums flex items-center gap-2 flex-wrap">
@@ -182,6 +189,12 @@ export default function AdminTradersPage() {
                             <span>Fee: ${strat.monthlyPrice}/mo</span>
                             <span>&bull;</span>
                             <span>Bank: {strat.payoutBank} ({strat.payoutAccount})</span>
+                            {strat.autoApproveAt && (
+                              <>
+                                <span>&bull;</span>
+                                <span>Auto-publishes: {new Date(strat.autoApproveAt).toLocaleString()}</span>
+                              </>
+                            )}
                           </p>
                         </div>
 
@@ -200,7 +213,7 @@ export default function AdminTradersPage() {
                             Connected With
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            ${(strat.initialBalance ?? strat.balance ?? 0).toLocaleString()}
+                            ${(strat.probationBaselineBalance ?? strat.initialBalance ?? strat.balance ?? 0).toLocaleString()}
                           </span>
                         </div>
 
@@ -215,19 +228,19 @@ export default function AdminTradersPage() {
 
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Server Check
+                            Ownership &amp; Server
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {isLive ? 'PASS (LIVE)' : 'FAIL (DEMO)'}
+                            {isLive ? (strat.ownershipVerified ? 'OWNERSHIP OK' : 'WAIT PHONE CHECK') : 'FAIL (DEMO)'}
                           </span>
                         </div>
 
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            90-Day Trades
+                            Probation Trades
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {trades90d} Trades
+                            {tradesLive} Trades
                           </span>
                         </div>
 
@@ -236,7 +249,7 @@ export default function AdminTradersPage() {
                             Max Drawdown
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {dd90d.toFixed(1)}%
+                            {ddLive.toFixed(1)}%
                           </span>
                         </div>
 
@@ -245,7 +258,7 @@ export default function AdminTradersPage() {
                             Win Rate &amp; Gain
                           </span>
                           <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
-                            {winRate.toFixed(0)}% (+{(strat.gainPercent || 0).toFixed(1)}%)
+                            {winRate.toFixed(0)}% ({gainLive >= 0 ? `+${gainLive.toFixed(1)}` : gainLive.toFixed(1)}%)
                           </span>
                         </div>
                       </div>
@@ -328,7 +341,7 @@ export default function AdminTradersPage() {
                       <th className="pb-2.5">MT5 Server</th>
                       <th className="pb-2.5">Connected With</th>
                       <th className="pb-2.5">Current Balance</th>
-                      <th className="pb-2.5">90D Gain</th>
+                      <th className="pb-2.5">Live Return</th>
                       <th className="pb-2.5">Drawdown</th>
                       <th className="pb-2.5">Copiers</th>
                       <th className="pb-2.5 text-right">Actions</th>

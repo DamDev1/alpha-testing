@@ -5,6 +5,8 @@ import { AuditScorecard, ClosedTrade } from '@/types';
 export interface MT5VerificationResult {
   success: boolean;
   error?: string;
+  isDemo?: boolean;
+  isLiveAccount?: boolean;
   brokerServer?: string;
   login?: number;
   currency?: string;
@@ -16,6 +18,8 @@ export interface MT5VerificationResult {
   gainPercent?: number;
   drawdownPercent?: number;
   totalTrades?: number;
+  closedTradesCount?: number;
+  netProfit?: number;
   winsCount?: number;
   lossesCount?: number;
   lastTrade?: ClosedTrade;
@@ -23,45 +27,97 @@ export interface MT5VerificationResult {
   auditScorecard?: AuditScorecard;
 }
 
+export interface MT5OwnershipChallengeResult {
+  success: boolean;
+  error?: string;
+  isDemo?: boolean;
+  marketClosed?: boolean;
+  symbol?: string;
+  orderType?: 'BUY_LIMIT';
+  volume?: number;
+  targetPrice?: number;
+  digits?: number;
+  otpDigits?: string;
+  currentBid?: number;
+  brokerChallengeTime?: number;
+}
+
+export interface MT5OwnershipVerifyResult {
+  success: boolean;
+  verified?: boolean;
+  error?: string;
+  isDemo?: boolean;
+  orderTicket?: number;
+  balance?: number;
+  equity?: number;
+  brokerServer?: string;
+  login?: number;
+  brokerNow?: number;
+}
+
+async function callWorkerPost<T>(
+  endpointPath: string,
+  payload: Record<string, unknown>,
+  timeoutMs: number = 14000
+): Promise<{ ok: boolean; status: number; data: T | null; networkError?: string }> {
+  const workerUrl = (process.env.MT5_WORKER_URL || 'http://127.0.0.1:8009').replace(/\/$/, '');
+  const workerKey = process.env.WORKER_API_KEY;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${workerUrl}${endpointPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    const data = (await res.json().catch(() => null)) as T | null;
+    return { ok: res.ok, status: res.status, data };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      networkError: err instanceof Error ? err.message : 'Unable to reach MT5 Worker',
+    };
+  }
+}
+
 /**
- * Attempts real live connection to an MT5 broker via Python MetaTrader5 package
- * or via the dedicated MT5 VPS Worker if MT5_WORKER_URL is configured.
+ * Attempts real live connection to an MT5 broker via the MT5 VPS Worker
+ * or local Python runner fallback. Rejects Demo/Contest accounts immediately.
  */
 export async function verifyRealMT5Credentials(
   server: string,
   login: string,
-  password: string
+  password: string,
+  options?: { sinceUnix?: number; baselineBalance?: number }
 ): Promise<MT5VerificationResult> {
   const workerUrl = process.env.MT5_WORKER_URL;
-  const workerKey = process.env.WORKER_API_KEY;
+  const payload: Record<string, unknown> = {
+    server: server.trim(),
+    login: String(login).trim(),
+    password: String(password).trim(),
+    ...(options?.sinceUnix !== undefined ? { sinceUnix: options.sinceUnix } : {}),
+    ...(options?.baselineBalance !== undefined ? { baselineBalance: options.baselineBalance } : {}),
+  };
 
-  // 1. If running with a remote MT5 VPS Worker (e.g. deployed on Vercel), call the worker API
+  // 1. Try MT5 Worker HTTP API first if configured (or default local worker)
   if (workerUrl && workerUrl.trim().length > 0) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 14000);
-      const res = await fetch(`${workerUrl.replace(/\/$/, '')}/api/verify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
-        },
-        body: JSON.stringify({
-          server: server.trim(),
-          login: String(login).trim(),
-          password: String(password).trim(),
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const data = await res.json();
-        return data;
-      }
-    } catch (err: unknown) {
-      console.warn('Remote MT5 Worker verification call failed, falling back to local runner if available:', err);
+    const res = await callWorkerPost<MT5VerificationResult>('/api/verify', payload, 14000);
+    if (res.ok && res.data) {
+      return res.data;
     }
+    if (res.data?.error) {
+      return res.data;
+    }
+    console.warn('Remote MT5 Worker verification call failed, falling back to local runner if available:', res.networkError);
   }
 
   // 2. Local Python runner fallback (for local Windows development)
@@ -97,6 +153,72 @@ export async function verifyRealMT5Credentials(
   });
 }
 
+/**
+ * Generates a phone-friendly Buy Limit pending order price challenge for MT5 ownership verification.
+ */
+export async function requestMT5OwnershipChallenge(params: {
+  server: string;
+  login: string;
+  password: string;
+}): Promise<MT5OwnershipChallengeResult> {
+  const res = await callWorkerPost<MT5OwnershipChallengeResult>(
+    '/api/ownership-challenge',
+    {
+      server: params.server.trim(),
+      login: String(params.login).trim(),
+      password: String(params.password).trim(),
+    },
+    15000
+  );
+
+  if (res.data) {
+    return {
+      ...res.data,
+      success: Boolean(res.ok && res.data.success),
+    };
+  }
+  return {
+    success: false,
+    error: `MT5 Worker unreachable (${res.networkError || `HTTP ${res.status}`}). Ensure worker/server.py is running.`,
+  };
+}
+
+/**
+ * Verifies via investor credentials that the trader placed the Buy Limit challenge order in MT5.
+ */
+export async function verifyMT5OwnershipChallenge(params: {
+  server: string;
+  login: string;
+  password: string;
+  symbol: string;
+  targetPrice: number;
+  brokerChallengeTime: number;
+}): Promise<MT5OwnershipVerifyResult> {
+  const res = await callWorkerPost<MT5OwnershipVerifyResult>(
+    '/api/ownership-verify',
+    {
+      server: params.server.trim(),
+      login: String(params.login).trim(),
+      password: String(params.password).trim(),
+      symbol: params.symbol.trim(),
+      targetPrice: params.targetPrice,
+      brokerChallengeTime: params.brokerChallengeTime,
+    },
+    15000
+  );
+
+  if (res.data) {
+    return {
+      ...res.data,
+      success: Boolean(res.ok && res.data.success),
+    };
+  }
+  return {
+    success: false,
+    error: `MT5 Worker unreachable (${res.networkError || `HTTP ${res.status}`}). Ensure worker/server.py is running.`,
+  };
+}
+
 export interface MT5ClosedPosition {
   ticket: number;
   symbol: string;
@@ -122,44 +244,32 @@ export async function closeRealMT5Positions(params: {
   ticket?: number;
   closeAll?: boolean;
 }): Promise<MT5CloseResult> {
-  const workerUrl = (process.env.MT5_WORKER_URL || 'http://127.0.0.1:8009').replace(/\/$/, '');
-  const workerKey = process.env.WORKER_API_KEY;
+  const res = await callWorkerPost<MT5CloseResult>(
+    '/api/close-position',
+    {
+      server: params.server.trim(),
+      login: String(params.login).trim(),
+      password: String(params.password).trim(),
+      ...(params.ticket !== undefined ? { ticket: Number(params.ticket) } : {}),
+      closeAll: Boolean(params.closeAll),
+    },
+    20000
+  );
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
-    const res = await fetch(`${workerUrl}/api/close-position`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
-      },
-      body: JSON.stringify({
-        server: params.server.trim(),
-        login: String(params.login).trim(),
-        password: String(params.password).trim(),
-        ...(params.ticket !== undefined ? { ticket: Number(params.ticket) } : {}),
-        closeAll: Boolean(params.closeAll),
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-
-    const data = await res.json().catch(() => ({}));
+  if (res.data) {
     return {
-      success: Boolean(res.ok && data.success),
-      error: data.error || (!res.ok ? `Worker HTTP ${res.status}` : undefined),
-      message: data.message,
-      closed: Array.isArray(data.closed) ? data.closed : [],
-      failed: Array.isArray(data.failed) ? data.failed : [],
-    };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Unable to reach MT5 Worker';
-    return {
-      success: false,
-      error: `MT5 Worker unreachable (${msg}). Ensure the worker is running to close live trades.`,
-      closed: [],
-      failed: [],
+      success: Boolean(res.ok && res.data.success),
+      error: res.data.error || (!res.ok ? `Worker HTTP ${res.status}` : undefined),
+      message: res.data.message,
+      closed: Array.isArray(res.data.closed) ? res.data.closed : [],
+      failed: Array.isArray(res.data.failed) ? res.data.failed : [],
     };
   }
+
+  return {
+    success: false,
+    error: `MT5 Worker unreachable (${res.networkError || `HTTP ${res.status}`}). Ensure the worker is running to close live trades.`,
+    closed: [],
+    failed: [],
+  };
 }

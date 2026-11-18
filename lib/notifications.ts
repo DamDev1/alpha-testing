@@ -85,7 +85,7 @@ export async function dispatchNotification(payload: NotificationPayload): Promis
               <h2 style="color: #00f576; margin-top: 0;">${payload.title}</h2>
               <p style="font-size: 14px; line-height: 1.6; color: #cbd5e1;">${payload.message}</p>
               <hr style="border: none; border-top: 1px solid #1e293b; margin: 20px 0;" />
-              <p style="font-size: 11px; color: #64748b;">AlphaSync Automated MT5 Copy Trading &bull; 90-Day Verified Track Records &bull; 30-Day Win-Guarantee Escrow</p>
+              <p style="font-size: 11px; color: #64748b;">AlphaSync Automated MT5 Copy Trading &bull; Live Verified Traders &bull; 30-Day Win-Guarantee Escrow</p>
             </div>
           `,
         }),

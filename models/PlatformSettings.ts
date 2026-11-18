@@ -6,6 +6,9 @@ export interface IPlatformSettings extends Document {
   platformFeePercent: number;
   maxCopiersPerTrader: number;
   maxAllowedDrawdownPercent: number;
+  minProbationTrades: number;
+  minProbationGainPercent: number;
+  autoApproveAfterHours: number;
   minTrades90Days: number;
   usdToNgnRate: number;
   updatedAt: Date;
@@ -17,7 +20,10 @@ const PlatformSettingsSchema = new Schema<IPlatformSettings>(
     platformFeePercent: { type: Number, default: 10, min: 0, max: 50 },
     maxCopiersPerTrader: { type: Number, default: 5, min: 1, max: 100 },
     maxAllowedDrawdownPercent: { type: Number, default: 30, min: 5, max: 80 },
-    minTrades90Days: { type: Number, default: 20, min: 1, max: 500 },
+    minProbationTrades: { type: Number, default: 3, min: 1, max: 100 },
+    minProbationGainPercent: { type: Number, default: 10, min: 1, max: 500 },
+    autoApproveAfterHours: { type: Number, default: 24, min: 1, max: 168 },
+    minTrades90Days: { type: Number, default: 3, min: 1, max: 500 },
     usdToNgnRate: { type: Number, default: 1600, min: 100 },
   },
   { timestamps: true }
@@ -36,7 +42,10 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
         platformFeePercent: 10,
         maxCopiersPerTrader: 5,
         maxAllowedDrawdownPercent: 30,
-        minTrades90Days: 20,
+        minProbationTrades: 3,
+        minProbationGainPercent: 10,
+        autoApproveAfterHours: 24,
+        minTrades90Days: 3,
         usdToNgnRate: 1600,
       });
     }
@@ -44,7 +53,10 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       platformFeePercent: doc.platformFeePercent,
       maxCopiersPerTrader: doc.maxCopiersPerTrader,
       maxAllowedDrawdownPercent: doc.maxAllowedDrawdownPercent,
-      minTrades90Days: doc.minTrades90Days,
+      minProbationTrades: doc.minProbationTrades ?? 3,
+      minProbationGainPercent: doc.minProbationGainPercent ?? 10,
+      autoApproveAfterHours: doc.autoApproveAfterHours ?? 24,
+      minTrades90Days: doc.minProbationTrades ?? doc.minTrades90Days ?? 3,
       usdToNgnRate: doc.usdToNgnRate || 1600,
     };
   } catch {
@@ -52,7 +64,10 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       platformFeePercent: 10,
       maxCopiersPerTrader: 5,
       maxAllowedDrawdownPercent: 30,
-      minTrades90Days: 20,
+      minProbationTrades: 3,
+      minProbationGainPercent: 10,
+      autoApproveAfterHours: 24,
+      minTrades90Days: 3,
       usdToNgnRate: 1600,
     };
   }

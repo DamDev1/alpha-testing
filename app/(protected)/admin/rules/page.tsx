@@ -22,7 +22,9 @@ export default function AdminPlatformRulesPage() {
     platformFeePercent: 10,
     maxCopiersPerTrader: 5,
     maxAllowedDrawdownPercent: 30,
-    minTrades90Days: 20,
+    minProbationTrades: 3,
+    minProbationGainPercent: 10,
+    autoApproveAfterHours: 24,
   });
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
@@ -122,7 +124,7 @@ export default function AdminPlatformRulesPage() {
               Platform Rules &amp; Risk Thresholds
             </h1>
             <p className="text-xs text-alpha-navy/70 mt-1">
-              Configure global fee percentages, copier quotas, and 90-day MT5 trader audit thresholds.
+              Configure fee percentages, copier quotas, and live MT5 probation requirements (auto-publishes after review timeout).
             </p>
           </div>
 
@@ -199,14 +201,44 @@ export default function AdminPlatformRulesPage() {
                   />
 
                   <Input
-                    label="Min Closed Trades Required (90-Day Audit)"
+                    label="Min Closed Trades Required (Live Probation)"
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={String(settings.minProbationTrades ?? 3)}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, minProbationTrades: Number(e.target.value) }))
+                    }
+                  />
+
+                  <Input
+                    label="Min Profit Target During Probation (%)"
                     type="number"
                     min="1"
                     max="500"
                     required
-                    value={String(settings.minTrades90Days)}
+                    value={String(settings.minProbationGainPercent ?? 10)}
                     onChange={(e) =>
-                      setSettings((s) => ({ ...s, minTrades90Days: Number(e.target.value) }))
+                      setSettings((s) => ({
+                        ...s,
+                        minProbationGainPercent: Number(e.target.value),
+                      }))
+                    }
+                  />
+
+                  <Input
+                    label="Auto-Publish If Admin Doesn't Review (Hours)"
+                    type="number"
+                    min="1"
+                    max="168"
+                    required
+                    value={String(settings.autoApproveAfterHours ?? 24)}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        autoApproveAfterHours: Number(e.target.value),
+                      }))
                     }
                   />
                 </div>

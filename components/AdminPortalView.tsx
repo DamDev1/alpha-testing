@@ -37,7 +37,9 @@ export default function AdminPortalView() {
     platformFeePercent: 10,
     maxCopiersPerTrader: 5,
     maxAllowedDrawdownPercent: 30,
-    minTrades90Days: 20,
+    minProbationTrades: 3,
+    minProbationGainPercent: 10,
+    autoApproveAfterHours: 24,
   });
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
