@@ -143,8 +143,8 @@ export default function MyStrategyPage() {
         text:
           data.message ||
           (action === 'VERIFY'
-            ? 'Ownership confirmed! Live probation tracking has started.'
-            : 'Phone verification code generated.'),
+            ? 'Account ownership verified! Live performance tracking has started.'
+            : 'MT5 ownership verification price generated.'),
       });
     } catch (err: unknown) {
       setStatusMsg({
@@ -168,7 +168,7 @@ export default function MyStrategyPage() {
       await refreshData();
       setStatusMsg({
         type: 'success',
-        text: 'Live MT5 probation metrics refreshed.',
+        text: 'Live MT5 verification metrics refreshed.',
       });
     } catch (err: unknown) {
       setStatusMsg({
@@ -201,11 +201,6 @@ export default function MyStrategyPage() {
   const netProfitUsd = myStrategy?.probationNetProfit ?? 0;
   const ddPct = myStrategy?.drawdownPercent ?? 0;
   const challenge = myStrategy?.ownershipChallenge;
-
-  const isLiveServer = myStrategy?.mt5Server
-    ? !myStrategy.mt5Server.toLowerCase().includes('demo') &&
-      !myStrategy.mt5Server.toLowerCase().includes('contest')
-    : true;
 
   return (
     <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
@@ -255,10 +250,10 @@ export default function MyStrategyPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-                  Master Strategy (1 Account Per Trader)
+                  Master Strategy
                 </h1>
                 <p className="text-xs text-theme-muted mt-0.5">
-                  Connect any Real MT5 account ($5+ balance; Demo rejected instantly), confirm phone ownership in 15 seconds, and complete live probation (&gt;{rules.minProbationGainPercent}% profit across {rules.minProbationTrades}+ trades) to go live.
+                  Connect your live MT5 account using your read-only Investor Password, confirm account ownership, and complete live verification to get listed on the Marketplace.
                 </p>
               </div>
             </div>
@@ -278,15 +273,15 @@ export default function MyStrategyPage() {
                 </Badge>
               ) : myStrategy && !ownershipVerified ? (
                 <Badge variant="warning" icon={<Smartphone className="w-3.5 h-3.5" />}>
-                  Step 2: Phone Verification
+                  Step 2: Verify Ownership
                 </Badge>
               ) : myStrategy && probationStatus === 'PASSED_WAITING_ADMIN' ? (
                 <Badge variant="cyan" icon={<Clock className="w-3.5 h-3.5" />}>
-                  Waiting Admin ({rules.autoApproveAfterHours}h Auto-Live)
+                  Final Verification Review
                 </Badge>
               ) : myStrategy ? (
                 <Badge variant="warning" icon={<Clock className="w-3.5 h-3.5" />}>
-                  Step 3: Live Probation
+                  Step 3: Live Performance Check
                 </Badge>
               ) : (
                 <Badge variant="cyan" icon={<Lock className="w-3.5 h-3.5" />}>
@@ -296,7 +291,7 @@ export default function MyStrategyPage() {
             </div>
           </Card>
 
-          {/* ── 3-STEP VERIFICATION & PROBATION TRACKER ── */}
+          {/* ── 3-STEP VERIFICATION TRACKER ── */}
           {myStrategy && (
             <Card className="space-y-4 border border-theme-subtle">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
@@ -313,10 +308,10 @@ export default function MyStrategyPage() {
                       : status === 'REJECTED'
                       ? `Verification Declined: ${myStrategy.rejectionReason || 'Did not pass live verification requirements.'}`
                       : !ownershipVerified
-                      ? 'Step 2: Prove you own this Real MT5 account using the 15-second pending order check below.'
+                      ? 'Step 2: Confirm you control this MT5 account using the quick pending order check below.'
                       : probationStatus === 'PASSED_WAITING_ADMIN'
-                      ? `Target achieved! Waiting for Admin approval — automatically publishes at ${myStrategy.autoApproveAt ? new Date(myStrategy.autoApproveAt).toLocaleString() : `within ${rules.autoApproveAfterHours}h`}.`
-                      : `Step 3: Trade normally on your MT5. Reach >${rules.minProbationGainPercent}% profit across at least ${rules.minProbationTrades} closed trades from your $${baselineBal.toFixed(2)} starting balance to unlock Marketplace.`}
+                      ? 'Verification milestone reached! Your profile is in final review and will be listed on the Marketplace shortly.'
+                      : `Step 3: Trade normally on your MT5 account. Reach >${rules.minProbationGainPercent}% return across at least ${rules.minProbationTrades} closed trades from your $${baselineBal.toFixed(2)} starting balance to complete verification.`}
                   </p>
                 </div>
 
@@ -334,13 +329,13 @@ export default function MyStrategyPage() {
                 )}
               </div>
 
-              {/* ── STEP 2: PHONE OWNERSHIP CHALLENGE BOX ── */}
+              {/* ── STEP 2: MT5 OWNERSHIP CHALLENGE BOX ── */}
               {!ownershipVerified && status !== 'VERIFIED' && (
                 <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-bold text-theme-primary">
                       <Smartphone className="w-4 h-4 text-warning" />
-                      <span>15-Second MT5 Phone Ownership Check</span>
+                      <span>Quick MT5 Ownership Check</span>
                     </div>
                     <Button
                       type="button"
@@ -357,7 +352,7 @@ export default function MyStrategyPage() {
                   {challenge ? (
                     <>
                       <p className="text-theme-secondary">
-                        Open MT5 on your phone (or desktop) and place this harmless pending order <strong>(it sits safely ~5% below market and will not fill)</strong>, then tap <strong>Verify Ownership Now</strong> and delete it from MT5:
+                        Open MT5 on mobile or desktop and place a pending Buy Limit order with the details below <strong>(placed ~5% below market so it does not execute)</strong>. Tap <strong>Verify Ownership Now</strong>, then delete the pending order in MT5:
                       </p>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono-nums">
@@ -417,7 +412,7 @@ export default function MyStrategyPage() {
                     1. Broker &amp; Ownership
                   </span>
                   <span className={`text-sm font-black block mt-1 ${ownershipVerified ? 'text-profit' : 'text-warning'}`}>
-                    {ownershipVerified ? (isLiveServer ? 'VERIFIED REAL' : 'VERIFIED (DEMO TEST)') : 'PHONE CHECK PENDING'}
+                    {ownershipVerified ? 'OWNERSHIP VERIFIED' : 'OWNERSHIP PENDING'}
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
                     Starting Bal: ${baselineBal.toFixed(2)}
@@ -533,15 +528,15 @@ export default function MyStrategyPage() {
                     <span>Real MT5 Account (Read-Only Investor Credentials Only)</span>
                   </h2>
                   <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
-                    Demo Rejected Instantly
+                    100% Read-Only
                   </Badge>
                 </div>
 
                 <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
                   <span>
-                    <strong>Any real balance ($5+) is welcome.</strong> Enter your{' '}
-                    <strong>MT5 Investor (Read-Only) Password</strong> so AlphaSync can confirm your live broker server, verify ownership via pending order, and mirror your live trades to subscribers.
+                    <strong>We never ask for your Master Trading Password.</strong> Enter your{' '}
+                    <strong>MT5 Investor (Read-Only) Password</strong> so AlphaSync can connect to your live broker server, verify account ownership, and mirror your trades to subscribers.
                   </span>
                 </div>
 

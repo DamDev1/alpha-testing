@@ -184,7 +184,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                 ? 'Auto-Paused (Drawdown > 30%)'
                 : trader.verifiedStatus === 'REJECTED'
                 ? 'Unlisted (Verification Declined)'
-                : 'Unlisted (Pending Live Probation)'}
+                : 'Unlisted (Account Under Verification)'}
             </Badge>
           </div>
 

@@ -107,7 +107,7 @@ async function handleAdminAction(
           : {
               rejectionReason:
                 rejectionReason ||
-                'Did not meet live MT5 verification criteria (Real account ownership + live probation performance + <= 30% max drawdown).',
+                'Did not meet live MT5 verification criteria (live account ownership, performance verification, and <= 30% max drawdown).',
             }),
       },
       { new: true }

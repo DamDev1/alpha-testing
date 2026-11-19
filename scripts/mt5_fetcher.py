@@ -93,7 +93,7 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
             return {
                 "success": False,
                 "isDemo": True,
-                "error": f"Demo or contest accounts are rejected immediately ({account_info.server}). Please connect a Real/Live MT5 account."
+                "error": f"Only live MT5 broker accounts are supported ({account_info.server} is a demo/contest server). Please connect a live MT5 account."
             }
 
         current_balance = round(float(account_info.balance), 2)

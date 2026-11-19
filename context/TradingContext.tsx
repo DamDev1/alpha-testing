@@ -441,7 +441,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       type: resData?.strategy?.verifiedStatus === 'PAUSED' ? 'error' : 'success',
       message:
         resData?.message ||
-        `Real MT5 account connected! Complete the 15-second phone ownership check and live probation to go live on the Marketplace.`,
+        `Live MT5 account connected! Complete account ownership verification and live performance tracking to list on the Marketplace.`,
     });
   };
 
@@ -478,7 +478,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
   const rejectStrategy = async (strategyId: string, rejectionReason?: string) => {
     const reason =
       rejectionReason ||
-      'Did not meet live MT5 verification criteria (Real account ownership + live probation + <= 30% max drawdown).';
+      'Did not meet live MT5 verification criteria (live account ownership, performance check, and <= 30% max drawdown).';
     try {
       await fetch(`/api/admin/strategies/${strategyId}`, {
         method: 'PATCH',

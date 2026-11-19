@@ -174,22 +174,22 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
 
   const checklist = [
     {
-      label: 'Connect real MT5 investor credentials (demo accounts rejected)',
+      label: 'Connect live MT5 read-only investor credentials',
       done: Boolean(myStrategy?.mt5Login && myStrategy?.mt5Server),
     },
     {
-      label: 'Verify account ownership (15s Buy Limit pending order check)',
+      label: 'Confirm MT5 account ownership',
       done: Boolean(myStrategy?.ownershipVerified),
     },
     {
-      label: 'Pass live probation (>10% profit & min closed trades, <=30% DD)',
+      label: 'Complete live performance verification',
       done:
         myStrategy?.probationStatus === 'PASSED_WAITING_ADMIN' ||
         myStrategy?.probationStatus === 'VERIFIED' ||
         status === 'VERIFIED',
     },
     {
-      label: 'Verification & public marketplace listing (auto-live after 24h)',
+      label: 'Verified & published on Marketplace',
       done: status === 'VERIFIED',
     },
   ];

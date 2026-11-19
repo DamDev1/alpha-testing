@@ -86,7 +86,7 @@ export default function AdminLoginPage() {
               Admin Verification Portal
             </h1>
             <p className="text-xs text-theme-muted mt-1">
-              Sign in with your dedicated Admin credentials to review live MT5 ownership &amp; probation progress and verify Real Traders.
+              Sign in with your dedicated Admin credentials to review live MT5 verification progress and approve Real Traders.
             </p>
           </div>
 

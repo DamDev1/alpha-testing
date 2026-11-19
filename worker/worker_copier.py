@@ -537,8 +537,8 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
             _notify_trader_in_db(
                 db,
                 strategy.get('userId'),
-                '🚀 Strategy Auto-Published to Marketplace!',
-                f'Your strategy "{strategy.get("strategyTitle", "Master")}" passed probation and went live automatically after the review window.',
+                '✅ Strategy Verified & Published!',
+                f'Your strategy "{strategy.get("strategyTitle", "Master")}" passed live verification and is now published on the Marketplace.',
                 trader_name,
                 'VERIFICATION_APPROVED',
             )
@@ -668,8 +668,8 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
                                 _notify_trader_in_db(
                                     db,
                                     strategy.get('userId'),
-                                    '🎯 Live Probation Target Reached!',
-                                    f'"{strategy.get("strategyTitle", "Master")}" achieved +{gain_pct:.1f}% across {closed_count} live trades! Waiting for Admin review (auto-publishes in {int(rules["auto_approve_hours"])}h if not reviewed sooner).',
+                                    '🎯 Live Verification Milestone Reached!',
+                                    f'"{strategy.get("strategyTitle", "Master")}" achieved +{gain_pct:.1f}% across {closed_count} live trades and is now in final verification review.',
                                     trader_name,
                                     'TRADE_CLOSE',
                                 )

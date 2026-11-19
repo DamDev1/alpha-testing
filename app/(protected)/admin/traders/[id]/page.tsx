@@ -474,7 +474,7 @@ export default function AdminTraderProfilePage() {
                     {(trader.gainPercent || 0) >= 0 ? `+${(trader.gainPercent || 0).toFixed(1)}%` : `${(trader.gainPercent || 0).toFixed(1)}%`}
                   </span>
                   <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    {trader.ownershipVerified ? 'Ownership verified' : 'Phone check pending'}
+                    {trader.ownershipVerified ? 'Ownership verified' : 'Ownership pending'}
                   </span>
                 </div>
 

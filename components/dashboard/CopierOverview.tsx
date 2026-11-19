@@ -543,7 +543,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
               No verified strategies published yet
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Verified master traders will appear here as soon as they complete live probation.
+              Verified master traders will appear here as soon as their live accounts complete verification.
             </p>
           </div>
         )}

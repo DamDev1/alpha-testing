@@ -124,7 +124,7 @@ export default function AdminPlatformRulesPage() {
               Platform Rules &amp; Risk Thresholds
             </h1>
             <p className="text-xs text-alpha-navy/70 mt-1">
-              Configure fee percentages, copier quotas, and live MT5 probation requirements (auto-publishes after review timeout).
+              Configure fee percentages, copier quotas, and live MT5 verification thresholds (auto-publishes after review timeout).
             </p>
           </div>
 
@@ -201,7 +201,7 @@ export default function AdminPlatformRulesPage() {
                   />
 
                   <Input
-                    label="Min Closed Trades Required (Live Probation)"
+                    label="Min Closed Trades Required (Live Verification)"
                     type="number"
                     min="1"
                     max="100"
@@ -213,7 +213,7 @@ export default function AdminPlatformRulesPage() {
                   />
 
                   <Input
-                    label="Min Profit Target During Probation (%)"
+                    label="Min Return Target (Live Verification %)"
                     type="number"
                     min="1"
                     max="500"
@@ -228,7 +228,7 @@ export default function AdminPlatformRulesPage() {
                   />
 
                   <Input
-                    label="Auto-Publish If Admin Doesn't Review (Hours)"
+                    label="Auto-Publish Review Window (Hours)"
                     type="number"
                     min="1"
                     max="168"

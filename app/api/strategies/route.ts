@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
         normalizedServer.toLowerCase().includes('contest'))
     ) {
       return NextResponse.json(
-        { error: 'Demo or contest MT5 accounts are rejected immediately. Please connect a Real/Live MT5 account.' },
+        { error: 'Only live MT5 broker accounts are supported. Please connect a live MT5 account.' },
         { status: 400 }
       );
     }

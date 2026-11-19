@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             isDemo: true,
-            error: `Demo or contest MT5 accounts are rejected immediately (${canonicalServer}). Please connect a Real/Live MT5 account.`,
+            error: `Only live MT5 broker accounts are supported (${canonicalServer} is a demo/contest server). Please connect a live MT5 account.`,
           },
           { status: 400 }
         );
@@ -333,8 +333,8 @@ export async function POST(req: NextRequest) {
         await dispatchNotification({
           userId: user.userId,
           email: user.email,
-          title: '📱 Real MT5 Connected — Complete Phone Ownership Check',
-          message: `Real account ${resolvedServer} (#${resolvedLogin}) verified as LIVE ($${balance.toFixed(2)}). Complete the 15-second pending order check to start live probation.`,
+          title: '🔐 Live MT5 Connected — Confirm Account Ownership',
+          message: `Your MT5 account ${resolvedServer} (#${resolvedLogin}) is connected ($${balance.toFixed(2)}). Complete the quick MT5 ownership check to begin live verification.`,
           traderName: traderDisplayName,
           type: 'TRADE_CLOSE',
         });
@@ -349,7 +349,7 @@ export async function POST(req: NextRequest) {
           targetStatus === 'PAUSED'
             ? 'Strategy auto-paused: Drawdown exceeded safety limit. Active copiers have been refunded.'
             : !ownershipVerified
-            ? 'Real MT5 account connected! Next, complete the 15-second phone ownership check below.'
+            ? 'Live MT5 account connected! Next, complete the quick MT5 ownership check below.'
             : targetStatus === 'VERIFIED'
             ? 'Verified strategy settings updated successfully.'
             : 'Strategy settings saved.',

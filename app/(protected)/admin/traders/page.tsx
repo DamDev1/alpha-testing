@@ -111,7 +111,7 @@ export default function AdminTradersPage() {
                 Real Traders (Pending &amp; Approved)
               </h1>
               <p className="text-xs text-alpha-navy/70 mt-1">
-                Review Real MT5 accounts in ownership verification or live probation, and manage approved traders on Marketplace.
+                Review MT5 accounts in ownership verification or live verification, and manage approved traders on Marketplace.
               </p>
             </div>
             <Button
@@ -134,7 +134,7 @@ export default function AdminTradersPage() {
                   <span>Pending Traders Waiting for Approval ({pending.length})</span>
                 </h2>
                 <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                  Unlisted from Marketplace until approved (or auto-published 24h after passing live probation).
+                  Unlisted from Marketplace until approved (or auto-published 24h after passing live verification).
                 </p>
               </div>
             </div>
@@ -143,7 +143,7 @@ export default function AdminTradersPage() {
               <div className="text-center py-10 text-xs text-alpha-navy/70 space-y-1">
                 <CheckCircle2 className="w-7 h-7 text-alpha-navy mx-auto mb-2 opacity-60" />
                 <p className="font-semibold text-alpha-black">No pending traders waiting for approval</p>
-                <p>When a Real Trader connects a live MT5 account, their ownership &amp; live probation status appears here.</p>
+                <p>When a Real Trader connects a live MT5 account, their ownership &amp; live verification status appears here.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -160,10 +160,10 @@ export default function AdminTradersPage() {
                   const flags = scorecard?.flags || [];
                   const probStage =
                     strat.probationStatus === 'PASSED_WAITING_ADMIN'
-                      ? 'PASSED PROBATION (AUTO-PUBLISH PENDING)'
+                      ? 'READY FOR APPROVAL (AUTO-PUBLISH PENDING)'
                       : strat.probationStatus === 'MONITORING'
-                      ? 'LIVE PROBATION MONITORING'
-                      : 'PHONE OWNERSHIP PENDING';
+                      ? 'LIVE VERIFICATION TRACKING'
+                      : 'OWNERSHIP PENDING';
 
                   return (
                     <div
@@ -231,13 +231,13 @@ export default function AdminTradersPage() {
                             Ownership &amp; Server
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {isLive ? (strat.ownershipVerified ? 'OWNERSHIP OK' : 'WAIT PHONE CHECK') : 'FAIL (DEMO)'}
+                            {isLive ? (strat.ownershipVerified ? 'OWNERSHIP OK' : 'AWAITING OWNERSHIP') : 'FAIL (DEMO)'}
                           </span>
                         </div>
 
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Probation Trades
+                            Verified Trades
                           </span>
                           <span className="text-sm font-bold text-alpha-black mt-0.5 block">
                             {tradesLive} Trades

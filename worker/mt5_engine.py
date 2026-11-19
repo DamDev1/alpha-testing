@@ -309,7 +309,7 @@ def inspect_live_account(server: str, login: int, password: str):
             return {
                 "success": False,
                 "isDemo": True,
-                "error": f"Demo or contest accounts are rejected immediately ({info.server}). Please connect a Real/Live MT5 account.",
+                "error": f"Only live MT5 broker accounts are supported ({info.server} is a demo/contest server). Please connect a live MT5 account.",
             }
 
         bal = round(float(info.balance), 2)
@@ -396,7 +396,7 @@ def create_ownership_challenge(server: str, login: int, password: str):
             return {
                 "success": False,
                 "isDemo": True,
-                "error": f"Demo or contest accounts are rejected immediately ({info.server}).",
+                "error": f"Only live MT5 broker accounts are supported ({info.server} is a demo/contest server). Please connect a live MT5 account.",
             }
 
         sym_info, tick = _pick_challenge_symbol_locked()
@@ -471,7 +471,7 @@ def verify_ownership_challenge(
             return {
                 "success": False,
                 "isDemo": True,
-                "error": f"Demo or contest accounts are rejected immediately ({info.server}).",
+                "error": f"Only live MT5 broker accounts are supported ({info.server} is a demo/contest server). Please connect a live MT5 account.",
             }
 
         mt5.symbol_select(symbol, True)

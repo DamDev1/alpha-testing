@@ -51,9 +51,9 @@ const traderSteps: StepItem[] = [
   },
   {
     number: '02',
-    title: 'Verify & pass probation',
+    title: 'Verify your live account',
     description:
-      'Confirm phone ownership in 15 seconds and clear live trading probation to unlock your public listing.',
+      'Confirm MT5 account ownership and complete live performance verification to unlock your public listing.',
     Icon: ShieldCheck,
   },
   {

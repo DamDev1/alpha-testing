@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: `Phone verification code generated for ${challenge.symbol}. Place Buy Limit at ${challenge.targetPrice} in MT5, then click Verify Ownership.`,
+        message: `Ownership verification price generated for ${challenge.symbol}. Place a Buy Limit at ${challenge.targetPrice} in MT5, then click Verify Ownership.`,
         challenge: strategy.ownershipChallenge,
         strategy: formatStrategyDto(strategy.toObject(), true),
       });
@@ -187,7 +187,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'MT5 ownership verified! You can delete the pending order in MT5 now. Live probation monitoring has started.',
+      message: 'MT5 ownership verified! You can delete the pending order in MT5 now. Live verification tracking has started.',
       strategy: formatStrategyDto(strategy.toObject(), true),
     });
   } catch (error: unknown) {

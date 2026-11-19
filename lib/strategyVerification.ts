@@ -36,8 +36,8 @@ export async function promoteOverdueVerifiedStrategies(): Promise<number> {
     if (updated.userId) {
       await dispatchNotification({
         userId: String(updated.userId),
-        title: '🚀 Strategy Auto-Published to Marketplace!',
-        message: `Your strategy "${updated.strategyTitle}" completed probation and was automatically published to Marketplace after the Admin review window.`,
+        title: '✅ Strategy Verified & Published!',
+        message: `Your strategy "${updated.strategyTitle}" passed live verification and is now published on the Marketplace.`,
         traderName: updated.traderName,
         type: 'VERIFICATION_APPROVED',
       });
@@ -96,8 +96,8 @@ export async function applyProbationProgress(
     if (strategy.userId) {
       await dispatchNotification({
         userId: String(strategy.userId),
-        title: '🎯 Live Probation Target Reached!',
-        message: `"${strategy.strategyTitle}" hit +${stats.gainPercent.toFixed(1)}% across ${stats.closedTradesCount} trades. Waiting for Admin approval (auto-publishes in ${settings.autoApproveAfterHours}h if not reviewed sooner).`,
+        title: '🎯 Live Verification Milestone Reached!',
+        message: `"${strategy.strategyTitle}" reached +${stats.gainPercent.toFixed(1)}% across ${stats.closedTradesCount} live trades and is now in final verification review.`,
         traderName: strategy.traderName,
         type: 'TRADE_CLOSE',
       });
