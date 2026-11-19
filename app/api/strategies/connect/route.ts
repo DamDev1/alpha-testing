@@ -246,6 +246,23 @@ export async function POST(req: NextRequest) {
     }
 
     let savedStrategy;
+    const traderUserDoc = user?.userId
+      ? await User.findById(user.userId).select('payoutBank payoutAccount').lean()
+      : null;
+    const existingBankValid =
+      existingStrategy?.payoutBank &&
+      !['Pending Bank', 'Default Bank'].includes(existingStrategy.payoutBank)
+        ? existingStrategy.payoutBank
+        : '';
+    const existingAcctValid =
+      existingStrategy?.payoutAccount && existingStrategy.payoutAccount !== '0000000000'
+        ? existingStrategy.payoutAccount
+        : '';
+    const resolvedPayoutBank =
+      payoutBank || traderUserDoc?.payoutBank || existingBankValid || 'Pending Bank';
+    const resolvedPayoutAccount =
+      payoutAccount || traderUserDoc?.payoutAccount || existingAcctValid || '0000000000';
+
     if (existingStrategy) {
       const resetAccountState = !isSameMT5Account;
       existingStrategy.strategyTitle = strategyTitle;
@@ -253,8 +270,8 @@ export async function POST(req: NextRequest) {
       existingStrategy.mt5Server = resolvedServer;
       existingStrategy.mt5Login = resolvedLogin;
       existingStrategy.monthlyPrice = price;
-      existingStrategy.payoutBank = payoutBank || existingStrategy.payoutBank || 'Pending Bank';
-      existingStrategy.payoutAccount = payoutAccount || existingStrategy.payoutAccount || '0000000000';
+      existingStrategy.payoutBank = resolvedPayoutBank;
+      existingStrategy.payoutAccount = resolvedPayoutAccount;
       existingStrategy.verifiedStatus = targetStatus;
       existingStrategy.isPublic = isPublic;
       existingStrategy.balance = balance;
@@ -303,8 +320,8 @@ export async function POST(req: NextRequest) {
         mt5Server: resolvedServer,
         mt5Login: resolvedLogin,
         monthlyPrice: price,
-        payoutBank: payoutBank || 'Pending Bank',
-        payoutAccount: payoutAccount || '0000000000',
+        payoutBank: resolvedPayoutBank,
+        payoutAccount: resolvedPayoutAccount,
         verifiedStatus: 'PENDING_REVIEW',
         isPublic: false,
         isFeatured: false,

@@ -365,23 +365,25 @@ export async function POST(req: NextRequest) {
       }
 
       const traderStrategy = await Strategy.findOne({ userId: user._id }).lean();
-      const bankName = traderStrategy?.payoutBank || body.bankName || 'Linked Bank';
-      const accountNumber = traderStrategy?.payoutAccount || body.accountNumber || 'Pending Account';
+      const rawBank = (user.payoutBank || traderStrategy?.payoutBank || '').trim();
+      const rawAccount = (user.payoutAccount || traderStrategy?.payoutAccount || '').trim();
+      const isPlaceholderBank =
+        !rawBank || ['pending bank', 'default bank'].includes(rawBank.toLowerCase());
+      const isPlaceholderAccount =
+        !rawAccount || ['0000000000', 'pending account'].includes(rawAccount.toLowerCase());
 
-      if (
-        !traderStrategy?.payoutBank ||
-        traderStrategy.payoutBank === 'Pending Bank' ||
-        !traderStrategy?.payoutAccount ||
-        traderStrategy.payoutAccount === '0000000000'
-      ) {
+      if (isPlaceholderBank || isPlaceholderAccount) {
         return NextResponse.json(
           {
             error:
-              'Please configure your Payout Bank Name and Account Number in Strategy Settings before requesting a withdrawal.',
+              'Please configure your Payout Bank Name and Account Number in Account Settings before requesting a withdrawal.',
           },
           { status: 400 }
         );
       }
+
+      const bankName = rawBank;
+      const accountNumber = rawAccount;
 
       const debitedUser = await User.findOneAndUpdate(
         { _id: user._id, walletBalance: { $gte: withdrawAmount } },

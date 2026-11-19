@@ -12,6 +12,7 @@ interface AuthContextType {
   signup: (data: { name: string; email: string; role: UserRole; password?: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateUserMT5: (server: string, login: string, accountType: 'INVESTOR' | 'MASTER') => void;
+  updateUserProfile: (patch: Partial<Pick<User, 'name' | 'payoutBank' | 'payoutAccount'>>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -268,6 +269,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   };
 
+  const updateUserProfile = (
+    patch: Partial<Pick<User, 'name' | 'payoutBank' | 'payoutAccount'>>
+  ) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated: User = { ...prev, ...patch };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -278,6 +294,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signup,
         logout,
         updateUserMT5,
+        updateUserProfile,
       }}
     >
       {children}

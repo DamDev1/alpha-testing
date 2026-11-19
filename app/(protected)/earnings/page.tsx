@@ -194,7 +194,7 @@ export default function EarningsPage() {
                 <span>Default Withdrawal Bank Account</span>
               </h3>
               <Link
-                href="/my-strategy"
+                href="/settings"
                 className="text-xs font-bold text-profit hover:underline"
               >
                 Update Bank Details
@@ -207,9 +207,22 @@ export default function EarningsPage() {
               </div>
               <div>
                 <p className="text-xs font-bold text-theme-primary">
-                  {myStrategy?.payoutBank
-                    ? `${myStrategy.payoutBank} • ${myStrategy.payoutAccount || 'Linked'}`
-                    : 'No payout bank configured yet'}
+                  {(() => {
+                    const bank =
+                      user?.payoutBank ||
+                      (myStrategy?.payoutBank &&
+                      !['Pending Bank', 'Default Bank'].includes(myStrategy.payoutBank)
+                        ? myStrategy.payoutBank
+                        : '');
+                    const acct =
+                      user?.payoutAccount ||
+                      (myStrategy?.payoutAccount && myStrategy.payoutAccount !== '0000000000'
+                        ? myStrategy.payoutAccount
+                        : '');
+                    return bank
+                      ? `${bank} • ${acct || 'Linked'}`
+                      : 'No payout bank configured yet';
+                  })()}
                 </p>
                 <p className="text-[11px] text-theme-muted">
                   Direct transfer of your earnings to your linked bank account

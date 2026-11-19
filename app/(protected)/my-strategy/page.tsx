@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Lock,
-  DollarSign,
   Users,
   Save,
   ExternalLink,
@@ -48,8 +47,6 @@ export default function MyStrategyPage() {
   const [mt5Server, setMt5Server] = useState(myStrategy?.mt5Server || '');
   const [mt5Login, setMt5Login] = useState(myStrategy?.mt5Login || '');
   const [password, setPassword] = useState('');
-  const [payoutBank, setPayoutBank] = useState(myStrategy?.payoutBank || '');
-  const [payoutAccount, setPayoutAccount] = useState(myStrategy?.payoutAccount || '');
 
   const [rules, setRules] = useState<PlatformSettingsConfig>({
     platformFeePercent: 10,
@@ -83,8 +80,6 @@ export default function MyStrategyPage() {
         if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
         if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
         if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
-        if (myStrategy.payoutBank) setPayoutBank(myStrategy.payoutBank);
-        if (myStrategy.payoutAccount) setPayoutAccount(myStrategy.payoutAccount);
       });
     }
   }, [myStrategy]);
@@ -108,8 +103,6 @@ export default function MyStrategyPage() {
         mt5Login,
         mt5InvestorPassword: password || undefined,
         monthlyPrice: Number(monthlyPrice),
-        payoutBank,
-        payoutAccount,
       });
       setPassword('');
       setStatusMsg({
@@ -565,29 +558,6 @@ export default function MyStrategyPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={myStrategy ? 'Leave blank to keep current' : 'Enter Investor Password'}
-                  />
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-theme-subtle space-y-4">
-                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-profit" />
-                  <span>Payout Bank Account</span>
-                </h2>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Bank Name"
-                    type="text"
-                    value={payoutBank}
-                    onChange={(e) => setPayoutBank(e.target.value)}
-                  />
-
-                  <Input
-                    label="Account Number"
-                    type="text"
-                    value={payoutAccount}
-                    onChange={(e) => setPayoutAccount(e.target.value)}
                   />
                 </div>
               </div>

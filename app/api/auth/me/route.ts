@@ -47,6 +47,8 @@ export async function GET(req: NextRequest) {
         walletBalance: user.walletBalance || 0,
         escrowBalance: user.escrowBalance || 0,
         totalWithdrawn: user.totalWithdrawn || 0,
+        payoutBank: user.payoutBank || '',
+        payoutAccount: user.payoutAccount || '',
         notifications: user.notifications || [],
         mt5Account: user.mt5Account
           ? {

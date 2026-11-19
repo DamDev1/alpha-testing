@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useTrading } from '@/context/TradingContext';
 import { Button, Input, Card } from '@/components/ui';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
@@ -13,21 +14,88 @@ import {
   Save,
   CheckCircle2,
   Mail,
+  DollarSign,
+  AlertCircle,
 } from 'lucide-react';
 
-export default function SettingsPage() {
-  const { user } = useAuth();
+function stripPlaceholder(val: string | undefined, isAccount: boolean): string {
+  const cleaned = String(val || '').trim();
+  if (!cleaned) return '';
+  const lower = cleaned.toLowerCase();
+  if (isAccount && (lower === '0000000000' || lower === 'pending account')) return '';
+  if (!isAccount && (lower === 'pending bank' || lower === 'default bank')) return '';
+  return cleaned;
+}
 
-  const [name, setName] = useState(user?.name || '');
+export default function SettingsPage() {
+  const { user, updateUserProfile } = useAuth();
+  const { strategies, refreshData } = useTrading();
+
+  const myStrategy = strategies.find(
+    (s) => s.userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
+  );
+
+  const initialBank =
+    stripPlaceholder(user?.payoutBank, false) ||
+    stripPlaceholder(myStrategy?.payoutBank, false);
+  const initialAccount =
+    stripPlaceholder(user?.payoutAccount, true) ||
+    stripPlaceholder(myStrategy?.payoutAccount, true);
+
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [email] = useState(user?.email || '');
+  const [payoutBankDraft, setPayoutBankDraft] = useState<string | null>(null);
+  const [payoutAccountDraft, setPayoutAccountDraft] = useState<string | null>(null);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [tradeExecutionToasts, setTradeExecutionToasts] = useState(true);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  const name = nameDraft ?? (user?.name || '');
+  const payoutBank = payoutBankDraft ?? initialBank;
+  const payoutAccount = payoutAccountDraft ?? initialAccount;
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch('/api/user/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          ...(user?.role === 'TRADER' ? { payoutBank, payoutAccount } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to save settings.');
+      }
+
+      updateUserProfile({
+        name: data.user?.name || name.trim(),
+        ...(user?.role === 'TRADER'
+          ? {
+              payoutBank: data.user?.payoutBank ?? payoutBank.trim(),
+              payoutAccount: data.user?.payoutAccount ?? payoutAccount.trim(),
+            }
+          : {}),
+      });
+      if (user?.role === 'TRADER') {
+        await refreshData();
+      }
+
+      setFeedback({ type: 'success', text: data.message || 'Settings updated successfully!' });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to update settings.',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -65,18 +133,30 @@ export default function SettingsPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-                Account & Preferences
+                Account &amp; Preferences
               </h1>
               <p className="text-xs text-theme-muted mt-0.5">
-                Manage your user profile, copier notifications, and security settings.
+                {user?.role === 'TRADER'
+                  ? 'Manage your trader profile, payout bank account, and notification settings.'
+                  : 'Manage your user profile, copier notifications, and security settings.'}
               </p>
             </div>
           </Card>
 
-          {saved && (
-            <div className="p-4 rounded-xl border border-profit/30 bg-profit/10 text-profit text-xs font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Settings updated successfully!</span>
+          {feedback && (
+            <div
+              className={`p-4 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                feedback.type === 'success'
+                  ? 'border-profit/30 bg-profit/10 text-profit'
+                  : 'border-loss/30 bg-loss/10 text-loss'
+              }`}
+            >
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
             </div>
           )}
 
@@ -94,20 +174,52 @@ export default function SettingsPage() {
                     label="Full Name"
                     type="text"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => setNameDraft(e.target.value)}
                     leftIcon={<User className="w-4 h-4" />}
                   />
 
                   <Input
                     label="Email Address"
                     type="email"
-                    value={email}
+                    value={email || user?.email || ''}
                     disabled
                     leftIcon={<Mail className="w-4 h-4" />}
                     helperText="Email cannot be changed once verified."
                   />
                 </div>
               </div>
+
+              {user?.role === 'TRADER' && (
+                <div className="pt-4 border-t border-theme-subtle space-y-4">
+                  <div>
+                    <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                      <DollarSign className="w-4 h-4 text-profit" />
+                      <span>Payout Bank Account</span>
+                    </h2>
+                    <p className="text-[11px] text-theme-muted mt-0.5">
+                      Subscriber earnings released from escrow are transferred to this bank account when you request a withdrawal.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="Bank Name"
+                      type="text"
+                      value={payoutBank}
+                      onChange={(e) => setPayoutBankDraft(e.target.value)}
+                      placeholder="e.g. Access Bank, Zenith Bank, Chase"
+                    />
+
+                    <Input
+                      label="Account Number"
+                      type="text"
+                      value={payoutAccount}
+                      onChange={(e) => setPayoutAccountDraft(e.target.value)}
+                      placeholder="Enter payout account number"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Notification Toggles */}
               <div className="pt-4 border-t border-theme-subtle space-y-4">
@@ -149,6 +261,7 @@ export default function SettingsPage() {
                 <Button
                   type="submit"
                   size="md"
+                  isLoading={saving}
                   leftIcon={<Save className="w-4 h-4" />}
                 >
                   Save Changes

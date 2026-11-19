@@ -50,8 +50,8 @@ export interface RegisterStrategyPayload {
   mt5Login: string;
   mt5InvestorPassword?: string;
   monthlyPrice: number;
-  payoutBank: string;
-  payoutAccount: string;
+  payoutBank?: string;
+  payoutAccount?: string;
   gainPercent?: number;
   drawdownPercent?: number;
   winRatePercent?: number;

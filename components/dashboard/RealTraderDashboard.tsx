@@ -282,15 +282,24 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                 </span>
                 <span>&bull;</span>
                 <span>Fee: ${myStrategy?.monthlyPrice || 0}/mo</span>
-                {myStrategy?.payoutBank && (
-                  <>
-                    <span>&bull;</span>
-                    <span className="flex items-center gap-1 font-sans">
-                      <Landmark className="size-3.5 text-slate-400" />
-                      {myStrategy.payoutBank}
-                    </span>
-                  </>
-                )}
+                {(() => {
+                  const bank =
+                    user?.payoutBank ||
+                    (myStrategy?.payoutBank &&
+                    !['Pending Bank', 'Default Bank'].includes(myStrategy.payoutBank)
+                      ? myStrategy.payoutBank
+                      : '');
+                  if (!bank) return null;
+                  return (
+                    <>
+                      <span>&bull;</span>
+                      <span className="flex items-center gap-1 font-sans">
+                        <Landmark className="size-3.5 text-slate-400" />
+                        {bank}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>

@@ -10,6 +10,8 @@ export interface IUser extends Document {
   walletBalance: number;
   escrowBalance: number;
   totalWithdrawn: number;
+  payoutBank?: string;
+  payoutAccount?: string;
   notifications?: Array<{
     id: string;
     title: string;
@@ -83,6 +85,14 @@ const UserSchema = new Schema<IUser>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    payoutBank: {
+      type: String,
+      trim: true,
+    },
+    payoutAccount: {
+      type: String,
+      trim: true,
     },
     notifications: [
       {

@@ -43,6 +43,8 @@ export interface User {
   walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only unlocked payouts
   escrowBalance?: number; // Copier: Active 30-day protected fees | Trader: Locked 30-day subscriber fees
   totalWithdrawn?: number;
+  payoutBank?: string;
+  payoutAccount?: string;
   mt5Account?: {
     server: string;
     login: string;
