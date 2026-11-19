@@ -292,7 +292,7 @@ export default function MyStrategyPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* <div className="flex items-center gap-2">
               {verifiedStrategy ? (
                 <Badge variant="profit" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
                   1 Approved Strategy Active
@@ -306,7 +306,7 @@ export default function MyStrategyPage() {
                   Ready for Submission
                 </Badge>
               )}
-            </div>
+            </div> */}
           </Card>
 
           {statusMsg && (
