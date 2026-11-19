@@ -416,8 +416,8 @@ export default function MyStrategyPage() {
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     1. Broker &amp; Ownership
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${isLiveServer && ownershipVerified ? 'text-profit' : 'text-warning'}`}>
-                    {!isLiveServer ? 'DEMO REJECTED' : ownershipVerified ? 'VERIFIED REAL' : 'PHONE CHECK PENDING'}
+                  <span className={`text-sm font-black block mt-1 ${ownershipVerified ? 'text-profit' : 'text-warning'}`}>
+                    {ownershipVerified ? (isLiveServer ? 'VERIFIED REAL' : 'VERIFIED (DEMO TEST)') : 'PHONE CHECK PENDING'}
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
                     Starting Bal: ${baselineBal.toFixed(2)}

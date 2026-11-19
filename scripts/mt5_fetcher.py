@@ -82,11 +82,13 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
                 "error": f"Account mismatch on broker (Expected login: {login_id}, but terminal returned: {account_info.login})"
             }
 
-        # Reject Demo / Contest accounts immediately
+        # Check Demo / Contest status (allowed during testing unless ALLOW_DEMO_MT5=false)
+        import os
+        allow_demo = os.getenv('ALLOW_DEMO_MT5', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
         trade_mode = getattr(account_info, 'trade_mode', 2)
         server_lower = str(account_info.server).lower()
         is_live_account = (trade_mode == getattr(mt5, 'ACCOUNT_TRADE_MODE_REAL', 2)) and ('demo' not in server_lower) and ('contest' not in server_lower)
-        if not is_live_account:
+        if not is_live_account and not allow_demo:
             mt5.shutdown()
             return {
                 "success": False,
@@ -100,8 +102,8 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
 
         result = {
             "success": True,
-            "isDemo": False,
-            "isLiveAccount": True,
+            "isDemo": not is_live_account,
+            "isLiveAccount": is_live_account or allow_demo,
             "brokerServer": account_info.server,
             "login": account_info.login,
             "currency": account_info.currency,

@@ -152,12 +152,14 @@ export async function POST(req: NextRequest) {
         ? String(liveBrokerData.brokerServer).trim()
         : normalizedServer;
 
+      const allowDemoMt5 = process.env.ALLOW_DEMO_MT5 !== 'false';
       const serverLower = canonicalServer.toLowerCase();
       const isLiveAccount =
-        liveBrokerData.isLiveAccount ??
-        (!liveBrokerData.isDemo &&
-          !serverLower.includes('demo') &&
-          !serverLower.includes('contest'));
+        allowDemoMt5 ||
+        (liveBrokerData.isLiveAccount ??
+          (!liveBrokerData.isDemo &&
+            !serverLower.includes('demo') &&
+            !serverLower.includes('contest')));
 
       if (!isLiveAccount) {
         return NextResponse.json(

@@ -4,6 +4,7 @@ import random
 import threading
 from datetime import datetime, timedelta
 import MetaTrader5 as mt5
+import config
 
 MT5_LOCK = threading.RLock()
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
@@ -303,7 +304,8 @@ def inspect_live_account(server: str, login: int, password: str):
         if info is None or info.login != login_int or not _is_account_hydrated(info):
             return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
 
-        if not _is_real_live_account(info):
+        is_real = _is_real_live_account(info)
+        if not is_real and not config.ALLOW_DEMO_ACCOUNTS:
             return {
                 "success": False,
                 "isDemo": True,
@@ -316,8 +318,8 @@ def inspect_live_account(server: str, login: int, password: str):
 
         return {
             "success": True,
-            "isDemo": False,
-            "isLiveAccount": True,
+            "isDemo": not is_real,
+            "isLiveAccount": is_real or config.ALLOW_DEMO_ACCOUNTS,
             "brokerServer": info.server,
             "login": info.login,
             "currency": info.currency,
@@ -390,7 +392,7 @@ def create_ownership_challenge(server: str, login: int, password: str):
         if info is None or info.login != login_int or not _is_account_hydrated(info):
             return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
 
-        if not _is_real_live_account(info):
+        if not _is_real_live_account(info) and not config.ALLOW_DEMO_ACCOUNTS:
             return {
                 "success": False,
                 "isDemo": True,
@@ -465,7 +467,7 @@ def verify_ownership_challenge(
         if info is None or info.login != login_int or not _is_account_hydrated(info):
             return {"success": False, "error": f"Failed to read hydrated metrics for #{login_int}"}
 
-        if not _is_real_live_account(info):
+        if not _is_real_live_account(info) and not config.ALLOW_DEMO_ACCOUNTS:
             return {
                 "success": False,
                 "isDemo": True,

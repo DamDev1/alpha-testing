@@ -107,9 +107,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const allowDemoMt5 = process.env.ALLOW_DEMO_MT5 !== 'false';
     const normalizedLogin = String(mt5Login).trim();
     const normalizedServer = String(mt5Server).trim();
-    if (normalizedServer.toLowerCase().includes('demo') || normalizedServer.toLowerCase().includes('contest')) {
+    if (
+      !allowDemoMt5 &&
+      (normalizedServer.toLowerCase().includes('demo') ||
+        normalizedServer.toLowerCase().includes('contest'))
+    ) {
       return NextResponse.json(
         { error: 'Demo or contest MT5 accounts are rejected immediately. Please connect a Real/Live MT5 account.' },
         { status: 400 }
