@@ -1156,8 +1156,11 @@ def run_worker():
                 except Exception as exp_err:
                     print(f"{Fore.YELLOW}[Expiry Check Warn] {exp_err}{Style.RESET_ALL}")
 
-            # Fetch all connected strategies with encrypted investor passwords
-            strategies = list(db.strategies.find({'encryptedInvestorPassword': {'$exists': True, '$ne': ''}}))
+            # Fetch active & pending strategies with encrypted investor passwords (skip REJECTED/PAUSED)
+            strategies = list(db.strategies.find({
+                'encryptedInvestorPassword': {'$exists': True, '$ne': ''},
+                'verifiedStatus': {'$in': ['VERIFIED', 'PENDING_REVIEW']},
+            }))
 
             if loop_count % 30 == 1:
                 total_active_subs = db.subscriptions.count_documents({'status': 'ACTIVE'})

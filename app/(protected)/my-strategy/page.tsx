@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
-import { Button, Input, Card, Badge } from '@/components/ui';
-import { PlatformSettingsConfig } from '@/types';
+import { Button, Input, Card, Badge, Modal } from '@/components/ui';
+import { getTraderStrategies } from '@/lib/strategyHelpers';
+import { PlatformSettingsConfig, TraderStrategy } from '@/types';
 import {
   Settings,
   Server,
@@ -24,6 +25,9 @@ import {
   Smartphone,
   Copy,
   RefreshCw,
+  Plus,
+  Pencil,
+  LifeBuoy,
 } from 'lucide-react';
 
 export default function MyStrategyPage() {
@@ -37,16 +41,10 @@ export default function MyStrategyPage() {
     }
   }, [user, router]);
 
-  const myStrategy = strategies.find(
-    (s) => s.userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-  );
-
-  const [strategyTitle, setStrategyTitle] = useState(myStrategy?.strategyTitle || '');
-  const [description, setDescription] = useState(myStrategy?.description || '');
-  const [monthlyPrice, setMonthlyPrice] = useState<number | ''>(myStrategy?.monthlyPrice || 49);
-  const [mt5Server, setMt5Server] = useState(myStrategy?.mt5Server || '');
-  const [mt5Login, setMt5Login] = useState(myStrategy?.mt5Login || '');
-  const [password, setPassword] = useState('');
+  const myStrategies = getTraderStrategies(strategies, user);
+  const verifiedStrategy = myStrategies.find((s) => s.verifiedStatus === 'VERIFIED');
+  const pendingStrategy = myStrategies.find((s) => s.verifiedStatus === 'PENDING_REVIEW');
+  const canAddNewStrategy = !verifiedStrategy && !pendingStrategy;
 
   const [rules, setRules] = useState<PlatformSettingsConfig>({
     platformFeePercent: 10,
@@ -72,30 +70,58 @@ export default function MyStrategyPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (myStrategy) {
-      queueMicrotask(() => {
-        if (myStrategy.strategyTitle) setStrategyTitle(myStrategy.strategyTitle);
-        if (myStrategy.description) setDescription(myStrategy.description);
-        if (myStrategy.monthlyPrice) setMonthlyPrice(myStrategy.monthlyPrice);
-        if (myStrategy.mt5Server) setMt5Server(myStrategy.mt5Server);
-        if (myStrategy.mt5Login) setMt5Login(myStrategy.mt5Login);
-      });
-    }
-  }, [myStrategy]);
-
+  // Modal & Form State
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingStrategy, setEditingStrategy] = useState<TraderStrategy | null>(null);
+  const [strategyTitle, setStrategyTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [monthlyPrice, setMonthlyPrice] = useState<number | ''>(49);
+  const [mt5Server, setMt5Server] = useState('');
+  const [mt5Login, setMt5Login] = useState('');
+  const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Active Verification Actions State
   const [ownershipBusy, setOwnershipBusy] = useState<'GENERATE' | 'VERIFY' | null>(null);
   const [syncingProgress, setSyncingProgress] = useState(false);
   const [copiedPrice, setCopiedPrice] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const openCreateModal = () => {
+    if (!canAddNewStrategy) return;
+    setEditingStrategy(null);
+    setStrategyTitle('');
+    setDescription('');
+    setMonthlyPrice(49);
+    setMt5Server('');
+    setMt5Login('');
+    setPassword('');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (strat: TraderStrategy) => {
+    if (strat.verifiedStatus === 'PAUSED' || strat.verifiedStatus === 'REJECTED') return;
+    setEditingStrategy(strat);
+    setStrategyTitle(strat.strategyTitle || '');
+    setDescription(strat.description || '');
+    setMonthlyPrice(strat.monthlyPrice ?? 49);
+    setMt5Server(strat.mt5Server || '');
+    setMt5Login(strat.mt5Login || '');
+    setPassword('');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     setStatusMsg(null);
     try {
       await registerStrategy({
+        strategyId: editingStrategy?.id,
         traderName: user?.name || 'Master Trader',
         strategyTitle,
         description,
@@ -105,26 +131,30 @@ export default function MyStrategyPage() {
         monthlyPrice: Number(monthlyPrice),
       });
       setPassword('');
+      setModalOpen(false);
       setStatusMsg({
         type: 'success',
-        text: 'Real MT5 account saved! Follow the verification steps above to go live on the Marketplace.',
+        text: editingStrategy
+          ? 'Strategy settings updated successfully!'
+          : 'Live MT5 strategy submitted! Complete the ownership verification step below.',
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect MT5 account';
-      setStatusMsg({ type: 'error', text: msg });
+      const msg = err instanceof Error ? err.message : 'Failed to save strategy';
+      setFormError(msg);
     } finally {
       setSaving(false);
     }
   };
 
   const handleOwnershipAction = async (action: 'GENERATE' | 'VERIFY') => {
+    if (!pendingStrategy) return;
     setOwnershipBusy(action);
     setStatusMsg(null);
     try {
       const res = await fetch('/api/strategies/ownership', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, strategyId: pendingStrategy.id }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -149,11 +179,16 @@ export default function MyStrategyPage() {
     }
   };
 
-  const handleSyncProbation = async () => {
+  const handleSyncProgress = async () => {
+    if (!pendingStrategy) return;
     setSyncingProgress(true);
     setStatusMsg(null);
     try {
-      const res = await fetch('/api/strategies/sync', { method: 'POST' });
+      const res = await fetch('/api/strategies/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ strategyId: pendingStrategy.id }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.error || 'Could not sync MT5 progress');
@@ -183,17 +218,22 @@ export default function MyStrategyPage() {
     }
   };
 
-  const status = myStrategy?.verifiedStatus;
-  const ownershipVerified = Boolean(myStrategy?.ownershipVerified);
-  const probationStatus =
-    myStrategy?.probationStatus ||
-    (status === 'VERIFIED' ? 'VERIFIED' : ownershipVerified ? 'MONITORING' : 'OWNERSHIP_PENDING');
-  const tradesCount = myStrategy?.probationTradesCount ?? myStrategy?.totalTrades ?? 0;
-  const baselineBal = myStrategy?.probationBaselineBalance ?? myStrategy?.initialBalance ?? myStrategy?.balance ?? 0;
-  const liveGainPct = myStrategy?.probationGainPercent ?? myStrategy?.gainPercent ?? 0;
-  const netProfitUsd = myStrategy?.probationNetProfit ?? 0;
-  const ddPct = myStrategy?.drawdownPercent ?? 0;
-  const challenge = myStrategy?.ownershipChallenge;
+  const pendingOwnershipVerified = Boolean(pendingStrategy?.ownershipVerified);
+  const pendingStage =
+    pendingStrategy?.probationStatus ||
+    (pendingOwnershipVerified ? 'MONITORING' : 'OWNERSHIP_PENDING');
+  const pendingTradesCount =
+    pendingStrategy?.probationTradesCount ?? pendingStrategy?.totalTrades ?? 0;
+  const pendingBaselineBal =
+    pendingStrategy?.probationBaselineBalance ??
+    pendingStrategy?.initialBalance ??
+    pendingStrategy?.balance ??
+    0;
+  const pendingGainPct =
+    pendingStrategy?.probationGainPercent ?? pendingStrategy?.gainPercent ?? 0;
+  const pendingNetProfitUsd = pendingStrategy?.probationNetProfit ?? 0;
+  const pendingDdPct = pendingStrategy?.drawdownPercent ?? 0;
+  const pendingChallenge = pendingStrategy?.ownershipChallenge;
 
   return (
     <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
@@ -211,18 +251,19 @@ export default function MyStrategyPage() {
               Dashboard
             </Link>
             <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">My Strategy &amp; Verification</span>
+            <span className="text-xs font-bold text-theme-primary">My Strategies</span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {myStrategy && (
-              <Link
-                href={`/dashboard/traders/${myStrategy.id}`}
-                className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-cyan border border-theme-subtle flex items-center gap-1.5 transition-colors"
+            {canAddNewStrategy && (
+              <Button
+                type="button"
+                size="xs"
+                onClick={openCreateModal}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Preview Profile</span>
-              </Link>
+                Add New Strategy
+              </Button>
             )}
             <Link
               href="/my-subscribers"
@@ -234,7 +275,7 @@ export default function MyStrategyPage() {
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -243,78 +284,75 @@ export default function MyStrategyPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-theme-primary">
-                  Master Strategy
+                  Master Strategies
                 </h1>
                 <p className="text-xs text-theme-muted mt-0.5">
-                  Connect your live MT5 account using your read-only Investor Password, confirm account ownership, and complete live verification to get listed on the Marketplace.
+                  Connect your live MT5 account using your read-only Investor Password, confirm account ownership, and complete live verification to list on the Marketplace.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              {status === 'VERIFIED' ? (
+              {verifiedStrategy ? (
                 <Badge variant="profit" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                  Live on Marketplace
+                  1 Approved Strategy Active
                 </Badge>
-              ) : status === 'PAUSED' ? (
-                <Badge variant="loss" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                  Auto-Paused (Drawdown &gt; {rules.maxAllowedDrawdownPercent}%)
-                </Badge>
-              ) : status === 'REJECTED' ? (
-                <Badge variant="loss" icon={<AlertCircle className="w-3.5 h-3.5" />}>
-                  Declined (Unlisted)
-                </Badge>
-              ) : myStrategy && !ownershipVerified ? (
-                <Badge variant="warning" icon={<Smartphone className="w-3.5 h-3.5" />}>
-                  Step 2: Verify Ownership
-                </Badge>
-              ) : myStrategy && probationStatus === 'PASSED_WAITING_ADMIN' ? (
-                <Badge variant="cyan" icon={<Clock className="w-3.5 h-3.5" />}>
-                  Final Verification Review
-                </Badge>
-              ) : myStrategy ? (
+              ) : pendingStrategy ? (
                 <Badge variant="warning" icon={<Clock className="w-3.5 h-3.5" />}>
-                  Step 3: Live Performance Check
+                  Verification In Progress
                 </Badge>
               ) : (
-                <Badge variant="cyan" icon={<Lock className="w-3.5 h-3.5" />}>
-                  Investor Read-Only
+                <Badge variant="cyan" icon={<Plus className="w-3.5 h-3.5" />}>
+                  Ready for Submission
                 </Badge>
               )}
             </div>
           </Card>
 
-          {/* ── 3-STEP VERIFICATION TRACKER ── */}
-          {myStrategy && (
+          {statusMsg && (
+            <div
+              className={`p-4 rounded-xl border text-xs font-bold flex items-center gap-2.5 ${
+                statusMsg.type === 'success'
+                  ? 'bg-profit/10 border-profit/30 text-profit'
+                  : 'bg-loss/10 border-loss/30 text-loss'
+              }`}
+            >
+              {statusMsg.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{statusMsg.text}</span>
+            </div>
+          )}
+
+          {/* ── ACTIVE VERIFICATION TRACKER (SHOWN FOR PENDING SUBMISSION) ── */}
+          {pendingStrategy && (
             <Card className="space-y-4 border border-theme-subtle">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
                 <div>
                   <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-profit" />
-                    <span>Live Trader Verification Status</span>
+                    <span>
+                      Live Verification Status &mdash; {pendingStrategy.strategyTitle}
+                    </span>
                   </h3>
                   <p className="text-xs text-theme-muted mt-0.5">
-                    {status === 'VERIFIED'
-                      ? `Verified and visible on Marketplace. Keep max drawdown under ${rules.maxAllowedDrawdownPercent}% to protect copiers.`
-                      : status === 'PAUSED'
-                      ? `Auto-Paused: ${myStrategy.rejectionReason || 'Max drawdown exceeded the safety limit.'}`
-                      : status === 'REJECTED'
-                      ? `Verification Declined: ${myStrategy.rejectionReason || 'Did not pass live verification requirements.'}`
-                      : !ownershipVerified
+                    {!pendingOwnershipVerified
                       ? 'Step 2: Confirm you control this MT5 account using the quick pending order check below.'
-                      : probationStatus === 'PASSED_WAITING_ADMIN'
+                      : pendingStage === 'PASSED_WAITING_ADMIN'
                       ? 'Verification milestone reached! Your profile is in final review and will be listed on the Marketplace shortly.'
-                      : `Step 3: Trade normally on your MT5 account. Reach >${rules.minProbationGainPercent}% return across at least ${rules.minProbationTrades} closed trades from your $${baselineBal.toFixed(2)} starting balance to complete verification.`}
+                      : `Step 3: Trade normally on your MT5 account. Reach >${rules.minProbationGainPercent}% return across at least ${rules.minProbationTrades} closed trades from your $${pendingBaselineBal.toFixed(2)} starting balance to complete verification.`}
                   </p>
                 </div>
 
-                {ownershipVerified && status === 'PENDING_REVIEW' && (
+                {pendingOwnershipVerified && (
                   <Button
                     type="button"
                     variant="secondary"
                     size="xs"
                     isLoading={syncingProgress}
-                    onClick={handleSyncProbation}
+                    onClick={handleSyncProgress}
                     leftIcon={!syncingProgress ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
                   >
                     Sync Live Progress
@@ -322,8 +360,7 @@ export default function MyStrategyPage() {
                 )}
               </div>
 
-              {/* ── STEP 2: MT5 OWNERSHIP CHALLENGE BOX ── */}
-              {!ownershipVerified && status !== 'VERIFIED' && (
+              {!pendingOwnershipVerified && (
                 <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-bold text-theme-primary">
@@ -338,11 +375,11 @@ export default function MyStrategyPage() {
                       onClick={() => handleOwnershipAction('GENERATE')}
                       leftIcon={<RefreshCw className="w-3 h-3" />}
                     >
-                      {challenge ? 'Generate New Price' : 'Generate Verification Code'}
+                      {pendingChallenge ? 'Generate New Price' : 'Generate Verification Code'}
                     </Button>
                   </div>
 
-                  {challenge ? (
+                  {pendingChallenge ? (
                     <>
                       <p className="text-theme-secondary">
                         Open MT5 on mobile or desktop and place a pending Buy Limit order with the details below <strong>(placed ~5% below market so it does not execute)</strong>. Tap <strong>Verify Ownership Now</strong>, then delete the pending order in MT5:
@@ -351,7 +388,7 @@ export default function MyStrategyPage() {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono-nums">
                         <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Symbol</span>
-                          <span className="text-sm font-black text-theme-primary">{challenge.symbol}</span>
+                          <span className="text-sm font-black text-theme-primary">{pendingChallenge.symbol}</span>
                         </div>
                         <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Order Type</span>
@@ -359,16 +396,16 @@ export default function MyStrategyPage() {
                         </div>
                         <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Volume</span>
-                          <span className="text-sm font-black text-theme-primary">{challenge.volume}</span>
+                          <span className="text-sm font-black text-theme-primary">{pendingChallenge.volume}</span>
                         </div>
                         <div className="surface-card p-2.5 rounded-lg border border-profit/40 flex items-center justify-between gap-2">
                           <div>
                             <span className="text-[10px] text-theme-muted uppercase font-sans block">Exact Price</span>
-                            <span className="text-sm font-black text-profit">{challenge.targetPrice}</span>
+                            <span className="text-sm font-black text-profit">{pendingChallenge.targetPrice}</span>
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleCopyPrice(challenge.targetPrice)}
+                            onClick={() => handleCopyPrice(pendingChallenge.targetPrice)}
                             className="p-1.5 rounded-lg surface-elevated hover:text-profit text-theme-muted cursor-pointer"
                             title="Copy price"
                           >
@@ -398,17 +435,16 @@ export default function MyStrategyPage() {
                 </div>
               )}
 
-              {/* ── METRIC SCORECARD ── */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs font-mono-nums">
                 <div className="surface-elevated p-3 rounded-xl border border-theme-subtle">
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     1. Broker &amp; Ownership
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${ownershipVerified ? 'text-profit' : 'text-warning'}`}>
-                    {ownershipVerified ? 'OWNERSHIP VERIFIED' : 'OWNERSHIP PENDING'}
+                  <span className={`text-sm font-black block mt-1 ${pendingOwnershipVerified ? 'text-profit' : 'text-warning'}`}>
+                    {pendingOwnershipVerified ? 'OWNERSHIP VERIFIED' : 'OWNERSHIP PENDING'}
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
-                    Starting Bal: ${baselineBal.toFixed(2)}
+                    Starting Bal: ${pendingBaselineBal.toFixed(2)}
                   </span>
                 </div>
 
@@ -416,8 +452,8 @@ export default function MyStrategyPage() {
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     2. Closed Trades (Live)
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${tradesCount >= rules.minProbationTrades ? 'text-profit' : 'text-warning'}`}>
-                    {tradesCount} / {rules.minProbationTrades} Trades
+                  <span className={`text-sm font-black block mt-1 ${pendingTradesCount >= rules.minProbationTrades ? 'text-profit' : 'text-warning'}`}>
+                    {pendingTradesCount} / {rules.minProbationTrades} Trades
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
                     Tracked since joining
@@ -428,11 +464,11 @@ export default function MyStrategyPage() {
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     3. Live Profit Growth
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${liveGainPct > rules.minProbationGainPercent ? 'text-profit' : 'text-cyan'}`}>
-                    {liveGainPct >= 0 ? `+${liveGainPct.toFixed(1)}%` : `${liveGainPct.toFixed(1)}%`}
+                  <span className={`text-sm font-black block mt-1 ${pendingGainPct > rules.minProbationGainPercent ? 'text-profit' : 'text-cyan'}`}>
+                    {pendingGainPct >= 0 ? `+${pendingGainPct.toFixed(1)}%` : `${pendingGainPct.toFixed(1)}%`}
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
-                    Target: &gt;{rules.minProbationGainPercent}% (${netProfitUsd >= 0 ? `+${netProfitUsd.toFixed(2)}` : netProfitUsd.toFixed(2)})
+                    Target: &gt;{rules.minProbationGainPercent}% (${pendingNetProfitUsd >= 0 ? `+${pendingNetProfitUsd.toFixed(2)}` : pendingNetProfitUsd.toFixed(2)})
                   </span>
                 </div>
 
@@ -442,14 +478,14 @@ export default function MyStrategyPage() {
                   </span>
                   <span
                     className={`text-sm font-black block mt-1 ${
-                      ddPct <= rules.maxAllowedDrawdownPercent - 5
+                      pendingDdPct <= rules.maxAllowedDrawdownPercent - 5
                         ? 'text-profit'
-                        : ddPct <= rules.maxAllowedDrawdownPercent
+                        : pendingDdPct <= rules.maxAllowedDrawdownPercent
                         ? 'text-warning'
                         : 'text-loss'
                     }`}
                   >
-                    {ddPct.toFixed(1)}%
+                    {pendingDdPct.toFixed(1)}%
                   </span>
                   <span className="text-[10px] text-theme-muted font-sans">
                     Max allowed: {rules.maxAllowedDrawdownPercent}%
@@ -459,122 +495,347 @@ export default function MyStrategyPage() {
             </Card>
           )}
 
-          {statusMsg && (
-            <div
-              className={`p-4 rounded-xl border text-xs font-bold flex items-center gap-2.5 ${
-                statusMsg.type === 'success'
-                  ? 'bg-profit/10 border-profit/30 text-profit'
-                  : 'bg-loss/10 border-loss/30 text-loss'
-              }`}
-            >
-              {statusMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-              <span>{statusMsg.text}</span>
+          {/* ── STRATEGY CARDS GRID + SIDE ADD-STRATEGY CARD ── */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {myStrategies.map((strat) => {
+              const st = strat.verifiedStatus;
+              const gain = strat.gainPercent || 0;
+              const dd = strat.drawdownPercent || 0;
+
+              return (
+                <div
+                  key={strat.id}
+                  className="surface-card rounded-2xl p-5 border border-theme-subtle flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      {st === 'VERIFIED' ? (
+                        <Badge variant="profit" size="xs" icon={<ShieldCheck className="w-3 h-3" />}>
+                          Live on Marketplace
+                        </Badge>
+                      ) : st === 'PAUSED' ? (
+                        <Badge variant="loss" size="xs" icon={<AlertTriangle className="w-3 h-3" />}>
+                          Paused
+                        </Badge>
+                      ) : st === 'REJECTED' ? (
+                        <Badge variant="loss" size="xs" icon={<AlertCircle className="w-3 h-3" />}>
+                          Declined
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning" size="xs" icon={<Clock className="w-3 h-3" />}>
+                          Under Verification
+                        </Badge>
+                      )}
+
+                      <span className="text-xs font-black font-mono-nums text-theme-primary">
+                        ${strat.monthlyPrice}/mo
+                      </span>
+                    </div>
+
+                    <div>
+                      <h2 className="text-base font-black text-theme-primary truncate">
+                        {strat.strategyTitle}
+                      </h2>
+                      <p className="text-xs text-theme-muted mt-1 line-clamp-2 min-h-[32px]">
+                        {strat.description || 'Automated MT5 trade mirroring strategy.'}
+                      </p>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-theme-subtle flex items-center gap-2 text-xs font-mono-nums">
+                      <Server className="w-3.5 h-3.5 text-cyan shrink-0" />
+                      <span className="truncate text-theme-secondary">
+                        {strat.mt5Server} (#{strat.mt5Login})
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-theme-subtle font-mono-nums">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
+                          Return
+                        </span>
+                        <span className={`text-sm font-black ${gain >= 0 ? 'text-profit' : 'text-loss'}`}>
+                          {gain >= 0 ? `+${gain.toFixed(1)}%` : `${gain.toFixed(1)}%`}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
+                          Drawdown
+                        </span>
+                        <span className="text-sm font-black text-theme-primary">
+                          {dd.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
+                          Copiers
+                        </span>
+                        <span className="text-sm font-black text-cyan">
+                          {strat.subscribersCount || 0}
+                        </span>
+                      </div>
+                    </div>
+
+                    {st === 'PAUSED' && (
+                      <div className="p-3 rounded-xl bg-loss/10 border border-loss/25 text-[11px] text-theme-secondary space-y-1">
+                        <p className="font-bold text-loss">Strategy Paused</p>
+                        <p>
+                          {strat.rejectionReason || 'Paused by risk controls.'} To resume this strategy, please reach out to our Support team. You can still submit a new strategy using the card beside this.
+                        </p>
+                      </div>
+                    )}
+
+                    {st === 'REJECTED' && (
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-theme-secondary space-y-1">
+                        <p className="font-bold text-warning">Submission Declined</p>
+                        <p className="line-clamp-3">
+                          {strat.rejectionReason || 'Did not meet live verification requirements. You can add a new strategy to try again.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Footer */}
+                  <div className="pt-3 border-t border-theme-subtle flex items-center justify-between gap-2">
+                    {st === 'VERIFIED' || st === 'PENDING_REVIEW' ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => openEditModal(strat)}
+                          leftIcon={<Pencil className="w-3 h-3" />}
+                        >
+                          Edit Settings
+                        </Button>
+                        <Link
+                          href={`/dashboard/traders/${strat.id}`}
+                          className="text-xs font-bold text-cyan hover:underline flex items-center gap-1"
+                        >
+                          <span>Preview</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </>
+                    ) : st === 'PAUSED' ? (
+                      <>
+                        <a
+                          href={`mailto:support@alphasync.io?subject=${encodeURIComponent(
+                            `Resume Paused Strategy: ${strat.strategyTitle}`
+                          )}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-profit/15 text-profit text-xs font-bold hover:bg-profit/25 transition-colors"
+                        >
+                          <LifeBuoy className="w-3.5 h-3.5" />
+                          <span>Contact Support</span>
+                        </a>
+                        <Link
+                          href={`/dashboard/traders/${strat.id}`}
+                          className="text-xs font-bold text-theme-muted hover:text-theme-primary flex items-center gap-1"
+                        >
+                          <span>Details</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[11px] font-semibold text-theme-muted">
+                          Archived submission
+                        </span>
+                        <Link
+                          href={`/dashboard/traders/${strat.id}`}
+                          className="text-xs font-bold text-theme-muted hover:text-theme-primary flex items-center gap-1"
+                        >
+                          <span>Details</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* ── SIDE CARD: ADD NEW STRATEGY (OR LOCKED NOTICE) ── */}
+            {canAddNewStrategy ? (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="surface-card rounded-2xl p-6 border-2 border-dashed border-theme-subtle hover:border-profit/50 text-center flex flex-col items-center justify-center gap-3 transition-all cursor-pointer min-h-[260px] group"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-profit/10 text-profit flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Plus className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-theme-primary">
+                    Add New Strategy
+                  </h2>
+                  <p className="text-xs text-theme-muted mt-1 max-w-[220px] mx-auto">
+                    Connect a live MT5 account using your read-only Investor Password and submit it for verification.
+                  </p>
+                </div>
+                <span className="text-xs font-extrabold text-profit mt-1">
+                  + Add New Strategy
+                </span>
+              </button>
+            ) : pendingStrategy ? (
+              <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[260px]">
+                <div className="w-12 h-12 rounded-2xl bg-warning/10 text-warning flex items-center justify-center">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-theme-primary">
+                    Verification In Progress
+                  </h2>
+                  <p className="text-xs text-theme-muted mt-1 max-w-[230px] mx-auto">
+                    Your strategy &ldquo;{pendingStrategy.strategyTitle}&rdquo; is awaiting approval or review. You can submit another only if it is declined.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[260px]">
+                <div className="w-12 h-12 rounded-2xl bg-profit/10 text-profit flex items-center justify-center">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-theme-primary">
+                    Active Strategy Limit Reached
+                  </h2>
+                  <p className="text-xs text-theme-muted mt-1 max-w-[230px] mx-auto">
+                    Your strategy is approved and live on the Marketplace. Only 1 active listed strategy is permitted per trader.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* ── MODAL: ADD / EDIT STRATEGY ── */}
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        size="lg"
+        title={editingStrategy ? 'Edit Strategy Settings' : 'Add New Master Strategy'}
+        description={
+          editingStrategy
+            ? 'Update your strategy title, description, monthly price, or MT5 credentials.'
+            : 'Connect a live MT5 account using your read-only Investor Password to start verification.'
+        }
+      >
+        <form onSubmit={handleSave} className="space-y-5">
+          {formError && (
+            <div className="p-3 rounded-xl bg-loss/10 border border-loss/30 text-loss text-xs font-bold flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{formError}</span>
             </div>
           )}
 
-          {/* ── FORM ── */}
-          <form onSubmit={handleSave}>
-            <Card className="space-y-6">
-              <div className="space-y-4">
-                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-profit" />
-                  <span>Strategy Information</span>
-                </h2>
+          <div className="space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-2">
+              <Zap className="w-3.5 h-3.5 text-profit" />
+              <span>Strategy Information</span>
+            </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Strategy Display Title"
-                    type="text"
-                    value={strategyTitle}
-                    onChange={(e) => setStrategyTitle(e.target.value)}
-                    required
-                  />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="Strategy Display Title"
+                type="text"
+                value={strategyTitle}
+                onChange={(e) => setStrategyTitle(e.target.value)}
+                required
+                placeholder="e.g. XAUUSD Precision Swing"
+              />
 
-                  <Input
-                    label="Monthly Subscriber Fee ($ USD)"
-                    type="number"
-                    min="0"
-                    step="5"
-                    value={monthlyPrice}
-                    onChange={(e) => setMonthlyPrice(parseFloat(e.target.value) || 0)}
-                    required
-                  />
-                </div>
+              <Input
+                label="Monthly Subscriber Fee ($ USD)"
+                type="number"
+                min="0"
+                step="5"
+                value={monthlyPrice}
+                onChange={(e) => setMonthlyPrice(parseFloat(e.target.value) || 0)}
+                required
+              />
+            </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
-                    Public Description &amp; Risk Approach
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
-                  />
-                </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
+                Public Description &amp; Risk Approach
+              </label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your trading pair focus, risk management, and target session..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-theme-subtle space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-2">
+                <Server className="w-3.5 h-3.5 text-cyan" />
+                <span>Live MT5 Account (Read-Only Investor Credentials)</span>
+              </h3>
+              <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
+                100% Read-Only
+              </Badge>
+            </div>
+
+            {editingStrategy?.verifiedStatus === 'VERIFIED' ? (
+              <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary">
+                Approved MT5 server and login are locked. Leave the Investor Password blank unless you are updating it.
               </div>
-
-              <div className="pt-4 border-t border-theme-subtle space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                    <Server className="w-4 h-4 text-cyan" />
-                    <span>Real MT5 Account (Read-Only Investor Credentials Only)</span>
-                  </h2>
-                  <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
-                    100% Read-Only
-                  </Badge>
-                </div>
-
-                <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-                  <span>
-                    <strong>We never ask for your Master Trading Password.</strong> Enter your{' '}
-                    <strong>MT5 Investor (Read-Only) Password</strong> so AlphaSync can connect to your live broker server, verify account ownership, and mirror your trades to subscribers.
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Input
-                    label="Live Broker Server Name"
-                    type="text"
-                    value={mt5Server}
-                    onChange={(e) => setMt5Server(e.target.value)}
-                    required
-                    placeholder="e.g. Exness-Real14 or ICMarkets-Live02"
-                  />
-
-                  <Input
-                    label="MT5 Account Login ID"
-                    type="text"
-                    value={mt5Login}
-                    onChange={(e) => setMt5Login(e.target.value)}
-                    required
-                    placeholder="e.g. 1200488067"
-                  />
-
-                  <Input
-                    label="Read-Only Investor Password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={myStrategy ? 'Leave blank to keep current' : 'Enter Investor Password'}
-                  />
-                </div>
+            ) : (
+              <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
+                <span>
+                  <strong>We never ask for your Master Trading Password.</strong> Enter your{' '}
+                  <strong>MT5 Investor (Read-Only) Password</strong> so AlphaSync can verify ownership and mirror your trades to subscribers.
+                </span>
               </div>
+            )}
 
-              <div className="pt-4 border-t border-theme-subtle flex items-center justify-end gap-3">
-                <Button
-                  type="submit"
-                  isLoading={saving}
-                  leftIcon={<Save className="w-4 h-4" />}
-                >
-                  {myStrategy ? 'Save & Update Strategy' : 'Connect Real MT5 Account'}
-                </Button>
-              </div>
-            </Card>
-          </form>
-        </div>
-      </main>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Input
+                label="Live Broker Server Name"
+                type="text"
+                value={mt5Server}
+                onChange={(e) => setMt5Server(e.target.value)}
+                required
+                disabled={editingStrategy?.verifiedStatus === 'VERIFIED'}
+                placeholder="e.g. Exness-Real14"
+              />
+
+              <Input
+                label="MT5 Account Login ID"
+                type="text"
+                value={mt5Login}
+                onChange={(e) => setMt5Login(e.target.value)}
+                required
+                disabled={editingStrategy?.verifiedStatus === 'VERIFIED'}
+                placeholder="e.g. 1200488067"
+              />
+
+              <Input
+                label="Read-Only Investor Password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required={!editingStrategy}
+                placeholder={editingStrategy ? 'Leave blank to keep current' : 'Enter Investor Password'}
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-theme-subtle flex items-center justify-end gap-2.5">
+            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={saving} leftIcon={<Save className="w-4 h-4" />}>
+              {editingStrategy ? 'Save Strategy Changes' : 'Submit Strategy'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

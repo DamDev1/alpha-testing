@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { DashboardTab } from '@/components/dashboard/Sidebar';
 import { Badge } from '@/components/ui';
+import { selectPrimaryTraderStrategy } from '@/lib/strategyHelpers';
 import { ClosedTrade } from '@/types';
 
 const EMPTY_TRADES: ClosedTrade[] = [];
@@ -51,11 +52,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
     }
   };
 
-  const myStrategy =
-    strategies.find((s) => s.userId === user?.id) ||
-    strategies.find(
-      (s) => Boolean(user?.name) && s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-    );
+  const myStrategy = selectPrimaryTraderStrategy(strategies, user);
 
   const status = myStrategy?.verifiedStatus;
   const subscribersCount = myStrategy?.subscribersCount || 0;

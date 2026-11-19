@@ -49,6 +49,7 @@ interface TradingContextType {
 
   // Strategy Management
   registerStrategy: (strategyData: {
+    strategyId?: string;
     traderName: string;
     strategyTitle: string;
     description: string;
@@ -404,6 +405,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
 
   // Register strategy
   const registerStrategy = async (data: {
+    strategyId?: string;
     traderName: string;
     strategyTitle: string;
     description: string;

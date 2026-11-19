@@ -7,6 +7,7 @@ import { useTrading } from '@/context/TradingContext';
 import { useAuth } from '@/context/AuthContext';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
 import { Button, Card, Badge, Modal, ModalFooter, Input } from '@/components/ui';
+import { selectPrimaryTraderStrategy } from '@/lib/strategyHelpers';
 import {
   DollarSign,
   Wallet,
@@ -36,9 +37,7 @@ export default function EarningsPage() {
     }
   }, [user, router]);
 
-  const myStrategy = strategies.find(
-    (s) => s.userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-  );
+  const myStrategy = selectPrimaryTraderStrategy(strategies, user);
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
 

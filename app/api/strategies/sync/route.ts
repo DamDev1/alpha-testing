@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
-import Strategy from '@/models/Strategy';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
 import {
   applyProbationProgress,
+  findActiveTraderStrategy,
   formatStrategyDto,
   promoteOverdueVerifiedStrategies,
 } from '@/lib/strategyVerification';
@@ -29,10 +29,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const body = await req.json().catch(() => ({}));
     await connectToDatabase();
     await promoteOverdueVerifiedStrategies();
 
-    const strategy = await Strategy.findOne({ userId: user.userId });
+    const strategy = await findActiveTraderStrategy(
+      user.userId,
+      typeof body?.strategyId === 'string' ? body.strategyId : undefined
+    );
     if (!strategy) {
       return NextResponse.json({ error: 'No strategy connected yet' }, { status: 404 });
     }

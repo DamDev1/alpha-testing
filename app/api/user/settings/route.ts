@@ -63,7 +63,7 @@ export async function PATCH(req: NextRequest) {
       user.payoutBank = nextBank;
       user.payoutAccount = nextAccount;
 
-      await Strategy.updateOne(
+      await Strategy.updateMany(
         { userId: user._id },
         {
           $set: {

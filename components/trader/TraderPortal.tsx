@@ -7,6 +7,7 @@ import { useTrading } from '@/context/TradingContext';
 import TraderSidebar from '@/components/trader/TraderSidebar';
 import RealTraderDashboard from '@/components/dashboard/RealTraderDashboard';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
+import { selectPrimaryTraderStrategy } from '@/lib/strategyHelpers';
 import {
   AlertCircle,
   Bell,
@@ -21,11 +22,7 @@ export default function TraderPortal() {
   const { strategies, alert, clearAlert, notifications } = useTrading();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
-  const myStrategy = strategies.find(
-    (s) =>
-      s.userId === user?.id ||
-      s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-  );
+  const myStrategy = selectPrimaryTraderStrategy(strategies, user);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

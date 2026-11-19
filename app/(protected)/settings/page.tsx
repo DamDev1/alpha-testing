@@ -7,6 +7,7 @@ import { useTrading } from '@/context/TradingContext';
 import { Button, Input, Card } from '@/components/ui';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { selectPrimaryTraderStrategy } from '@/lib/strategyHelpers';
 import {
   Settings,
   User,
@@ -31,9 +32,7 @@ export default function SettingsPage() {
   const { user, updateUserProfile } = useAuth();
   const { strategies, refreshData } = useTrading();
 
-  const myStrategy = strategies.find(
-    (s) => s.userId === user?.id || s.traderName.toLowerCase() === (user?.name || '').toLowerCase()
-  );
+  const myStrategy = selectPrimaryTraderStrategy(strategies, user);
 
   const initialBank =
     stripPlaceholder(user?.payoutBank, false) ||

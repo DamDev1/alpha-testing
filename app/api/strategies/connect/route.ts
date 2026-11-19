@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
-import Strategy, { findConflictingStrategyByMT5 } from '@/models/Strategy';
+import Strategy, { findConflictingStrategyByMT5, IStrategy } from '@/models/Strategy';
 import User from '@/models/User';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const {
+      strategyId,
       strategyTitle,
       description,
       mt5Server,
@@ -57,13 +59,74 @@ export async function POST(req: NextRequest) {
     await connectToDatabase();
     const settings = await getPlatformSettings();
 
-    // Enforce 1 strategy per trader
-    const existingStrategy = user?.userId
-      ? await Strategy.findOne({ userId: user.userId })
-      : null;
-
     const normalizedLogin = String(mt5Login).trim();
     const normalizedServer = String(mt5Server).trim();
+
+    let existingStrategy: IStrategy | null = null;
+    if (strategyId) {
+      if (!mongoose.Types.ObjectId.isValid(String(strategyId))) {
+        return NextResponse.json({ error: 'Invalid strategy ID.' }, { status: 400 });
+      }
+      existingStrategy = await Strategy.findOne({ _id: String(strategyId), userId: user.userId });
+      if (!existingStrategy) {
+        return NextResponse.json({ error: 'Strategy not found.' }, { status: 404 });
+      }
+      if (existingStrategy.verifiedStatus === 'PAUSED') {
+        return NextResponse.json(
+          {
+            error:
+              'This strategy is paused. Please reach out to AlphaSync Support to resume it, or add a new strategy instead.',
+          },
+          { status: 403 }
+        );
+      }
+      if (existingStrategy.verifiedStatus === 'REJECTED') {
+        return NextResponse.json(
+          { error: 'Declined strategies cannot be edited. Please add a new strategy instead.' },
+          { status: 400 }
+        );
+      }
+      if (
+        existingStrategy.verifiedStatus === 'VERIFIED' &&
+        (normalizedLogin !== existingStrategy.mt5Login ||
+          normalizedServer.toLowerCase() !== existingStrategy.mt5Server.toLowerCase())
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'MT5 account cannot be changed on an approved strategy. You can update the title, description, fee, or investor password.',
+          },
+          { status: 400 }
+        );
+      }
+    } else if (user?.userId) {
+      const blockingStrategy = await Strategy.findOne({
+        userId: user.userId,
+        verifiedStatus: { $in: ['VERIFIED', 'PENDING_REVIEW'] },
+      })
+        .select('verifiedStatus')
+        .lean();
+
+      if (blockingStrategy?.verifiedStatus === 'VERIFIED') {
+        return NextResponse.json(
+          {
+            error:
+              'You already have an approved strategy live on the Marketplace. Only 1 active strategy is allowed per trader.',
+          },
+          { status: 409 }
+        );
+      }
+      if (blockingStrategy?.verifiedStatus === 'PENDING_REVIEW') {
+        return NextResponse.json(
+          {
+            error:
+              'You already have a strategy under verification. Please wait until it is approved or declined before submitting another one.',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const excludeId = existingStrategy ? String(existingStrategy._id) : undefined;
 
     const existingOwnerConflict = await findConflictingStrategyByMT5(

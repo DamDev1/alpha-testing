@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
-import Strategy from '@/models/Strategy';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import {
@@ -8,7 +7,7 @@ import {
   verifyMT5OwnershipChallenge,
 } from '@/lib/mt5';
 import { dispatchNotification } from '@/lib/notifications';
-import { formatStrategyDto } from '@/lib/strategyVerification';
+import { findActiveTraderStrategy, formatStrategyDto } from '@/lib/strategyVerification';
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,7 +36,10 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
-    const strategy = await Strategy.findOne({ userId: user.userId });
+    const strategy = await findActiveTraderStrategy(
+      user.userId,
+      typeof body.strategyId === 'string' ? body.strategyId : undefined
+    );
     if (!strategy) {
       return NextResponse.json(
         { error: 'Connect your Real MT5 account first before verifying ownership.' },

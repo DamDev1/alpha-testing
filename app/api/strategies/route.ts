@@ -78,12 +78,20 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    // Enforce 1 strategy per trader
-    const existingForUser = await Strategy.findOne({ userId: user.userId }).select('_id strategyTitle').lean();
-    if (existingForUser) {
+    // Block creating another strategy if an approved or pending strategy already exists
+    const existingBlocking = await Strategy.findOne({
+      userId: user.userId,
+      verifiedStatus: { $in: ['VERIFIED', 'PENDING_REVIEW'] },
+    })
+      .select('_id strategyTitle verifiedStatus')
+      .lean();
+    if (existingBlocking) {
       return NextResponse.json(
         {
-          error: `Each trader is limited to 1 strategy ("${existingForUser.strategyTitle}"). Update your existing strategy instead.`,
+          error:
+            existingBlocking.verifiedStatus === 'VERIFIED'
+              ? `You already have an approved strategy ("${existingBlocking.strategyTitle}"). Only 1 live strategy is allowed per trader.`
+              : `Your strategy ("${existingBlocking.strategyTitle}") is currently under verification. Please wait for approval or rejection before adding another.`,
         },
         { status: 409 }
       );

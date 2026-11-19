@@ -364,7 +364,9 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const traderStrategy = await Strategy.findOne({ userId: user._id }).lean();
+      const traderStrategy = await Strategy.findOne({ userId: user._id })
+        .sort({ createdAt: -1 })
+        .lean();
       const rawBank = (user.payoutBank || traderStrategy?.payoutBank || '').trim();
       const rawAccount = (user.payoutAccount || traderStrategy?.payoutAccount || '').trim();
       const isPlaceholderBank =

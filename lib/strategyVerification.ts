@@ -1,6 +1,28 @@
+import mongoose from 'mongoose';
 import Strategy, { IStrategy } from '@/models/Strategy';
 import { dispatchNotification } from '@/lib/notifications';
 import { PlatformSettingsConfig, ProbationStatus, TraderStrategy } from '@/types';
+
+/**
+ * Resolves a trader's target strategy by ID, or returns their active
+ * VERIFIED / PENDING_REVIEW strategy (falling back to latest submission).
+ */
+export async function findActiveTraderStrategy(
+  userId: string,
+  strategyId?: string
+): Promise<IStrategy | null> {
+  if (strategyId && mongoose.Types.ObjectId.isValid(strategyId)) {
+    return Strategy.findOne({ _id: strategyId, userId });
+  }
+
+  const active = await Strategy.findOne({
+    userId,
+    verifiedStatus: { $in: ['VERIFIED', 'PENDING_REVIEW'] },
+  }).sort({ createdAt: -1 });
+
+  if (active) return active;
+  return Strategy.findOne({ userId }).sort({ createdAt: -1 });
+}
 
 /**
  * Promotes strategies that passed live probation and exceeded the 24h Admin review deadline.

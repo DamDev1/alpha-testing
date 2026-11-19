@@ -43,6 +43,7 @@ export function useStrategy(id: string | undefined | null) {
 
 // ── REGISTER / CONNECT STRATEGY MUTATION ──
 export interface RegisterStrategyPayload {
+  strategyId?: string;
   traderName: string;
   strategyTitle: string;
   description: string;
