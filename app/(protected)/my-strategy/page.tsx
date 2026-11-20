@@ -241,20 +241,20 @@ export default function MyStrategyPage() {
         <DashboardSidebar currentTab="setup" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 pb-8 lg:pb-0 min-h-screen flex flex-col">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-3 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex items-center gap-2 min-w-0">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="hidden sm:inline-flex text-xs text-theme-muted hover:text-theme-primary transition-colors items-center gap-1 font-semibold"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">My Strategies</span>
+            <span className="hidden sm:inline text-theme-muted text-xs">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">My Strategies</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {canAddNewStrategy && (
               <Button
                 type="button"
@@ -262,28 +262,30 @@ export default function MyStrategyPage() {
                 onClick={openCreateModal}
                 leftIcon={<Plus className="w-3.5 h-3.5" />}
               >
-                Add New Strategy
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add New Strategy</span>
               </Button>
             )}
             <Link
               href="/my-subscribers"
-              className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Users className="w-3.5 h-3.5 text-profit" />
-              <span>View Subscribers</span>
+              <span className="sm:hidden">Subscribers</span>
+              <span className="hidden sm:inline">View Subscribers</span>
             </Link>
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <div className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-5 sm:space-y-6">
           {/* ── HERO BANNER ── */}
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+            <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black shrink-0">
                 <Settings className="w-5 h-5" />
               </div>
-              <div>
-                <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-2xl font-black tracking-tight text-theme-primary">
                   Master Strategies
                 </h1>
                 <p className="text-xs text-theme-muted mt-0.5">
@@ -330,10 +332,10 @@ export default function MyStrategyPage() {
           {pendingStrategy && (
             <Card className="space-y-4 border border-theme-subtle">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-profit" />
-                    <span>
+                    <ShieldCheck className="w-4 h-4 text-profit shrink-0" />
+                    <span className="break-words">
                       Live Verification Status &mdash; {pendingStrategy.strategyTitle}
                     </span>
                   </h3>
@@ -353,6 +355,7 @@ export default function MyStrategyPage() {
                     size="xs"
                     isLoading={syncingProgress}
                     onClick={handleSyncProgress}
+                    className="w-full sm:w-auto shrink-0"
                     leftIcon={!syncingProgress ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
                   >
                     Sync Live Progress
@@ -361,10 +364,10 @@ export default function MyStrategyPage() {
               </div>
 
               {!pendingOwnershipVerified && (
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
+                <div className="p-3 sm:p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-bold text-theme-primary">
-                      <Smartphone className="w-4 h-4 text-warning" />
+                      <Smartphone className="w-4 h-4 text-warning shrink-0" />
                       <span>Quick MT5 Ownership Check</span>
                     </div>
                     <Button
@@ -373,6 +376,7 @@ export default function MyStrategyPage() {
                       size="xs"
                       isLoading={ownershipBusy === 'GENERATE'}
                       onClick={() => handleOwnershipAction('GENERATE')}
+                      className="self-start sm:self-auto"
                       leftIcon={<RefreshCw className="w-3 h-3" />}
                     >
                       {pendingChallenge ? 'Generate New Price' : 'Generate Verification Code'}
@@ -385,28 +389,28 @@ export default function MyStrategyPage() {
                         Open MT5 on mobile or desktop and place a pending Buy Limit order with the details below <strong>(placed ~5% below market so it does not execute)</strong>. Tap <strong>Verify Ownership Now</strong>, then delete the pending order in MT5:
                       </p>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono-nums">
-                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 font-mono-nums">
+                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Symbol</span>
-                          <span className="text-sm font-black text-theme-primary">{pendingChallenge.symbol}</span>
+                          <span className="text-xs sm:text-sm font-black text-theme-primary break-all">{pendingChallenge.symbol}</span>
                         </div>
-                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
+                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Order Type</span>
-                          <span className="text-sm font-black text-cyan">Buy Limit</span>
+                          <span className="text-xs sm:text-sm font-black text-cyan">Buy Limit</span>
                         </div>
-                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle">
+                        <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
                           <span className="text-[10px] text-theme-muted uppercase font-sans block">Volume</span>
-                          <span className="text-sm font-black text-theme-primary">{pendingChallenge.volume}</span>
+                          <span className="text-xs sm:text-sm font-black text-theme-primary">{pendingChallenge.volume}</span>
                         </div>
-                        <div className="surface-card p-2.5 rounded-lg border border-profit/40 flex items-center justify-between gap-2">
-                          <div>
+                        <div className="surface-card p-2.5 rounded-lg border border-profit/40 flex items-center justify-between gap-2 min-w-0">
+                          <div className="min-w-0">
                             <span className="text-[10px] text-theme-muted uppercase font-sans block">Exact Price</span>
-                            <span className="text-sm font-black text-profit">{pendingChallenge.targetPrice}</span>
+                            <span className="text-xs sm:text-sm font-black text-profit break-all">{pendingChallenge.targetPrice}</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopyPrice(pendingChallenge.targetPrice)}
-                            className="p-1.5 rounded-lg surface-elevated hover:text-profit text-theme-muted cursor-pointer"
+                            className="p-1.5 rounded-lg surface-elevated hover:text-profit text-theme-muted cursor-pointer shrink-0"
                             title="Copy price"
                           >
                             {copiedPrice ? <CheckCircle2 className="w-4 h-4 text-profit" /> : <Copy className="w-4 h-4" />}
@@ -414,13 +418,14 @@ export default function MyStrategyPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end pt-1">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end pt-1">
                         <Button
                           type="button"
                           variant="primary"
                           size="sm"
                           isLoading={ownershipBusy === 'VERIFY'}
                           onClick={() => handleOwnershipAction('VERIFY')}
+                          className="w-full sm:w-auto"
                           leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                         >
                           Verify Ownership Now
@@ -435,49 +440,49 @@ export default function MyStrategyPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs font-mono-nums">
-                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs font-mono-nums">
+                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     1. Broker &amp; Ownership
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${pendingOwnershipVerified ? 'text-profit' : 'text-warning'}`}>
+                  <span className={`text-xs sm:text-sm font-black block mt-1 break-words ${pendingOwnershipVerified ? 'text-profit' : 'text-warning'}`}>
                     {pendingOwnershipVerified ? 'OWNERSHIP VERIFIED' : 'OWNERSHIP PENDING'}
                   </span>
-                  <span className="text-[10px] text-theme-muted font-sans">
+                  <span className="text-[10px] text-theme-muted font-sans block">
                     Starting Bal: ${pendingBaselineBal.toFixed(2)}
                   </span>
                 </div>
 
-                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle">
+                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     2. Closed Trades (Live)
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${pendingTradesCount >= rules.minProbationTrades ? 'text-profit' : 'text-warning'}`}>
+                  <span className={`text-xs sm:text-sm font-black block mt-1 break-words ${pendingTradesCount >= rules.minProbationTrades ? 'text-profit' : 'text-warning'}`}>
                     {pendingTradesCount} / {rules.minProbationTrades} Trades
                   </span>
-                  <span className="text-[10px] text-theme-muted font-sans">
+                  <span className="text-[10px] text-theme-muted font-sans block">
                     Tracked since joining
                   </span>
                 </div>
 
-                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle">
+                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     3. Live Profit Growth
                   </span>
-                  <span className={`text-sm font-black block mt-1 ${pendingGainPct > rules.minProbationGainPercent ? 'text-profit' : 'text-cyan'}`}>
+                  <span className={`text-xs sm:text-sm font-black block mt-1 break-words ${pendingGainPct > rules.minProbationGainPercent ? 'text-profit' : 'text-cyan'}`}>
                     {pendingGainPct >= 0 ? `+${pendingGainPct.toFixed(1)}%` : `${pendingGainPct.toFixed(1)}%`}
                   </span>
-                  <span className="text-[10px] text-theme-muted font-sans">
+                  <span className="text-[10px] text-theme-muted font-sans block">
                     Target: &gt;{rules.minProbationGainPercent}% (${pendingNetProfitUsd >= 0 ? `+${pendingNetProfitUsd.toFixed(2)}` : pendingNetProfitUsd.toFixed(2)})
                   </span>
                 </div>
 
-                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle">
+                <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
                   <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
                     4. Max Drawdown
                   </span>
                   <span
-                    className={`text-sm font-black block mt-1 ${
+                    className={`text-xs sm:text-sm font-black block mt-1 break-words ${
                       pendingDdPct <= rules.maxAllowedDrawdownPercent - 5
                         ? 'text-profit'
                         : pendingDdPct <= rules.maxAllowedDrawdownPercent
@@ -487,7 +492,7 @@ export default function MyStrategyPage() {
                   >
                     {pendingDdPct.toFixed(1)}%
                   </span>
-                  <span className="text-[10px] text-theme-muted font-sans">
+                  <span className="text-[10px] text-theme-muted font-sans block">
                     Max allowed: {rules.maxAllowedDrawdownPercent}%
                   </span>
                 </div>
@@ -496,7 +501,7 @@ export default function MyStrategyPage() {
           )}
 
           {/* ── STRATEGY CARDS GRID + SIDE ADD-STRATEGY CARD ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
             {myStrategies.map((strat) => {
               const st = strat.verifiedStatus;
               const gain = strat.gainPercent || 0;
@@ -505,10 +510,10 @@ export default function MyStrategyPage() {
               return (
                 <div
                   key={strat.id}
-                  className="surface-card rounded-2xl p-5 border border-theme-subtle flex flex-col justify-between gap-4"
+                  className="surface-card rounded-2xl p-4 sm:p-5 border border-theme-subtle flex flex-col justify-between gap-4 min-w-0"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
                       {st === 'VERIFIED' ? (
                         <Badge variant="profit" size="xs" icon={<ShieldCheck className="w-3 h-3" />}>
                           Live on Marketplace
@@ -527,12 +532,12 @@ export default function MyStrategyPage() {
                         </Badge>
                       )}
 
-                      <span className="text-xs font-black font-mono-nums text-theme-primary">
+                      <span className="text-xs font-black font-mono-nums text-theme-primary shrink-0">
                         ${strat.monthlyPrice}/mo
                       </span>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-black text-theme-primary truncate">
                         {strat.strategyTitle}
                       </h2>
@@ -541,7 +546,7 @@ export default function MyStrategyPage() {
                       </p>
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-theme-subtle flex items-center gap-2 text-xs font-mono-nums">
+                    <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-theme-subtle flex items-center gap-2 text-xs font-mono-nums min-w-0">
                       <Server className="w-3.5 h-3.5 text-cyan shrink-0" />
                       <span className="truncate text-theme-secondary">
                         {strat.mt5Server} (#{strat.mt5Login})
@@ -549,27 +554,27 @@ export default function MyStrategyPage() {
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-theme-subtle font-mono-nums">
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
                           Return
                         </span>
-                        <span className={`text-sm font-black ${gain >= 0 ? 'text-profit' : 'text-loss'}`}>
+                        <span className={`text-xs sm:text-sm font-black ${gain >= 0 ? 'text-profit' : 'text-loss'}`}>
                           {gain >= 0 ? `+${gain.toFixed(1)}%` : `${gain.toFixed(1)}%`}
                         </span>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
                           Drawdown
                         </span>
-                        <span className="text-sm font-black text-theme-primary">
+                        <span className="text-xs sm:text-sm font-black text-theme-primary">
                           {dd.toFixed(1)}%
                         </span>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] uppercase font-bold text-theme-muted font-sans block">
                           Copiers
                         </span>
-                        <span className="text-sm font-black text-cyan">
+                        <span className="text-xs sm:text-sm font-black text-cyan">
                           {strat.subscribersCount || 0}
                         </span>
                       </div>
@@ -595,7 +600,7 @@ export default function MyStrategyPage() {
                   </div>
 
                   {/* Card Footer */}
-                  <div className="pt-3 border-t border-theme-subtle flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-theme-subtle flex flex-wrap items-center justify-between gap-2">
                     {st === 'VERIFIED' || st === 'PENDING_REVIEW' ? (
                       <>
                         <Button
@@ -658,7 +663,7 @@ export default function MyStrategyPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="surface-card rounded-2xl p-6 border-2 border-dashed border-theme-subtle hover:border-profit/50 text-center flex flex-col items-center justify-center gap-3 transition-all cursor-pointer min-h-[260px] group"
+                className="surface-card rounded-2xl p-5 sm:p-6 border-2 border-dashed border-theme-subtle hover:border-profit/50 text-center flex flex-col items-center justify-center gap-3 transition-all cursor-pointer min-h-[200px] sm:min-h-[260px] w-full group"
               >
                 <div className="w-12 h-12 rounded-2xl bg-profit/10 text-profit flex items-center justify-center group-hover:scale-110 transition-transform">
                   <Plus className="w-6 h-6" />
@@ -676,7 +681,7 @@ export default function MyStrategyPage() {
                 </span>
               </button>
             ) : pendingStrategy ? (
-              <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[260px]">
+              <div className="surface-card rounded-2xl p-5 sm:p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[200px] sm:min-h-[260px] w-full">
                 <div className="w-12 h-12 rounded-2xl bg-warning/10 text-warning flex items-center justify-center">
                   <Clock className="w-6 h-6" />
                 </div>
@@ -690,7 +695,7 @@ export default function MyStrategyPage() {
                 </div>
               </div>
             ) : (
-              <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[260px]">
+              <div className="surface-card rounded-2xl p-5 sm:p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[200px] sm:min-h-[260px] w-full">
                 <div className="w-12 h-12 rounded-2xl bg-profit/10 text-profit flex items-center justify-center">
                   <Lock className="w-6 h-6" />
                 </div>
@@ -764,13 +769,13 @@ export default function MyStrategyPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe your trading pair focus, risk management, and target session..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm sm:text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
               />
             </div>
           </div>
 
           <div className="pt-4 border-t border-theme-subtle space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-2">
                 <Server className="w-3.5 h-3.5 text-cyan" />
                 <span>Live MT5 Account (Read-Only Investor Credentials)</span>
@@ -826,11 +831,11 @@ export default function MyStrategyPage() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-theme-subtle flex items-center justify-end gap-2.5">
-            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+          <div className="pt-4 border-t border-theme-subtle flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+            <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" isLoading={saving} leftIcon={<Save className="w-4 h-4" />}>
+            <Button type="submit" isLoading={saving} className="w-full sm:w-auto" leftIcon={<Save className="w-4 h-4" />}>
               {editingStrategy ? 'Save Strategy Changes' : 'Submit Strategy'}
             </Button>
           </div>

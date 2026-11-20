@@ -61,7 +61,7 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by trader name or strategy..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-alpha-border bg-alpha-white text-sm text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy transition-colors"
+          className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-sm text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy transition-colors"
         />
       </div>
 
@@ -112,23 +112,23 @@ function TraderCard({
     >
       <div>
         <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-white flex items-center justify-center font-bold text-sm shrink-0">
               {strategy.traderName.slice(0, 2).toUpperCase()}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-sm font-semibold text-alpha-black">
+                <span className="text-sm font-semibold text-alpha-black truncate">
                   {strategy.traderName}
                 </span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-alpha-navy" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-alpha-navy shrink-0" />
                 {strategy.isFeatured && (
                   <span className="px-1.5 py-0.5 rounded bg-alpha-orange/25 text-alpha-navy text-[10px] font-bold uppercase">
                     Featured
                   </span>
                 )}
               </div>
-              <span className="text-xs text-alpha-navy/70 block">
+              <span className="text-xs text-alpha-navy/70 block truncate">
                 {strategy.strategyTitle}
               </span>
             </div>
@@ -169,21 +169,21 @@ function TraderCard({
           {strategy.description}
         </p>
 
-        <div className="grid grid-cols-3 gap-2 rounded-lg border border-alpha-border bg-alpha-border/25 p-3 text-center text-xs mb-4">
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Win Rate</span>
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 rounded-lg border border-alpha-border bg-alpha-border/25 p-2.5 sm:p-3 text-center text-xs mb-4">
+          <div className="min-w-0">
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block truncate">Win Rate</span>
             <span className="font-bold font-mono-nums text-alpha-navy">
               {(strategy.winRatePercent || 0).toFixed(1)}%
             </span>
           </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Drawdown</span>
+          <div className="min-w-0">
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block truncate">Drawdown</span>
             <span className="font-bold font-mono-nums text-alpha-black">
               {(strategy.drawdownPercent || 0).toFixed(1)}%
             </span>
           </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">Copiers</span>
+          <div className="min-w-0">
+            <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block truncate">Copiers</span>
             <span className="font-bold font-mono-nums text-alpha-black">
               {strategy.subscribersCount || 0}
             </span>
@@ -191,7 +191,7 @@ function TraderCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between pt-3 border-t border-alpha-border">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-alpha-border">
         <div>
           <span className="text-base font-bold font-mono-nums text-alpha-black">
             ${strategy.monthlyPrice}

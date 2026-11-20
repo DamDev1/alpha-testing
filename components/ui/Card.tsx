@@ -17,9 +17,9 @@ const variantStyles: Record<CardVariant, string> = {
 
 const paddingStyles = {
   none: '',
-  sm: 'p-4',
-  md: 'p-6',
-  lg: 'p-8',
+  sm: 'p-3.5 sm:p-4',
+  md: 'p-4 sm:p-6',
+  lg: 'p-5 sm:p-8',
 };
 
 export function Card({
@@ -32,7 +32,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl transition-all ${variantStyles[variant]} ${paddingStyles[padding]} ${
+      className={`min-w-0 rounded-2xl transition-all ${variantStyles[variant]} ${paddingStyles[padding]} ${
         hoverable ? 'hover:border-[var(--border-focus)] hover:scale-[1.01]' : ''
       } ${className}`}
       {...props}

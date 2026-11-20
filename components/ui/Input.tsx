@@ -29,7 +29,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
 
     return (
-      <div className={`w-full flex flex-col gap-1.5 ${containerClassName}`}>
+      <div className={`w-full min-w-0 flex flex-col gap-1.5 ${containerClassName}`}>
         {label && (
           <label
             htmlFor={inputId}
@@ -39,7 +39,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
 
-        <div className="relative flex items-center w-full">
+        <div className="relative flex items-center w-full min-w-0">
           {leftIcon && (
             <div className="absolute left-3.5 flex items-center pointer-events-none text-theme-muted">
               {leftIcon}
@@ -50,7 +50,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             ref={ref}
             disabled={disabled}
-            className={`w-full rounded-xl border bg-[var(--bg-elevated)] text-sm text-theme-primary placeholder:text-theme-muted transition-all outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`w-full min-w-0 rounded-xl border bg-[var(--bg-elevated)] text-base sm:text-sm text-theme-primary placeholder:text-theme-muted transition-all outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
               leftIcon ? 'pl-10' : 'pl-3.5'
             } ${rightIcon ? 'pr-10' : 'pr-3.5'} py-2.5 ${
               error

@@ -70,7 +70,7 @@ export function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
     >
       {/* Backdrop */}
       <div
@@ -81,12 +81,12 @@ export function Modal({
       {/* Modal Dialog Card */}
       <div
         ref={modalRef}
-        className={`relative w-full ${sizeClasses[size]} surface-card rounded-2xl shadow-2xl border border-theme-subtle z-10 overflow-hidden flex flex-col max-h-[90vh] animate-fadeInUp ${className}`}
+        className={`relative w-full ${sizeClasses[size]} surface-card rounded-2xl shadow-2xl border border-theme-subtle z-10 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh] animate-fadeInUp ${className}`}
       >
         {/* Header (if title or close button) */}
         {(title || showCloseButton) && (
-          <div className="flex items-start justify-between px-6 py-5 border-b border-theme-subtle bg-[var(--bg-surface)] shrink-0">
-            <div>
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-4 sm:py-5 border-b border-theme-subtle bg-[var(--bg-surface)] shrink-0">
+            <div className="min-w-0">
               {title && (
                 <h3 className="text-base sm:text-lg font-bold text-theme-primary tracking-tight">
                   {title}
@@ -104,7 +104,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -113,7 +113,7 @@ export function Modal({
         )}
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto flex-1 text-sm text-theme-secondary">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 text-sm text-theme-secondary">
           {children}
         </div>
       </div>
@@ -132,7 +132,7 @@ export function ModalFooter({
 }) {
   return (
     <div
-      className={`px-6 py-4 border-t border-theme-subtle bg-[var(--bg-elevated)]/50 flex items-center justify-end gap-3 shrink-0 ${className}`}
+      className={`-mx-4 -mb-4 sm:-mx-6 sm:-mb-6 mt-4 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-theme-subtle bg-[var(--bg-elevated)]/50 flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2.5 shrink-0 ${className}`}
     >
       {children}
     </div>

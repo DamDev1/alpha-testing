@@ -229,19 +229,19 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
     ringCircumference - (Math.min(100, Math.max(0, winRatePercent)) / 100) * ringCircumference;
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in font-sans">
+    <div className="space-y-6 pb-8 lg:pb-12 animate-fade-in font-sans">
       {/* ── 1. CLEAN EXECUTIVE HERO BANNER ── */}
-      <div className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           {/* Identity & Metadata */}
-          <div className="flex items-start sm:items-center gap-4">
-            <div className="size-14 rounded-xl bg-alpha-navy text-alpha-white font-bold text-lg flex items-center justify-center shrink-0 shadow-xs">
+          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+            <div className="size-12 sm:size-14 rounded-xl bg-alpha-navy text-alpha-white font-bold text-base sm:text-lg flex items-center justify-center shrink-0 shadow-xs">
               {(myStrategy?.traderName || user?.name || 'RT').slice(0, 2).toUpperCase()}
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   {myStrategy?.strategyTitle || `${user?.name || 'Real Trader'}'s Strategy`}
                 </h1>
 
@@ -302,8 +302,8 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
           </div>
 
           {/* Capital Highlights & Actions */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-3.5 py-2">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-3.5 py-2 flex-1 min-w-[130px] sm:flex-initial">
               <span className="text-[10px] uppercase font-semibold text-slate-500 block">
                 Connected Capital
               </span>
@@ -312,7 +312,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
               </span>
             </div>
 
-            <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-3.5 py-2">
+            <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-3.5 py-2 flex-1 min-w-[140px] sm:flex-initial">
               <span className="text-[10px] uppercase font-semibold text-slate-500 block">
                 Current Live Equity
               </span>
@@ -452,10 +452,10 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
       {/* ── 3. PERFORMANCE CHART & WIN/LOSS ANALYTICS ── */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 8 Cols: Equity Curve */}
-        <div className="lg:col-span-8 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between shadow-xs">
+        <div className="lg:col-span-8 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 flex flex-col justify-between shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-alpha-border">
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                   {chartMode === 'EQUITY'
                     ? 'Account Equity Trajectory'
@@ -465,7 +465,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                   Live MT5 Feed
                 </span>
               </div>
-              <div className="flex items-baseline gap-2.5 mt-1.5">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1.5">
                 <span className="text-2xl font-bold font-mono-nums text-slate-900 dark:text-white">
                   {chartMode === 'EQUITY'
                     ? `$${activePoint.equity.toLocaleString('en-US', {
@@ -510,10 +510,10 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
           </div>
 
           {/* Clean, Crisp SVG Curve */}
-          <div className="relative w-full h-[220px] mt-4 select-none">
+          <div className="relative w-full mt-4 select-none">
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
-              className="w-full h-full overflow-visible"
+              className="w-full h-[170px] sm:h-[220px] overflow-visible"
               onMouseLeave={() => setHoverIdx(null)}
             >
               <defs>
@@ -590,22 +590,27 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                 />
               )}
 
-              {chartPoints.map((_, i) => (
-                <rect
-                  key={i}
-                  x={getX(i) - svgW / chartPoints.length / 2}
-                  y={0}
-                  width={svgW / chartPoints.length}
-                  height={svgH}
-                  fill="transparent"
-                  className="cursor-crosshair"
-                  onMouseEnter={() => setHoverIdx(i)}
-                />
-              ))}
+              {chartPoints.map((_, i) => {
+                const barWidth = svgW / chartPoints.length;
+                const x = Math.max(0, Math.min(svgW - barWidth, getX(i) - barWidth / 2));
+                return (
+                  <rect
+                    key={i}
+                    x={x}
+                    y={0}
+                    width={barWidth}
+                    height={svgH}
+                    fill="transparent"
+                    className="cursor-crosshair"
+                    onMouseEnter={() => setHoverIdx(i)}
+                    onClick={() => setHoverIdx(i)}
+                  />
+                );
+              })}
             </svg>
           </div>
 
-          <div className="flex items-center justify-between pt-3 border-t border-alpha-border text-xs text-slate-500 font-mono-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-alpha-border text-xs text-slate-500 font-mono-nums">
             <span>
               Connected: ${initialBalance.toLocaleString()} &rarr; Current: ${currentEquity.toLocaleString()}
             </span>
@@ -616,13 +621,13 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
         </div>
 
         {/* Right 4 Cols: Win Rate & Profit/Loss Breakdown */}
-        <div className="lg:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between space-y-5 shadow-xs">
+        <div className="lg:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 flex flex-col justify-between space-y-5 shadow-xs">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white border-b border-alpha-border pb-3">
               Live Win / Loss Analytics
             </h2>
 
-            <div className="flex items-center justify-center gap-6 py-5">
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-5">
               <div className="relative size-28 flex items-center justify-center">
                 <svg className="size-full -rotate-90" viewBox="0 0 110 110">
                   <circle
@@ -739,11 +744,11 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
       {/* ── 4. CONNECTED COPY TRADERS & VERIFICATION STATUS ── */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 7 Cols: Active Copy Traders */}
-        <div className="lg:col-span-7 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-            <div>
+        <div className="lg:col-span-7 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-alpha-border pb-3">
+            <div className="min-w-0">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                <UsersRound className="size-4 text-slate-500" />
+                <UsersRound className="size-4 text-slate-500 shrink-0" />
                 <span>Connected Copy Traders ({myActiveSubscribers.length})</span>
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -752,7 +757,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
             </div>
             <Link
               href="/my-subscribers"
-              className="text-xs font-semibold text-alpha-navy dark:text-slate-300 hover:underline"
+              className="text-xs font-semibold text-alpha-navy dark:text-slate-300 hover:underline shrink-0"
             >
               View All &rarr;
             </Link>
@@ -763,15 +768,15 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
               No active Copy Traders connected yet. Once your strategy is approved on Browse Traders, subscribers appear here.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono-nums">
+            <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[600px] text-left text-xs font-mono-nums">
                 <thead>
                   <tr className="border-b border-alpha-border text-slate-500 text-[10px] uppercase font-sans">
-                    <th className="pb-2">Copier MT5</th>
-                    <th className="pb-2">Connected With</th>
-                    <th className="pb-2">Current Balance</th>
-                    <th className="pb-2">Sizing</th>
-                    <th className="pb-2 text-right">Your Payout</th>
+                    <th className="pb-2 pr-3 whitespace-nowrap">Copier MT5</th>
+                    <th className="pb-2 px-2.5 whitespace-nowrap">Connected With</th>
+                    <th className="pb-2 px-2.5 whitespace-nowrap">Current Balance</th>
+                    <th className="pb-2 px-2.5 whitespace-nowrap">Sizing</th>
+                    <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Your Payout</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-alpha-border">
@@ -781,7 +786,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                     const diff = Number((curCap - initCap).toFixed(2));
                     return (
                       <tr key={sub.id} className="hover:bg-alpha-border/20 transition-colors">
-                        <td className="py-3 font-sans">
+                        <td className="py-3 pr-3 font-sans whitespace-nowrap">
                           <span className="font-semibold text-slate-900 dark:text-white block">
                             {sub.mt5Server} (#{sub.mt5Login})
                           </span>
@@ -789,10 +794,10 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                             Expires {new Date(sub.expiryDate).toLocaleDateString()}
                           </span>
                         </td>
-                        <td className="py-3 font-semibold text-slate-900 dark:text-white">
+                        <td className="py-3 px-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                           ${initCap.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <span className="font-bold text-slate-900 dark:text-white block">
                             ${curCap.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
@@ -806,12 +811,12 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                             </span>
                           )}
                         </td>
-                        <td className="py-3 text-slate-600 dark:text-slate-400 font-sans text-[11px]">
+                        <td className="py-3 px-2.5 text-slate-600 dark:text-slate-400 font-sans text-[11px] whitespace-nowrap">
                           {sub.lotSizingMode === 'PROPORTIONAL'
                             ? `${sub.lotMultiplier || 1}x Prop`
                             : `${sub.lotSize} Lots`}
                         </td>
-                        <td className="py-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="py-3 pl-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                           +${sub.traderPayout.toFixed(2)}
                         </td>
                       </tr>
@@ -824,7 +829,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
         </div>
 
         {/* Right 5 Cols: Live Verification Checklist & Drawdown Safety */}
-        <div className="lg:col-span-5 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between space-y-4 shadow-xs">
+        <div className="lg:col-span-5 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 flex flex-col justify-between space-y-4 shadow-xs">
           <div className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2 border-b border-alpha-border pb-3">
               <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
@@ -884,22 +889,22 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
       </section>
 
       {/* ── 5. FILTERABLE AUDITED MT5 TRADE HISTORY ── */}
-      <section className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 space-y-4 shadow-xs">
+      <section className="rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 space-y-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-            <History className="size-4 text-slate-500" />
+            <History className="size-4 text-slate-500 shrink-0" />
             <span>Trade History ({filteredTrades.length})</span>
           </h2>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-initial min-w-[160px]">
               <Search className="size-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={symbolSearch}
                 onChange={(e) => setSymbolSearch(e.target.value)}
                 placeholder="Filter pair (e.g. XAUUSD)..."
-                className="pl-8 pr-3 py-1 rounded-lg border border-alpha-border bg-alpha-white text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-alpha-navy"
+                className="w-full pl-8 pr-3 py-1.5 sm:py-1 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-alpha-navy"
               />
             </div>
 
@@ -923,16 +928,16 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
         </div>
 
         {filteredTrades.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono-nums">
+          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[640px] text-left text-xs font-mono-nums">
               <thead>
                 <tr className="border-b border-alpha-border text-slate-500 text-[10px] uppercase font-sans">
-                  <th className="pb-2">Symbol</th>
-                  <th className="pb-2">Side</th>
-                  <th className="pb-2">Lots</th>
-                  <th className="pb-2">Entry &rarr; Exit</th>
-                  <th className="pb-2">Closed At</th>
-                  <th className="pb-2 text-right">Realized PnL</th>
+                  <th className="pb-2 pr-3 whitespace-nowrap">Symbol</th>
+                  <th className="pb-2 px-2.5 whitespace-nowrap">Side</th>
+                  <th className="pb-2 px-2.5 whitespace-nowrap">Lots</th>
+                  <th className="pb-2 px-2.5 whitespace-nowrap">Entry &rarr; Exit</th>
+                  <th className="pb-2 px-2.5 whitespace-nowrap">Closed At</th>
+                  <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Realized PnL</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-alpha-border">
@@ -941,10 +946,10 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                   const isBuy = trade.type === 'BUY';
                   return (
                     <tr key={trade.id} className="hover:bg-alpha-border/20 transition-colors">
-                      <td className="py-2.5 font-bold font-sans text-slate-900 dark:text-white">
+                      <td className="py-2.5 pr-3 font-bold font-sans text-slate-900 dark:text-white whitespace-nowrap">
                         {trade.symbol}
                       </td>
-                      <td className="py-2.5">
+                      <td className="py-2.5 px-2.5 whitespace-nowrap">
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold font-sans ${
                             isBuy
@@ -955,12 +960,12 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                           {trade.type}
                         </span>
                       </td>
-                      <td className="py-2.5 text-slate-800 dark:text-slate-200">{trade.lots}</td>
-                      <td className="py-2.5 text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-2.5 text-slate-800 dark:text-slate-200 whitespace-nowrap">{trade.lots}</td>
+                      <td className="py-2.5 px-2.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                         {trade.openPrice} &rarr; {trade.closePrice}
                       </td>
-                      <td className="py-2.5 text-slate-500 font-sans text-[11px]">{trade.closeTime || '—'}</td>
-                      <td className="py-2.5 text-right font-bold">
+                      <td className="py-2.5 px-2.5 text-slate-500 font-sans text-[11px] whitespace-nowrap">{trade.closeTime || '—'}</td>
+                      <td className="py-2.5 pl-2.5 text-right font-bold whitespace-nowrap">
                         <span
                           className={
                             profit >= 0

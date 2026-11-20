@@ -108,30 +108,30 @@ export default function SettingsPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Settings</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">Settings</span>
           </div>
-          <ThemeToggle showLabel />
+          <ThemeToggle showLabel className="[&>span]:hidden sm:[&>span]:inline shrink-0" />
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <Card variant="default" padding="md" className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+          <Card variant="default" padding="md" className="flex items-start sm:items-center gap-3.5">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
               <Settings className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
                 Account &amp; Preferences
               </h1>
               <p className="text-xs text-theme-muted mt-0.5">
@@ -228,8 +228,8 @@ export default function SettingsPage() {
                 </h2>
 
                 <div className="space-y-3">
-                  <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
-                    <div>
+                  <label className="flex items-center justify-between gap-3 p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
+                    <div className="min-w-0">
                       <span className="text-xs font-bold text-theme-primary block">Real-time Trade Toasts</span>
                       <span className="text-[11px] text-theme-muted">Display floating toast when a trade is mirrored</span>
                     </div>
@@ -237,12 +237,12 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={tradeExecutionToasts}
                       onChange={(e) => setTradeExecutionToasts(e.target.checked)}
-                      className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
+                      className="shrink-0 accent-[var(--profit)] w-4 h-4 cursor-pointer"
                     />
                   </label>
 
-                  <label className="flex items-center justify-between p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
-                    <div>
+                  <label className="flex items-center justify-between gap-3 p-3 surface-elevated rounded-xl border border-theme-subtle cursor-pointer hover:border-theme-medium transition-colors">
+                    <div className="min-w-0">
                       <span className="text-xs font-bold text-theme-primary block">Email Subscription Alerts</span>
                       <span className="text-[11px] text-theme-muted">Receive email notification when your subscription renews</span>
                     </div>
@@ -250,7 +250,7 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={emailNotifications}
                       onChange={(e) => setEmailNotifications(e.target.checked)}
-                      className="accent-[var(--profit)] w-4 h-4 cursor-pointer"
+                      className="shrink-0 accent-[var(--profit)] w-4 h-4 cursor-pointer"
                     />
                   </label>
                 </div>
@@ -262,6 +262,7 @@ export default function SettingsPage() {
                   size="md"
                   isLoading={saving}
                   leftIcon={<Save className="w-4 h-4" />}
+                  className="w-full sm:w-auto"
                 >
                   Save Changes
                 </Button>

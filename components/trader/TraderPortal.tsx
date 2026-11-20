@@ -32,11 +32,11 @@ export default function TraderPortal() {
       <TraderSidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 pb-8 lg:pb-0 min-h-screen flex flex-col">
         {/* Top Header Bar */}
-        <header className="sticky top-14 lg:top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-alpha-border bg-alpha-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+        <header className="sticky top-14 lg:top-0 z-20 flex min-h-14 sm:min-h-16 py-2.5 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-alpha-border bg-alpha-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="truncate text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               Real Trader Overview
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -45,12 +45,12 @@ export default function TraderPortal() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setIsNotificationOpen(true)}
               aria-label="View notifications"
-              className="relative flex size-9 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer shadow-xs"
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer shadow-xs"
             >
               <Bell aria-hidden="true" className="size-4" />
               {unreadCount > 0 && (
@@ -62,10 +62,11 @@ export default function TraderPortal() {
 
             <Link
               href="/my-strategy"
-              className="flex h-9 items-center gap-2 rounded-lg bg-alpha-orange px-3.5 text-xs font-bold text-alpha-navy transition hover:bg-alpha-orange/90 shadow-xs sm:px-4"
+              className="flex h-9 items-center gap-1.5 sm:gap-2 rounded-lg bg-alpha-orange px-2.5 sm:px-4 text-xs font-bold text-alpha-navy transition hover:bg-alpha-orange/90 shadow-xs whitespace-nowrap"
             >
-              <ChartNoAxesCombined aria-hidden="true" className="size-4" />
-              <span>{myStrategy ? 'Strategy Settings' : 'Connect MT5'}</span>
+              <ChartNoAxesCombined aria-hidden="true" className="size-4 shrink-0" />
+              <span className="sm:hidden">{myStrategy ? 'Strategy' : 'Connect MT5'}</span>
+              <span className="hidden sm:inline">{myStrategy ? 'Strategy Settings' : 'Connect MT5'}</span>
             </Link>
           </div>
         </header>
@@ -74,7 +75,7 @@ export default function TraderPortal() {
         {alert && (
           <div className="px-4 pt-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl rounded-lg border border-alpha-border bg-alpha-white px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-alpha-navy shadow-xs">
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {alert.type === 'success' && (
                   <CheckCircle2 className="size-4 text-alpha-navy shrink-0" />
                 )}
@@ -84,12 +85,13 @@ export default function TraderPortal() {
                 {alert.type === 'info' && (
                   <Info className="size-4 text-alpha-navy shrink-0" />
                 )}
-                <span>{alert.message}</span>
+                <span className="min-w-0 break-words">{alert.message}</span>
               </div>
               <button
                 type="button"
                 onClick={clearAlert}
-                className="rounded p-1 text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
+                aria-label="Dismiss alert"
+                className="shrink-0 rounded p-1 text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
               >
                 <X className="size-4" />
               </button>

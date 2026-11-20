@@ -387,30 +387,30 @@ export default function AdminCopierPortfolioPage() {
         <DashboardSidebar currentTab="subscribers" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2 text-xs">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
             <Link
               href="/admin/copy-traders"
-              className="text-alpha-navy/70 hover:text-alpha-black font-semibold flex items-center gap-1"
+              className="text-alpha-navy/70 hover:text-alpha-black font-semibold flex items-center gap-1 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Copy Traders</span>
             </Link>
-            <span className="text-alpha-navy/50">/</span>
-            <span className="font-bold text-alpha-black">
+            <span className="text-alpha-navy/50 shrink-0">/</span>
+            <span className="font-bold text-alpha-black truncate">
               {portfolio?.user.name || 'Portfolio'}
             </span>
           </div>
 
           {portfolio?.user && (
-            <Badge variant={portfolio.user.isSuspended ? 'loss' : 'profit'} size="xs">
+            <Badge variant={portfolio.user.isSuspended ? 'loss' : 'profit'} size="xs" className="shrink-0">
               {portfolio.user.isSuspended ? 'SUSPENDED' : 'ACTIVE COPIER'}
             </Badge>
           )}
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-20">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
           {loadingPortfolio ? (
             <Card className="p-12 text-center text-xs text-alpha-navy/70">
               Loading Copy Trader portfolio...
@@ -422,13 +422,13 @@ export default function AdminCopierPortfolioPage() {
           ) : (
             <>
               {/* ── 1. HERO PROFILE BANNER ── */}
-              <div className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-alpha-navy text-alpha-orange flex items-center justify-center font-bold text-lg shrink-0">
+              <div className="rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 shadow-xs">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-alpha-navy text-alpha-orange flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
                       {portfolio.user.name.slice(0, 2).toUpperCase()}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
                           {portfolio.user.name}
@@ -440,7 +440,7 @@ export default function AdminCopierPortfolioPage() {
                           {portfolio.user.isSuspended ? 'SUSPENDED' : 'VERIFIED COPIER'}
                         </Badge>
                       </div>
-                      <p className="text-xs text-alpha-navy/70 mt-1">
+                      <p className="text-xs text-alpha-navy/70 mt-1 break-all">
                         {portfolio.user.email} &bull; Joined{' '}
                         {new Date(portfolio.user.createdAt).toLocaleDateString('en-US', {
                           month: 'short',
@@ -452,8 +452,8 @@ export default function AdminCopierPortfolioPage() {
                   </div>
 
                   {/* Hero Quick Stats & Action */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-4 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-4 py-2.5 flex-1 sm:flex-initial">
                       <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">
                         MT5 Equity
                       </span>
@@ -462,7 +462,7 @@ export default function AdminCopierPortfolioPage() {
                       </span>
                     </div>
 
-                    <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-4 py-2.5">
+                    <div className="rounded-xl border border-alpha-border bg-alpha-border/20 px-4 py-2.5 flex-1 sm:flex-initial">
                       <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block">
                         Wallet Credits
                       </span>
@@ -474,7 +474,7 @@ export default function AdminCopierPortfolioPage() {
                     <button
                       onClick={handleToggleSuspend}
                       disabled={actionBusyId === 'suspend'}
-                      className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      className={`w-full sm:w-auto justify-center px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                         portfolio.user.isSuspended
                           ? 'bg-alpha-navy text-alpha-white border-alpha-navy'
                           : 'bg-alpha-orange/20 border-alpha-orange text-alpha-black hover:bg-alpha-orange/30'
@@ -515,15 +515,15 @@ export default function AdminCopierPortfolioPage() {
               )}
 
               {/* ── 2. TOP 4 PERFORMANCE METRIC CARDS ── */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
-                  <div className="flex items-center justify-between">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="rounded-xl border border-alpha-border bg-alpha-white p-3.5 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
                       Net Realized P&amp;L
                     </span>
-                    <Activity className="w-4 h-4 text-alpha-navy" />
+                    <Activity className="w-4 h-4 shrink-0 text-alpha-navy" />
                   </div>
-                  <p className="text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
+                  <p className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
                     {portfolio.summary.netPnl >= 0
                       ? `+$${portfolio.summary.netPnl.toFixed(2)}`
                       : `-$${Math.abs(portfolio.summary.netPnl).toFixed(2)}`}
@@ -533,14 +533,14 @@ export default function AdminCopierPortfolioPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
-                  <div className="flex items-center justify-between">
+                <div className="rounded-xl border border-alpha-border bg-alpha-white p-3.5 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
                       Gross Profit
                     </span>
-                    <TrendingUp className="w-4 h-4 text-alpha-navy" />
+                    <TrendingUp className="w-4 h-4 shrink-0 text-alpha-navy" />
                   </div>
-                  <p className="text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
+                  <p className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
                     +${portfolio.summary.totalProfit.toFixed(2)}
                   </p>
                   <p className="text-xs text-alpha-navy/65 mt-1">
@@ -548,14 +548,14 @@ export default function AdminCopierPortfolioPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
-                  <div className="flex items-center justify-between">
+                <div className="rounded-xl border border-alpha-border bg-alpha-white p-3.5 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
                       Gross Loss
                     </span>
-                    <TrendingDown className="w-4 h-4 text-alpha-orange" />
+                    <TrendingDown className="w-4 h-4 shrink-0 text-alpha-orange" />
                   </div>
-                  <p className="text-2xl font-bold font-mono-nums text-alpha-black mt-2">
+                  <p className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-2">
                     -${portfolio.summary.totalLoss.toFixed(2)}
                   </p>
                   <p className="text-xs text-alpha-navy/65 mt-1">
@@ -563,14 +563,14 @@ export default function AdminCopierPortfolioPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-5">
-                  <div className="flex items-center justify-between">
+                <div className="rounded-xl border border-alpha-border bg-alpha-white p-3.5 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/70">
                       Profit Factor
                     </span>
-                    <Award className="w-4 h-4 text-alpha-orange" />
+                    <Award className="w-4 h-4 shrink-0 text-alpha-orange" />
                   </div>
-                  <p className="text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
+                  <p className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-2">
                     {analytics.profitFactor.toFixed(2)}x
                   </p>
                   <p className="text-xs text-alpha-navy/65 mt-1">
@@ -582,10 +582,10 @@ export default function AdminCopierPortfolioPage() {
               {/* ── 3. INTERACTIVE PORTFOLIO CHART & WIN/LOSS ANALYTICS ── */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left 8 Cols: Interactive Cumulative PnL / Equity Growth Chart */}
-                <div className="lg:col-span-8 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between">
+                <div className="lg:col-span-8 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 flex flex-col justify-between">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-alpha-border">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-alpha-black">
                           {chartMode === 'PNL'
                             ? 'Cumulative Profit & Loss Curve'
@@ -595,7 +595,7 @@ export default function AdminCopierPortfolioPage() {
                           Interactive
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-2.5 mt-1.5">
+                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1.5">
                         <span className="text-2xl font-bold font-mono-nums text-alpha-navy">
                           {chartMode === 'PNL'
                             ? activePoint.cumPnl >= 0
@@ -639,10 +639,10 @@ export default function AdminCopierPortfolioPage() {
                   </div>
 
                   {/* SVG Curve */}
-                  <div className="relative w-full h-[230px] mt-4 select-none">
+                  <div className="relative w-full mt-4 select-none">
                     <svg
                       viewBox={`0 0 ${svgW} ${svgH}`}
-                      className="w-full h-full overflow-visible"
+                      className="w-full h-[170px] sm:h-[230px] overflow-visible"
                       onMouseLeave={() => setHoverIdx(null)}
                     >
                       <defs>
@@ -725,23 +725,28 @@ export default function AdminCopierPortfolioPage() {
                       )}
 
                       {/* Invisible Hover Columns */}
-                      {chartPoints.map((_, i) => (
-                        <rect
-                          key={i}
-                          x={getX(i) - svgW / chartPoints.length / 2}
-                          y={0}
-                          width={svgW / chartPoints.length}
-                          height={svgH}
-                          fill="transparent"
-                          className="cursor-crosshair"
-                          onMouseEnter={() => setHoverIdx(i)}
-                        />
-                      ))}
+                      {chartPoints.map((_, i) => {
+                        const barWidth = svgW / chartPoints.length;
+                        const x = Math.max(0, Math.min(svgW - barWidth, getX(i) - barWidth / 2));
+                        return (
+                          <rect
+                            key={i}
+                            x={x}
+                            y={0}
+                            width={barWidth}
+                            height={svgH}
+                            fill="transparent"
+                            className="cursor-crosshair"
+                            onMouseEnter={() => setHoverIdx(i)}
+                            onClick={() => setHoverIdx(i)}
+                          />
+                        );
+                      })}
                     </svg>
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-alpha-border text-[11px] text-alpha-navy/70">
-                    <span>Hover over the curve to inspect trade-by-trade performance</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-alpha-border text-[11px] text-alpha-navy/70">
+                    <span>Hover or tap the curve to inspect trade-by-trade performance</span>
                     <span className="font-mono-nums font-semibold text-alpha-navy">
                       {portfolio.summary.totalClosedTrades} Recorded Trades
                     </span>
@@ -749,14 +754,14 @@ export default function AdminCopierPortfolioPage() {
                 </div>
 
                 {/* Right 4 Cols: Win Rate Ring Gauge & Profit vs Loss Distribution */}
-                <div className="lg:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 flex flex-col justify-between space-y-5">
+                <div className="lg:col-span-4 rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-6 flex flex-col justify-between space-y-5">
                   <div>
                     <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black border-b border-alpha-border pb-3">
                       Win / Loss Breakdown
                     </h2>
 
                     {/* SVG Ring Gauge */}
-                    <div className="flex items-center justify-center gap-6 py-5">
+                    <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-5">
                       <div className="relative w-28 h-28 flex items-center justify-center">
                         <svg className="w-full h-full -rotate-90" viewBox="0 0 110 110">
                           <circle
@@ -1059,27 +1064,27 @@ export default function AdminCopierPortfolioPage() {
                       No open positions currently active for this Copy Trader.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs font-mono-nums">
+                    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                      <table className="w-full min-w-[580px] text-left text-xs font-mono-nums">
                         <thead>
                           <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                            <th className="pb-2">Symbol</th>
-                            <th className="pb-2">Type</th>
-                            <th className="pb-2">Lots</th>
-                            <th className="pb-2">Open</th>
-                            <th className="pb-2">Trader</th>
-                            <th className="pb-2 text-right">Floating PnL</th>
+                            <th className="pb-2 pr-3 whitespace-nowrap">Symbol</th>
+                            <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
+                            <th className="pb-2 px-2.5 whitespace-nowrap">Lots</th>
+                            <th className="pb-2 px-2.5 whitespace-nowrap">Open</th>
+                            <th className="pb-2 px-2.5 whitespace-nowrap">Trader</th>
+                            <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Floating PnL</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-alpha-border">
                           {portfolio.openPositions.map((pos) => (
                             <tr key={pos.id}>
-                              <td className="py-2.5 font-bold text-alpha-black">{pos.symbol}</td>
-                              <td className="py-2.5 font-semibold text-alpha-navy">{pos.type}</td>
-                              <td className="py-2.5 text-alpha-black">{pos.lots}</td>
-                              <td className="py-2.5 text-alpha-black">{pos.openPrice}</td>
-                              <td className="py-2.5 font-sans text-alpha-navy">{pos.traderName}</td>
-                              <td className="py-2.5 text-right font-bold text-alpha-navy">
+                              <td className="py-2.5 pr-3 font-bold text-alpha-black whitespace-nowrap">{pos.symbol}</td>
+                              <td className="py-2.5 px-2.5 font-semibold text-alpha-navy whitespace-nowrap">{pos.type}</td>
+                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">{pos.lots}</td>
+                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">{pos.openPrice}</td>
+                              <td className="py-2.5 px-2.5 font-sans text-alpha-navy whitespace-nowrap">{pos.traderName}</td>
+                              <td className="py-2.5 pl-2.5 text-right font-bold text-alpha-navy whitespace-nowrap">
                                 {pos.floatingProfit >= 0
                                   ? `+$${pos.floatingProfit.toFixed(2)}`
                                   : `-$${Math.abs(pos.floatingProfit).toFixed(2)}`}
@@ -1094,22 +1099,22 @@ export default function AdminCopierPortfolioPage() {
               </div>
 
               {/* ── 6. CLOSED TRADE HISTORY LEDGER WITH FILTERS ── */}
-              <Card className="p-5 sm:p-6 space-y-4">
+              <Card className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                    <History className="w-4 h-4 text-alpha-navy" />
+                    <History className="w-4 h-4 shrink-0 text-alpha-navy" />
                     <span>Closed Trade History ({filteredTrades.length})</span>
                   </h2>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-initial min-w-[160px]">
                       <Search className="w-3.5 h-3.5 text-alpha-navy/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={symbolSearch}
                         onChange={(e) => setSymbolSearch(e.target.value)}
                         placeholder="Filter pair or trader..."
-                        className="pl-8 pr-3 py-1 rounded-lg border border-alpha-border bg-alpha-white text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
+                        className="w-full pl-8 pr-3 py-1.5 sm:py-1 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
                       />
                     </div>
 
@@ -1137,26 +1142,26 @@ export default function AdminCopierPortfolioPage() {
                     No closed trades matching your filter.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono-nums">
+                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <table className="w-full min-w-[740px] text-left text-xs font-mono-nums">
                       <thead>
                         <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2">Ticket</th>
-                          <th className="pb-2">Symbol</th>
-                          <th className="pb-2">Side</th>
-                          <th className="pb-2">Lots</th>
-                          <th className="pb-2">Entry &rarr; Exit</th>
-                          <th className="pb-2">Copied Trader</th>
-                          <th className="pb-2">Closed At</th>
-                          <th className="pb-2 text-right">Realized PnL</th>
+                          <th className="pb-2 pr-3 whitespace-nowrap">Ticket</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Symbol</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Side</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Lots</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Entry &rarr; Exit</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Copied Trader</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Closed At</th>
+                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Realized PnL</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-alpha-border">
                         {filteredTrades.map((trade) => (
                           <tr key={trade.id} className="hover:bg-alpha-border/20">
-                            <td className="py-2.5 text-alpha-navy/70">#{trade.ticket}</td>
-                            <td className="py-2.5 font-bold text-alpha-black">{trade.symbol}</td>
-                            <td className="py-2.5">
+                            <td className="py-2.5 pr-3 text-alpha-navy/70 whitespace-nowrap">#{trade.ticket}</td>
+                            <td className="py-2.5 px-2.5 font-bold text-alpha-black whitespace-nowrap">{trade.symbol}</td>
+                            <td className="py-2.5 px-2.5 whitespace-nowrap">
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                   trade.type === 'BUY'
@@ -1167,15 +1172,15 @@ export default function AdminCopierPortfolioPage() {
                                 {trade.type}
                               </span>
                             </td>
-                            <td className="py-2.5 text-alpha-black">{trade.lots}</td>
-                            <td className="py-2.5 text-alpha-black">
+                            <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">{trade.lots}</td>
+                            <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">
                               {trade.openPrice} &rarr; {trade.closePrice}
                             </td>
-                            <td className="py-2.5 font-sans text-alpha-navy font-medium">
+                            <td className="py-2.5 px-2.5 font-sans text-alpha-navy font-medium whitespace-nowrap">
                               {trade.traderName}
                             </td>
-                            <td className="py-2.5 text-alpha-navy/70">{trade.closeTime || '—'}</td>
-                            <td className="py-2.5 text-right font-bold">
+                            <td className="py-2.5 px-2.5 text-alpha-navy/70 whitespace-nowrap">{trade.closeTime || '—'}</td>
+                            <td className="py-2.5 pl-2.5 text-right font-bold whitespace-nowrap">
                               <span
                                 className={
                                   trade.profit >= 0 ? 'text-alpha-navy' : 'text-alpha-black'
@@ -1195,11 +1200,11 @@ export default function AdminCopierPortfolioPage() {
               </Card>
 
               {/* ── 7. COPY TRADER WALLET HISTORY ── */}
-              <Card className="p-5 sm:p-6 space-y-4">
+              <Card className="space-y-4">
                 <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-alpha-navy" />
+                      <Wallet className="w-4 h-4 shrink-0 text-alpha-navy" />
                       <span>
                         Copy Trader Wallet History ({(portfolio.walletHistory || []).length})
                       </span>
@@ -1215,24 +1220,24 @@ export default function AdminCopierPortfolioPage() {
                     No wallet transactions recorded for this Copy Trader yet.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono-nums">
+                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <table className="w-full min-w-[600px] text-left text-xs font-mono-nums">
                       <thead>
                         <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2">Date</th>
-                          <th className="pb-2">Type</th>
-                          <th className="pb-2">Description</th>
-                          <th className="pb-2">Status</th>
-                          <th className="pb-2 text-right">Amount</th>
+                          <th className="pb-2 pr-3 whitespace-nowrap">Date</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Description</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Status</th>
+                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Amount</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-alpha-border">
                         {portfolio.walletHistory.map((tx) => (
                           <tr key={tx.id} className="hover:bg-alpha-border/20">
-                            <td className="py-2.5 text-alpha-navy/70">
+                            <td className="py-2.5 pr-3 text-alpha-navy/70 whitespace-nowrap">
                               {new Date(tx.createdAt).toLocaleDateString()}
                             </td>
-                            <td className="py-2.5 font-sans">
+                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
                               <Badge
                                 variant={
                                   tx.type === 'DEPOSIT' || tx.type === 'REFUND'
@@ -1244,13 +1249,13 @@ export default function AdminCopierPortfolioPage() {
                                 {tx.type}
                               </Badge>
                             </td>
-                            <td className="py-2.5 font-sans text-alpha-black">{tx.description}</td>
-                            <td className="py-2.5 font-sans">
+                            <td className="py-2.5 px-2.5 font-sans text-alpha-black min-w-[180px]">{tx.description}</td>
+                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
                               <Badge variant="profit" size="xs">
                                 {tx.status}
                               </Badge>
                             </td>
-                            <td className="py-2.5 text-right font-bold text-alpha-navy">
+                            <td className="py-2.5 pl-2.5 text-right font-bold text-alpha-navy whitespace-nowrap">
                               {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
                             </td>
                           </tr>

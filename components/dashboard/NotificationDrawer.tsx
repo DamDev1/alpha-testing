@@ -128,48 +128,54 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
       />
 
       {/* Slide-over Drawer */}
-      <div className="relative w-full max-w-md bg-[var(--bg-elevated)] border-l border-theme-subtle h-full flex flex-col shadow-2xl z-10 animate-fade-in-right">
+      <div className="relative w-full max-w-md bg-[var(--bg-elevated)] border-l border-theme-subtle h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] flex flex-col shadow-2xl z-10 animate-fade-in-right">
         {/* ── HEADER ── */}
-        <div className="p-5 border-b border-theme-subtle flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[var(--profit)]/15 border border-profit/30 flex items-center justify-center text-profit">
+        <div className="p-4 sm:p-5 border-b border-theme-subtle flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-[var(--profit)]/15 border border-profit/30 flex items-center justify-center text-profit">
               <Bell className="w-4.5 h-4.5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-theme-primary">Trade Activity</h3>
+                <h3 className="text-sm font-bold text-theme-primary truncate">Trade Activity</h3>
                 {unreadCount > 0 && (
                   <Badge variant="profit" size="xs">
                     {unreadCount} new
                   </Badge>
                 )}
               </div>
-              <p className="text-[11px] text-theme-muted">Real-time MT5 bridge execution logs</p>
+              <p className="text-[11px] text-theme-muted truncate">Real-time MT5 bridge execution logs</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {unreadCount > 0 && (
               <button
+                type="button"
                 onClick={handleMarkAllRead}
                 title="Mark all as read"
-                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer text-xs flex items-center gap-1"
+                aria-label="Mark all as read"
+                className="p-2 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer text-xs flex items-center gap-1"
               >
                 <CheckCheck className="w-4 h-4" />
               </button>
             )}
             {notifications.length > 0 && (
               <button
+                type="button"
                 onClick={clearAllNotifications}
                 title="Clear all notifications"
-                className="p-1.5 rounded-lg text-theme-muted hover:text-loss hover:bg-loss/10 transition-colors cursor-pointer"
+                aria-label="Clear all notifications"
+                className="p-2 rounded-lg text-theme-muted hover:text-loss hover:bg-loss/10 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer"
+              aria-label="Close notifications"
+              className="p-2 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -177,7 +183,7 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
         </div>
 
         {/* ── FILTER CHIPS ── */}
-        <div className="px-5 py-2.5 border-b border-theme-subtle flex items-center gap-2 text-xs">
+        <div className="px-4 sm:px-5 py-2.5 border-b border-theme-subtle flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
           {(['ALL', 'TRADES', 'PROTECTIONS'] as const).map((tab) => (
             <button
               key={tab}
@@ -287,7 +293,7 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
         </div>
 
         {/* ── FOOTER ── */}
-        <div className="p-4 border-t border-theme-subtle bg-black/30 flex items-center justify-between text-[11px] text-theme-muted">
+        <div className="px-4 py-3 border-t border-theme-subtle bg-black/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-theme-muted">
           <div className="flex items-center gap-1.5">
             <Server className="w-3.5 h-3.5 text-cyan" />
             <span>MT5 Copier Worker Active</span>

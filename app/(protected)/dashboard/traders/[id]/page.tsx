@@ -127,7 +127,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
     return (
       <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
         <DashboardSidebar currentTab="browse" setCurrentTab={() => {}} />
-        <main className="flex-1 lg:ml-64 pt-16 lg:pt-0 min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col items-center justify-center p-6 text-center">
           <Card className="p-8 max-w-md w-full space-y-4">
             <AlertCircle className="w-10 h-10 text-theme-muted mx-auto opacity-50" />
             <h2 className="text-base font-bold text-theme-primary">Strategy Not Found</h2>
@@ -154,11 +154,11 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
       />
 
       {/* ── MAIN CONTENT AREA ── */}
-      <main className="flex-1 lg:ml-64 pt-16 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-5 animate-fade-in">
           
           {/* Breadcrumb & Navigation */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <Link
               href="/browse-traders"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors cursor-pointer"
@@ -221,15 +221,15 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
           )}
 
           {/* ── HERO PROFILE CARD ── */}
-          <Card className="p-5 shadow-lg">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <Card padding="sm" className="sm:p-5 shadow-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
               
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-sm text-black shrink-0 shadow-md">
                   {trader.traderName ? trader.traderName.slice(0, 2).toUpperCase() : 'TR'}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-lg font-bold text-theme-primary tracking-tight">
                       {trader.traderName}
                     </h1>
@@ -253,15 +253,15 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                         : 'Pending Review (Unlisted)'}
                     </Badge>
                   </div>
-                  <p className="text-xs text-theme-muted mt-0.5">{trader.strategyTitle}</p>
-                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-theme-muted">
+                  <p className="text-xs text-theme-muted mt-0.5 truncate">{trader.strategyTitle}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-theme-muted">
                     <span className="flex items-center gap-1 font-mono-nums">
-                      <Server className="w-3 h-3 text-cyan" />
+                      <Server className="w-3 h-3 text-cyan shrink-0" />
                       {trader.mt5Server}
                     </span>
-                    <span>&bull;</span>
+                    <span aria-hidden="true">&bull;</span>
                     <span className="flex items-center gap-1 font-mono-nums">
-                      <Users className="w-3 h-3 text-profit" />
+                      <Users className="w-3 h-3 text-profit shrink-0" />
                       {trader.subscribersCount ?? 0} Copiers
                     </span>
                   </div>
@@ -269,7 +269,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               </div>
 
               {/* Price & CTA */}
-              <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-theme-subtle">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-theme-subtle">
                 <div className="text-left sm:text-right">
                   <span className="text-xl font-black font-mono-nums text-theme-primary">
                     ${trader.monthlyPrice}
@@ -284,7 +284,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                   disabled={trader.verifiedStatus !== 'VERIFIED'}
                   onClick={() => setIsSubscribeOpen(true)}
                   icon={<Zap className="w-3.5 h-3.5" />}
-                  className="shrink-0"
+                  className="shrink-0 w-full min-[400px]:w-auto"
                 >
                   {trader.verifiedStatus === 'VERIFIED' ? 'Subscribe' : 'Unlisted (Awaiting Approval)'}
                 </Button>
@@ -455,10 +455,10 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
           />
 
           {/* ── TABS ── */}
-          <div className="flex border-b border-theme-subtle text-xs font-bold gap-6">
+          <div className="flex overflow-x-auto border-b border-theme-subtle text-xs font-bold gap-4 sm:gap-6 whitespace-nowrap">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-2.5 border-b-2 cursor-pointer transition-colors ${
+              className={`shrink-0 py-2.5 border-b-2 cursor-pointer transition-colors ${
                 activeTab === 'overview'
                   ? 'border-[var(--profit)] text-theme-primary'
                   : 'border-transparent text-theme-muted hover:text-theme-primary'
@@ -468,7 +468,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
             </button>
             <button
               onClick={() => setActiveTab('trades')}
-              className={`py-2.5 border-b-2 cursor-pointer transition-colors flex items-center gap-1.5 ${
+              className={`shrink-0 py-2.5 border-b-2 cursor-pointer transition-colors flex items-center gap-1.5 ${
                 activeTab === 'trades'
                   ? 'border-[var(--profit)] text-theme-primary'
                   : 'border-transparent text-theme-muted hover:text-theme-primary'
@@ -481,7 +481,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
             </button>
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`py-2.5 border-b-2 cursor-pointer transition-colors flex items-center gap-1.5 ${
+              className={`shrink-0 py-2.5 border-b-2 cursor-pointer transition-colors flex items-center gap-1.5 ${
                 activeTab === 'reviews'
                   ? 'border-[var(--profit)] text-theme-primary'
                   : 'border-transparent text-theme-muted hover:text-theme-primary'
@@ -738,7 +738,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                         </div>
                       </div>
 
-                      <p className="text-theme-secondary leading-relaxed pl-9 text-xs">
+                      <p className="text-theme-secondary leading-relaxed sm:pl-9 text-xs">
                         &ldquo;{rev.comment}&rdquo;
                       </p>
                     </div>
@@ -803,7 +803,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
               placeholder="Share your experience with this trader's performance, risk management, and results..."
-              className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+              className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-base sm:text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--border-focus)] transition-colors"
             />
           </div>
 
@@ -812,6 +812,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               type="button"
               variant="ghost"
               size="sm"
+              className="w-full sm:w-auto"
               disabled={submitReviewMutation.isPending}
               onClick={() => setIsReviewModalOpen(false)}
             >
@@ -821,6 +822,7 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
               type="submit"
               variant="primary"
               size="sm"
+              className="w-full sm:w-auto"
               isLoading={submitReviewMutation.isPending}
             >
               Post Review

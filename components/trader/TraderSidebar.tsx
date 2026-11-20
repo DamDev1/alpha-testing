@@ -52,21 +52,22 @@ export default function TraderSidebar() {
   return (
     <>
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 h-14 border-b border-alpha-border bg-alpha-white flex items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 h-14 border-b border-alpha-border bg-alpha-white flex items-center justify-between gap-2 px-3 sm:px-4">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
             <ArrowLeftRight aria-hidden="true" className="size-4" />
           </span>
-          <span className="text-sm font-bold tracking-tight text-alpha-navy">
+          <span className="truncate text-sm font-bold tracking-tight text-alpha-navy">
             AlphaSync
           </span>
-          <span className="rounded bg-alpha-orange/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-alpha-navy">
+          <span className="shrink-0 rounded bg-alpha-orange/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-alpha-navy">
             Trader
           </span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <button
+            type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
             className="p-2 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy cursor-pointer"
@@ -79,36 +80,46 @@ export default function TraderSidebar() {
       {/* Mobile Overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-30 bg-alpha-navy/40 backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-40 bg-alpha-navy/40 backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Desktop & Drawer Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 select-none flex-col justify-between border-r border-alpha-border bg-alpha-white transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-64 max-w-[85vw] select-none flex-col justify-between border-r border-alpha-border bg-alpha-white transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0`}
       >
-        <div className="flex flex-col">
-          <div className="flex h-16 items-center justify-between border-b border-alpha-border px-6">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-alpha-border px-4 sm:px-6">
+            <Link href="/" className="flex min-w-0 items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
                 <ArrowLeftRight aria-hidden="true" className="size-5" />
               </span>
-              <div>
-                <span className="text-base font-bold tracking-tight text-alpha-navy block leading-none">
+              <div className="min-w-0">
+                <span className="text-base font-bold tracking-tight text-alpha-navy block leading-none truncate">
                   AlphaSync
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-alpha-orange">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-alpha-orange block truncate">
                   Real Trader Portal
                 </span>
               </div>
             </Link>
-            <ThemeToggle />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close menu"
+                className="lg:hidden p-1.5 rounded-lg text-alpha-navy/70 hover:bg-alpha-border/50 hover:text-alpha-navy cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
 
-          <nav aria-label="Real Trader navigation" className="flex flex-col gap-1 p-3">
+          <nav aria-label="Real Trader navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 p-3">
             {traderLinks.map((link) => {
               const Icon = link.icon;
               const isActive =
@@ -149,18 +160,19 @@ export default function TraderSidebar() {
         </div>
 
         {/* Bottom Withdraw-Only Trader Wallet & Profile */}
-        <div className="border-t border-alpha-border p-3 space-y-2.5">
+        <div className="shrink-0 border-t border-alpha-border p-3 space-y-2.5">
           <Link
             href="/earnings"
-            className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center justify-between gap-2 rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
           >
-            <div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60 block">
+            <div className="min-w-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60 block truncate">
                 Trader Wallet
               </span>
               <span className="text-[9px] text-alpha-navy/50">Your earnings</span>
             </div>
-            <span className="font-mono text-sm font-bold text-alpha-navy">
+            <span className="shrink-0 font-mono text-sm font-bold text-alpha-navy">
               ${walletBalance.toFixed(2)}
             </span>
           </Link>

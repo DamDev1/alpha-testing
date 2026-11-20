@@ -180,6 +180,7 @@ html {
   background-color: var(--bg-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 body {
@@ -188,7 +189,7 @@ body {
   min-height: 100vh;
   background-color: var(--bg-base);
   color: var(--text-secondary);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {

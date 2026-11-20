@@ -73,41 +73,42 @@ export default function BrowseTradersPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Browse Traders</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">Browse Traders</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/wallet"
-              className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
-              <DollarSign className="w-3.5 h-3.5 text-profit" />
-              <span>Wallet &amp; Subscriptions</span>
+              <DollarSign className="w-3.5 h-3.5 text-profit shrink-0" />
+              <span className="sm:hidden">Wallet</span>
+              <span className="hidden sm:inline">Wallet &amp; Subscriptions</span>
             </Link>
           </div>
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-1">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+            <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
                   <Users className="w-5 h-5" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
                     Verified Master Traders
                   </h1>
                   <p className="text-xs text-theme-muted mt-0.5">
@@ -117,7 +118,7 @@ export default function BrowseTradersPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle">
                 <span className="text-[10px] uppercase font-bold text-theme-muted block">Verified Traders</span>
                 <span className="text-base font-black font-mono-nums text-theme-primary">
@@ -128,26 +129,26 @@ export default function BrowseTradersPage() {
           </Card>
 
           {/* ── SEARCH & FILTER CONTROLS ── */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="relative flex-1 md:max-w-md min-w-0">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by trader name, pair, strategy..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--profit)] transition-colors"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-base sm:text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--profit)] transition-colors"
               />
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Risk Filter */}
-              <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
+              <div className="inline-flex max-w-full overflow-x-auto rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle">
                 {(['all', 'low', 'medium', 'high'] as const).map((risk) => (
                   <button
                     key={risk}
                     onClick={() => setSelectedRisk(risk)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${selectedRisk === risk
+                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold capitalize whitespace-nowrap transition-all cursor-pointer ${selectedRisk === risk
                         ? 'bg-[var(--profit)] text-black font-extrabold shadow-sm'
                         : 'text-theme-muted hover:text-theme-primary'
                       }`}
@@ -161,7 +162,7 @@ export default function BrowseTradersPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'gain' | 'winrate' | 'copiers')}
-                className="px-3 py-2 rounded-xl surface-elevated border border-theme-subtle text-xs font-bold text-theme-primary focus:outline-none focus:border-[var(--profit)] cursor-pointer"
+                className="w-full sm:w-auto px-3 py-2 rounded-xl surface-elevated border border-theme-subtle text-xs font-bold text-theme-primary focus:outline-none focus:border-[var(--profit)] cursor-pointer"
               >
                 <option value="gain">Highest Gain %</option>
                 <option value="winrate">Highest Win Rate</option>
@@ -221,21 +222,21 @@ export default function BrowseTradersPage() {
                   </p>
 
                   {/* Metrics Grid */}
-                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-theme-subtle font-mono-nums mb-4">
-                    <div className="surface-elevated p-2.5 rounded-xl text-center">
-                      <span className="text-[10px] uppercase font-bold text-theme-muted block">All-time Gain</span>
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 py-3 border-y border-theme-subtle font-mono-nums mb-4">
+                    <div className="surface-elevated p-2 sm:p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] uppercase font-bold text-theme-muted block truncate">All-time Gain</span>
                       <span className="text-sm font-black text-profit block mt-0.5">
                         +{strat.gainPercent}%
                       </span>
                     </div>
-                    <div className="surface-elevated p-2.5 rounded-xl text-center">
-                      <span className="text-[10px] uppercase font-bold text-theme-muted block">Win Rate</span>
+                    <div className="surface-elevated p-2 sm:p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] uppercase font-bold text-theme-muted block truncate">Win Rate</span>
                       <span className="text-sm font-black text-profit block mt-0.5">
                         {strat.winRatePercent}%
                       </span>
                     </div>
-                    <div className="surface-elevated p-2.5 rounded-xl text-center">
-                      <span className="text-[10px] uppercase font-bold text-theme-muted block">Max Drawdown</span>
+                    <div className="surface-elevated p-2 sm:p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] uppercase font-bold text-theme-muted block truncate">Max Drawdown</span>
                       <span className="text-sm font-black text-loss block mt-0.5">
                         {strat.drawdownPercent || 0}%
                       </span>
@@ -244,13 +245,13 @@ export default function BrowseTradersPage() {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
                   <span className="text-xs text-theme-muted font-mono-nums flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-profit" />
+                    <Users className="w-3.5 h-3.5 text-profit shrink-0" />
                     <strong>{strat.subscribersCount || 0}</strong> active copiers
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/dashboard/traders/${strat.id}`}
                       className="px-3 py-2 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1 transition-colors"

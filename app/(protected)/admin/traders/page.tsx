@@ -78,17 +78,17 @@ export default function AdminTradersPage() {
         <DashboardSidebar currentTab="setup" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
+            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
               Admin
             </Link>
-            <span className="text-alpha-navy/50">/</span>
-            <span className="font-bold text-alpha-black">Real Traders</span>
+            <span className="text-alpha-navy/50 shrink-0">/</span>
+            <span className="font-bold text-alpha-black truncate">Real Traders</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -97,13 +97,13 @@ export default function AdminTradersPage() {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
-            <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+            <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}>
               {pending.length} Pending &bull; {verified.length} Approved
             </Badge>
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-20">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
           {/* Page Header */}
           <div className="border-b border-alpha-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -200,14 +200,14 @@ export default function AdminTradersPage() {
 
                         <Link
                           href={`/admin/traders/${strat.id}`}
-                          className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1.5 shrink-0"
+                          className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 shrink-0"
                         >
                           <span>Inspect Full Profile</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 font-mono-nums">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono-nums">
                         <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
                           <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
                             Connected With
@@ -333,18 +333,18 @@ export default function AdminTradersPage() {
                 No approved traders currently published live.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono-nums">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[780px] text-left text-xs font-mono-nums">
                   <thead>
                     <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                      <th className="pb-2.5">Trader</th>
-                      <th className="pb-2.5">MT5 Server</th>
-                      <th className="pb-2.5">Connected With</th>
-                      <th className="pb-2.5">Current Balance</th>
-                      <th className="pb-2.5">Live Return</th>
-                      <th className="pb-2.5">Drawdown</th>
-                      <th className="pb-2.5">Copiers</th>
-                      <th className="pb-2.5 text-right">Actions</th>
+                      <th className="pb-2.5 pr-3 whitespace-nowrap">Trader</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">MT5 Server</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected With</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Current Balance</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Live Return</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Drawdown</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Copiers</th>
+                      <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-alpha-border">
@@ -353,7 +353,7 @@ export default function AdminTradersPage() {
                       const currBal = strat.equity ?? strat.balance ?? 0;
                       return (
                       <tr key={strat.id} className="hover:bg-alpha-border/20 transition-colors">
-                        <td className="py-3 font-sans">
+                        <td className="py-3 pr-3 font-sans whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <Link
                               href={`/admin/traders/${strat.id}`}
@@ -363,17 +363,17 @@ export default function AdminTradersPage() {
                             </Link>
                           </div>
                         </td>
-                        <td className="py-3 text-alpha-navy/70">{strat.mt5Server} (#{strat.mt5Login})</td>
-                        <td className="py-3 font-semibold text-alpha-black">
+                        <td className="py-3 px-2.5 text-alpha-navy/70 whitespace-nowrap">{strat.mt5Server} (#{strat.mt5Login})</td>
+                        <td className="py-3 px-2.5 font-semibold text-alpha-black whitespace-nowrap">
                           ${initBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3 font-bold text-alpha-navy">
+                        <td className="py-3 px-2.5 font-bold text-alpha-navy whitespace-nowrap">
                           ${currBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3 font-bold text-alpha-navy">+{(strat.gainPercent || 0).toFixed(1)}%</td>
-                        <td className="py-3 text-alpha-black">{(strat.drawdownPercent || 0).toFixed(1)}%</td>
-                        <td className="py-3 text-alpha-navy">{strat.subscribersCount || 0}</td>
-                        <td className="py-3 text-right font-sans">
+                        <td className="py-3 px-2.5 font-bold text-alpha-navy whitespace-nowrap">+{(strat.gainPercent || 0).toFixed(1)}%</td>
+                        <td className="py-3 px-2.5 text-alpha-black whitespace-nowrap">{(strat.drawdownPercent || 0).toFixed(1)}%</td>
+                        <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">{strat.subscribersCount || 0}</td>
+                        <td className="py-3 pl-2.5 text-right font-sans whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             
 
@@ -397,9 +397,9 @@ export default function AdminTradersPage() {
 
           {/* ── 3. AUTO-PAUSED OR DECLINED TRADERS ── */}
           {pausedOrRejected.length > 0 && (
-            <Card className="p-5 space-y-4">
+            <Card className="space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-alpha-orange" />
+                <AlertTriangle className="w-4 h-4 shrink-0 text-alpha-orange" />
                 <span>Auto-Paused &amp; Declined Traders ({pausedOrRejected.length})</span>
               </h2>
 
@@ -410,7 +410,7 @@ export default function AdminTradersPage() {
                     className="p-4 rounded-xl border border-alpha-border bg-alpha-border/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-alpha-black">
                           {strat.traderName} &mdash; {strat.strategyTitle}
                         </span>

@@ -117,18 +117,19 @@ export default function DashboardSidebar({
   return (
     <>
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 h-14 border-b border-alpha-border bg-alpha-white flex items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 h-14 border-b border-alpha-border bg-alpha-white flex items-center justify-between gap-2 px-3 sm:px-4">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
             <ArrowLeftRight aria-hidden="true" className="size-4" />
           </span>
-          <span className="text-sm font-bold tracking-tight text-alpha-navy">
+          <span className="truncate text-sm font-bold tracking-tight text-alpha-navy">
             AlphaSync
           </span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <button
+            type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
             className="p-2 rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy cursor-pointer"
@@ -141,31 +142,41 @@ export default function DashboardSidebar({
       {/* Mobile Overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-30 bg-alpha-navy/40 backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-40 bg-alpha-navy/40 backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Desktop & Drawer Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 select-none flex-col justify-between border-r border-alpha-border bg-alpha-white transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-64 max-w-[85vw] select-none flex-col justify-between border-r border-alpha-border bg-alpha-white transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0`}
       >
-        <div className="flex flex-col">
-          <div className="flex h-16 items-center justify-between border-b border-alpha-border px-6">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-alpha-border px-4 sm:px-6">
+            <Link href="/" className="flex min-w-0 items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded bg-alpha-navy text-alpha-orange">
                 <ArrowLeftRight aria-hidden="true" className="size-5" />
               </span>
-              <span className="text-base font-bold tracking-tight text-alpha-navy">
+              <span className="truncate text-base font-bold tracking-tight text-alpha-navy">
                 AlphaSync
               </span>
             </Link>
-            <ThemeToggle />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close menu"
+                className="lg:hidden p-1.5 rounded-lg text-alpha-navy/70 hover:bg-alpha-border/50 hover:text-alpha-navy cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
 
-          <nav aria-label="Dashboard navigation" className="flex flex-col gap-1 p-3">
+          <nav aria-label="Dashboard navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 p-3">
             {links.map((link) => {
               const Icon = link.icon;
               const isActive =
@@ -206,16 +217,17 @@ export default function DashboardSidebar({
         </div>
 
         {/* Bottom Wallet & User Card */}
-        <div className="border-t border-alpha-border p-3 space-y-2.5">
+        <div className="shrink-0 border-t border-alpha-border p-3 space-y-2.5">
           {!isAdmin && (
             <Link
               href={isTrader ? '/earnings' : '/wallet'}
-              className="flex items-center justify-between rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center justify-between gap-2 rounded-lg border border-alpha-border bg-alpha-white px-3 py-2 text-xs transition-colors hover:bg-alpha-border/30"
             >
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/60 truncate">
                 {isTrader ? 'Trader Wallet' : 'Copier Wallet'}
               </span>
-              <span className="font-mono text-sm font-bold text-alpha-navy">
+              <span className="shrink-0 font-mono text-sm font-bold text-alpha-navy">
                 ${walletBalance.toFixed(2)}
               </span>
             </Link>
@@ -230,12 +242,12 @@ export default function DashboardSidebar({
                 <span className="truncate text-sm font-semibold text-alpha-black">
                   {user?.name || 'User'}
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/70">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/70">
                   {isAdmin ? 'ADMIN' : isTrader ? 'MASTER TRADER' : 'COPIER'}
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <span className="inline-flex shrink-0 items-center gap-1 rounded border border-alpha-border bg-alpha-white px-2 py-0.5 text-xs text-alpha-navy/70">
                 <span className="size-2 rounded-full bg-alpha-orange" />
                 Live
@@ -259,7 +271,7 @@ export default function DashboardSidebar({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-alpha-border bg-alpha-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="flex gap-1 px-3 py-1.5">
+        <div className="flex gap-1 px-2 sm:px-3 py-1.5">
           {(isAdmin
             ? [
                 { label: 'Overview', href: '/admin', icon: Grid2X2 },

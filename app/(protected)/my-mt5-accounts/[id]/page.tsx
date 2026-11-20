@@ -130,8 +130,8 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
   return (
     <div className="space-y-6 animate-fade-in">
       {/* ── TOP BREADCRUMB & HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <Link
             href="/my-mt5-accounts"
             className="text-xs font-bold text-theme-muted hover:text-profit transition-colors inline-flex items-center gap-1.5 mb-2"
@@ -139,26 +139,27 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to All Accounts</span>
           </Link>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black tracking-tight text-theme-primary font-mono-nums">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary font-mono-nums">
               Account #{account.login}
             </h1>
             <Badge variant="profit" pulse size="sm">
               Live MT5 Sync
             </Badge>
           </div>
-          <p className="text-xs text-theme-muted font-mono-nums mt-0.5">
+          <p className="text-xs text-theme-muted font-mono-nums mt-0.5 break-all">
             Server: {account.server} {account.accountName ? `• ${account.accountName}` : ''}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0 w-full sm:w-auto">
           <Button
             variant="outline"
             size="sm"
             onClick={handleManualRefresh}
             isLoading={refreshing}
             icon={!refreshing ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
+            className="flex-1 sm:flex-initial"
           >
             {refreshing ? 'Syncing...' : 'Refresh Balance'}
           </Button>
@@ -166,6 +167,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
             variant="secondary"
             size="sm"
             onClick={() => setIsEditing(true)}
+            className="flex-1 sm:flex-initial"
           >
             Edit Credentials
           </Button>
@@ -173,16 +175,16 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
       </div>
 
       {/* ── FINANCIAL METRICS BAR ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="surface-card rounded-2xl p-4 sm:p-5 border border-theme-subtle">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <div className="surface-card rounded-2xl p-3.5 sm:p-5 border border-theme-subtle">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] uppercase tracking-wider font-bold text-theme-muted">
               Available Balance
             </span>
-            <Wallet className="w-4 h-4 text-profit" />
+            <Wallet className="w-4 h-4 text-profit shrink-0" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black font-mono-nums text-theme-primary">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-xl sm:text-3xl font-black font-mono-nums text-theme-primary">
               ${(account.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <span className="text-xs text-theme-muted font-bold">{account.currency || 'USD'}</span>
@@ -190,16 +192,16 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           <span className="text-[10px] text-theme-muted mt-1 block">Realized cash balance</span>
         </div>
 
-        <div className="surface-card rounded-2xl p-4 sm:p-5 border border-theme-subtle">
+        <div className="surface-card rounded-2xl p-3.5 sm:p-5 border border-theme-subtle">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] uppercase tracking-wider font-bold text-theme-muted">
               Live Equity
             </span>
-            <TrendingUp className="w-4 h-4 text-cyan" />
+            <TrendingUp className="w-4 h-4 text-cyan shrink-0" />
           </div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
             <span
-              className={`text-2xl sm:text-3xl font-black font-mono-nums ${
+              className={`text-xl sm:text-3xl font-black font-mono-nums ${
                 (account.equity ?? 0) >= (account.balance ?? 0) ? 'text-profit' : 'text-loss'
               }`}
             >
@@ -331,29 +333,29 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           </div>
 
           {/* Toggle filter */}
-          <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
+          <div className="inline-flex flex-wrap sm:flex-nowrap w-full sm:w-auto rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
             <button
               type="button"
               onClick={() => setFilterScope('alphasync')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 filterScope === 'alphasync'
                   ? 'bg-[var(--profit)] text-black shadow-sm'
                   : 'text-theme-muted hover:text-theme-primary'
               }`}
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 shrink-0" />
               <span>AlphaSync Only ({alphaSyncPositions.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setFilterScope('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 filterScope === 'all'
                   ? 'bg-[var(--profit)] text-black shadow-sm'
                   : 'text-theme-muted hover:text-theme-primary'
               }`}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <Eye className="w-3.5 h-3.5 shrink-0" />
               <span>All Account Trades ({positions.length})</span>
             </button>
           </div>
@@ -488,19 +490,19 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
         </div>
 
         {history.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-sans">
+          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[760px] text-left text-xs font-sans">
               <thead>
                 <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
-                  <th className="py-2.5 font-bold">Ticket</th>
-                  <th className="py-2.5 font-bold">Trader</th>
-                  <th className="py-2.5 font-bold">Symbol</th>
-                  <th className="py-2.5 font-bold">Type</th>
-                  <th className="py-2.5 font-bold">Volume</th>
-                  <th className="py-2.5 font-bold">Open Price</th>
-                  <th className="py-2.5 font-bold">Close Price</th>
-                  <th className="py-2.5 font-bold text-right">Profit (USD)</th>
-                  <th className="py-2.5 font-bold text-right">Closed At</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Ticket</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Trader</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Symbol</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Type</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Volume</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Open Price</th>
+                  <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Close Price</th>
+                  <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Profit (USD)</th>
+                  <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Closed At</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-theme-subtle font-mono-nums">
@@ -508,21 +510,21 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
                   const isProfit = h.profit >= 0;
                   return (
                     <tr key={h.id || h.ticket} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                      <td className="py-3 text-theme-muted">#{h.ticket}</td>
-                      <td className="py-3 font-bold text-theme-primary font-sans">{h.traderName}</td>
-                      <td className="py-3 font-extrabold text-theme-primary">{h.symbol}</td>
-                      <td className="py-3">
+                      <td className="py-3 px-2.5 text-theme-muted whitespace-nowrap">#{h.ticket}</td>
+                      <td className="py-3 px-2.5 font-bold text-theme-primary font-sans whitespace-nowrap">{h.traderName}</td>
+                      <td className="py-3 px-2.5 font-extrabold text-theme-primary whitespace-nowrap">{h.symbol}</td>
+                      <td className="py-3 px-2.5 whitespace-nowrap">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${h.type === 'BUY' ? 'badge-profit' : 'badge-loss'}`}>
                           {h.type}
                         </span>
                       </td>
-                      <td className="py-3 text-theme-primary">{h.lots}</td>
-                      <td className="py-3 text-theme-muted">{h.openPrice}</td>
-                      <td className="py-3 text-theme-primary">{h.closePrice}</td>
-                      <td className={`py-3 text-right font-extrabold ${isProfit ? 'text-profit' : 'text-loss'}`}>
+                      <td className="py-3 px-2.5 text-theme-primary whitespace-nowrap">{h.lots}</td>
+                      <td className="py-3 px-2.5 text-theme-muted whitespace-nowrap">{h.openPrice}</td>
+                      <td className="py-3 px-2.5 text-theme-primary whitespace-nowrap">{h.closePrice}</td>
+                      <td className={`py-3 px-2.5 text-right font-extrabold whitespace-nowrap ${isProfit ? 'text-profit' : 'text-loss'}`}>
                         {isProfit ? `+$${h.profit.toFixed(2)}` : `-$${Math.abs(h.profit).toFixed(2)}`}
                       </td>
-                      <td className="py-3 text-right text-theme-muted text-[11px] font-sans">
+                      <td className="py-3 px-2.5 text-right text-theme-muted text-[11px] font-sans whitespace-nowrap">
                         {h.closeTime ? h.closeTime.slice(5, 16) : 'Closed'}
                       </td>
                     </tr>
@@ -599,6 +601,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
               type="button"
               variant="ghost"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => setIsEditing(false)}
             >
               Cancel
@@ -607,6 +610,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
               type="submit"
               variant="primary"
               size="sm"
+              className="w-full sm:w-auto"
               isLoading={editSubmitting}
               icon={<CheckCircle2 className="w-3.5 h-3.5" />}
             >
@@ -628,7 +632,7 @@ export default function AccountDetailPage({ params }: PageProps) {
           setCurrentTab={() => {}}
         />
       </Suspense>
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
           <Suspense fallback={<Card className="p-16 text-center text-xs text-theme-muted flex items-center justify-center gap-3"><Spinner size="md" /><span>Loading account...</span></Card>}>
             <AccountDetailsContent paramsPromise={params} />

@@ -107,21 +107,21 @@ export default function LiveTradesPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Live Trades</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">Live Trades</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="secondary"
               size="xs"
@@ -139,6 +139,7 @@ export default function LiveTradesPage() {
                 onClick={() => setShowPanicModal(true)}
                 leftIcon={<AlertOctagon className="w-3.5 h-3.5" />}
               >
+                <span className="sm:hidden">Close All</span>
                 <span className="hidden sm:inline">Close All Positions</span>
               </Button>
             )}
@@ -148,14 +149,14 @@ export default function LiveTradesPage() {
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {closeError && (
             <div className="p-3.5 rounded-xl badge-loss flex items-center justify-between gap-3 text-xs font-semibold">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <AlertOctagon className="w-4 h-4 shrink-0" />
-                <span>{closeError}</span>
+                <span className="min-w-0 break-words">{closeError}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setCloseError(null)}
-                className="p-1 rounded hover:bg-black/10 cursor-pointer"
+                className="shrink-0 p-1 rounded hover:bg-black/10 cursor-pointer"
                 aria-label="Dismiss error"
               >
                 <X className="w-3.5 h-3.5" />
@@ -164,15 +165,15 @@ export default function LiveTradesPage() {
           )}
 
           {/* ── HERO BANNER & REAL-TIME FLOATING PNL ── */}
-          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+          <Card className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
                   <Activity className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
                       Live Open Trades
                     </h1>
                     <Badge variant="profit" pulse size="xs">
@@ -187,8 +188,8 @@ export default function LiveTradesPage() {
             </div>
 
             {/* Live Metrics Cards */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="surface-elevated px-4 py-2.5 rounded-xl border border-theme-subtle min-w-[140px]">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <div className="surface-elevated px-3.5 sm:px-4 py-2.5 rounded-xl border border-theme-subtle flex-1 sm:flex-initial min-w-[130px]">
                 <span className="text-[10px] uppercase font-bold text-theme-muted block">Net Floating PnL</span>
                 <span
                   className={`text-xl font-black font-mono-nums block mt-0.5 ${
@@ -229,12 +230,12 @@ export default function LiveTradesPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
                 {/* Scope Filter Pills */}
-                <div className="inline-flex rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle shrink-0">
+                <div className="inline-flex flex-wrap sm:flex-nowrap w-full sm:w-auto rounded-xl p-1 bg-[var(--bg-elevated)] border border-theme-subtle">
                 <button
                   onClick={() => setFilterScope('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     filterScope === 'all'
                       ? 'bg-[var(--profit)] text-black font-extrabold shadow-sm'
                       : 'text-theme-muted hover:text-theme-primary'
@@ -244,7 +245,7 @@ export default function LiveTradesPage() {
                 </button>
                 <button
                   onClick={() => setFilterScope('alphasync')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     filterScope === 'alphasync'
                       ? 'bg-[var(--profit)] text-black font-extrabold shadow-sm'
                       : 'text-theme-muted hover:text-theme-primary'
@@ -254,7 +255,7 @@ export default function LiveTradesPage() {
                 </button>
                 <button
                   onClick={() => setFilterScope('manual')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     filterScope === 'manual'
                       ? 'bg-[var(--profit)] text-black font-extrabold shadow-sm'
                       : 'text-theme-muted hover:text-theme-primary'
@@ -272,19 +273,19 @@ export default function LiveTradesPage() {
                 <span>Streaming live open positions from MT5...</span>
               </div>
             ) : displayedPositions.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-sans">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[780px] text-left text-xs font-sans">
                   <thead>
                     <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
-                      <th className="py-2.5 font-bold">Ticket</th>
-                      <th className="py-2.5 font-bold">Source</th>
-                      <th className="py-2.5 font-bold">Symbol</th>
-                      <th className="py-2.5 font-bold">Type</th>
-                      <th className="py-2.5 font-bold">Volume</th>
-                      <th className="py-2.5 font-bold">Open Price</th>
-                      <th className="py-2.5 font-bold">Current Price</th>
-                      <th className="py-2.5 font-bold text-right">Floating PnL</th>
-                      <th className="py-2.5 font-bold text-right">Action</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Ticket</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Source</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Symbol</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Type</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Volume</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Open Price</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Current Price</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Floating PnL</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-theme-subtle font-mono-nums">
@@ -292,8 +293,8 @@ export default function LiveTradesPage() {
                       const isProfit = pos.floatingProfit >= 0;
                       return (
                         <tr key={pos.id || pos.ticket} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                          <td className="py-3 text-theme-muted">#{pos.ticket}</td>
-                          <td className="py-3 font-sans">
+                          <td className="py-3 px-2.5 text-theme-muted whitespace-nowrap">#{pos.ticket}</td>
+                          <td className="py-3 px-2.5 font-sans whitespace-nowrap">
                             {pos.isAlphaSync ? (
                               <span className="inline-flex items-center gap-1.5 font-bold text-theme-primary">
                                 <span className="w-1.5 h-1.5 rounded-full bg-profit" />
@@ -306,8 +307,8 @@ export default function LiveTradesPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3 font-extrabold text-theme-primary">{pos.symbol}</td>
-                          <td className="py-3">
+                          <td className="py-3 px-2.5 font-extrabold text-theme-primary whitespace-nowrap">{pos.symbol}</td>
+                          <td className="py-3 px-2.5 whitespace-nowrap">
                             <Badge
                               variant={pos.type === 'BUY' ? 'profit' : 'loss'}
                               size="xs"
@@ -315,15 +316,15 @@ export default function LiveTradesPage() {
                               {pos.type}
                             </Badge>
                           </td>
-                          <td className="py-3 text-theme-primary">{pos.lots}</td>
-                          <td className="py-3 text-theme-muted">{pos.openPrice}</td>
-                          <td className="py-3 text-theme-primary font-bold">{pos.currentPrice}</td>
-                          <td className={`py-3 text-right font-extrabold ${isProfit ? 'text-profit' : 'text-loss'}`}>
+                          <td className="py-3 px-2.5 text-theme-primary whitespace-nowrap">{pos.lots}</td>
+                          <td className="py-3 px-2.5 text-theme-muted whitespace-nowrap">{pos.openPrice}</td>
+                          <td className="py-3 px-2.5 text-theme-primary font-bold whitespace-nowrap">{pos.currentPrice}</td>
+                          <td className={`py-3 px-2.5 text-right font-extrabold whitespace-nowrap ${isProfit ? 'text-profit' : 'text-loss'}`}>
                             {isProfit
                               ? `+$${pos.floatingProfit.toFixed(2)}`
                               : `-$${Math.abs(pos.floatingProfit).toFixed(2)}`}
                           </td>
-                          <td className="py-3 text-right">
+                          <td className="py-3 px-2.5 text-right whitespace-nowrap">
                             <Button
                               variant="danger"
                               size="xs"
@@ -378,6 +379,7 @@ export default function LiveTradesPage() {
           <Button
             variant="secondary"
             size="sm"
+            className="w-full sm:w-auto"
             onClick={() => setShowPanicModal(false)}
           >
             Cancel
@@ -385,6 +387,7 @@ export default function LiveTradesPage() {
           <Button
             variant="danger"
             size="sm"
+            className="w-full sm:w-auto"
             onClick={handlePanicCloseAll}
             isLoading={closeAllMutation.isPending}
           >

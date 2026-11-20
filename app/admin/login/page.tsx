@@ -58,8 +58,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen surface-base text-theme-primary flex flex-col justify-between p-4 sm:p-8 font-sans">
-      <div className="max-w-6xl w-full mx-auto flex items-center justify-between">
+    <div className="min-h-screen overflow-x-clip surface-base text-theme-primary flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8 font-sans">
+      <div className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs font-semibold text-theme-secondary hover:text-theme-primary transition-colors"
@@ -68,8 +68,8 @@ export default function AdminLoginPage() {
           Back to Home
         </Link>
 
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle showLabel />
+        <div className="flex flex-wrap items-center gap-2">
+          <ThemeToggle showLabel className="[&>span]:hidden sm:[&>span]:inline" />
           <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
             Restricted Admin Access
           </Badge>

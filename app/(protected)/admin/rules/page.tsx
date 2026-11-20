@@ -103,22 +103,22 @@ export default function AdminPlatformRulesPage() {
         <DashboardSidebar currentTab="overview" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
+            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
               Admin
             </Link>
-            <span className="text-alpha-navy/50">/</span>
-            <span className="font-bold text-alpha-black">Platform Rules</span>
+            <span className="text-alpha-navy/50 shrink-0">/</span>
+            <span className="font-bold text-alpha-black truncate">Platform Rules</span>
           </div>
 
-          <Badge variant="neutral" size="xs" icon={<Settings className="w-3.5 h-3.5" />}>
+          <Badge variant="neutral" size="xs" icon={<Settings className="w-3.5 h-3.5 shrink-0" />} className="shrink-0">
             Global Configuration
           </Badge>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6 pb-20">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
           <div className="border-b border-alpha-border pb-4">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
               Platform Rules &amp; Risk Thresholds
@@ -244,7 +244,7 @@ export default function AdminPlatformRulesPage() {
                 </div>
 
                 <div className="pt-3 border-t border-alpha-border flex justify-end">
-                  <Button type="submit" variant="primary" size="sm" isLoading={savingRules}>
+                  <Button type="submit" variant="primary" size="sm" isLoading={savingRules} className="w-full sm:w-auto">
                     Save Platform Rules
                   </Button>
                 </div>

@@ -40,7 +40,7 @@ export default function RoleSelector({
           Account Function
         </span>
       </legend>
-      <div className="grid grid-cols-2 gap-2 lg:gap-3">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 lg:gap-3">
         {roles.map(({ description, Icon, id, label }) => {
           const selected = selectedRole === id;
 
@@ -51,7 +51,7 @@ export default function RoleSelector({
               role="radio"
               aria-checked={selected}
               onClick={() => onSelect(id)}
-              className={`relative flex min-h-[110px] flex-col justify-between rounded-lg bg-alpha-white p-3 text-left shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none lg:h-28 lg:min-h-0 lg:rounded-xl lg:p-3.5 cursor-pointer ${
+              className={`relative flex min-h-[112px] flex-col justify-between rounded-lg bg-alpha-white p-3 text-left shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none lg:h-28 lg:min-h-0 lg:rounded-xl lg:p-3.5 cursor-pointer ${
                 selected
                   ? 'outline outline-2 outline-alpha-navy lg:border-2 lg:border-alpha-navy lg:bg-alpha-border/30 lg:outline-none'
                   : 'outline outline-1 outline-alpha-border hover:bg-alpha-border/30 lg:border lg:border-alpha-border lg:hover:bg-alpha-white lg:outline-none'

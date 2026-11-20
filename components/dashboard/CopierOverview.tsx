@@ -71,53 +71,53 @@ function StrategyCard({
   const gain = strategy.gainPercent || 0;
 
   return (
-    <article className="flex flex-col rounded-2xl border border-alpha-border bg-alpha-white p-5 shadow-xs transition-all hover:border-slate-400 dark:hover:border-slate-600">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="size-11 shrink-0 rounded-xl bg-alpha-navy text-alpha-white flex items-center justify-center font-bold text-sm shadow-xs">
+    <article className="flex flex-col rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-5 shadow-xs transition-all hover:border-slate-400 dark:hover:border-slate-600">
+      <div className="mb-4 flex items-start justify-between gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="size-10 sm:size-11 shrink-0 rounded-xl bg-alpha-navy text-alpha-white flex items-center justify-center font-bold text-sm shadow-xs">
             {initials}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                 {strategy.strategyTitle}
               </h3>
               <span
                 aria-label="Verified strategy"
-                className="inline-flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white"
+                className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white"
                 title="Verified Live MT5 Trader"
               >
                 <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
               </span>
             </div>
-            <p className="text-xs text-slate-500">by {strategy.traderName}</p>
+            <p className="text-xs text-slate-500 truncate">by {strategy.traderName}</p>
           </div>
         </div>
 
-        <Badge variant={isLowDd ? 'profit' : 'warning'} size="xs">
+        <Badge variant={isLowDd ? 'profit' : 'warning'} size="xs" className="shrink-0">
           {isLowDd ? 'Conservative' : 'Active'}
         </Badge>
       </div>
 
-      <div className="my-2 grid grid-cols-3 gap-2 rounded-xl border border-alpha-border bg-alpha-border/20 p-3 font-mono-nums">
-        <div>
-          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+      <div className="my-2 grid grid-cols-3 gap-1.5 sm:gap-2 rounded-xl border border-alpha-border bg-alpha-border/20 p-2.5 sm:p-3 font-mono-nums">
+        <div className="min-w-0">
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold truncate">
             Live Return
           </span>
           <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
             {gain >= 0 ? `+${gain.toFixed(1)}%` : `${gain.toFixed(1)}%`}
           </span>
         </div>
-        <div className="border-x border-alpha-border px-2">
-          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+        <div className="min-w-0 border-x border-alpha-border px-1.5 sm:px-2">
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold truncate">
             Drawdown
           </span>
           <span className="text-sm font-bold text-slate-900 dark:text-white">
             {(strategy.drawdownPercent || 0).toFixed(1)}%
           </span>
         </div>
-        <div className="pl-1">
-          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold">
+        <div className="min-w-0 pl-0.5 sm:pl-1">
+          <span className="block text-[10px] text-slate-500 uppercase font-sans font-semibold truncate">
             Win Rate
           </span>
           <span className="text-sm font-bold text-slate-900 dark:text-white">
@@ -126,7 +126,7 @@ function StrategyCard({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-alpha-border pt-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-alpha-border pt-3">
         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-mono-nums">
           ${strategy.monthlyPrice}/mo &bull; {strategy.subscribersCount || 0} copiers
         </span>
@@ -211,9 +211,9 @@ export default function CopierOverview({}: CopierOverviewProps) {
         {/* Welcome & Onboarding Hero Card */}
         <section
           aria-labelledby="welcome-heading"
-          className="rounded-2xl border border-alpha-border bg-alpha-white p-6 sm:p-7 shadow-xs"
+          className="rounded-2xl border border-alpha-border bg-alpha-white p-4 sm:p-7 shadow-xs"
         >
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-5 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full border border-alpha-border bg-alpha-border/30 px-3 py-1 text-xs">
                 <span className="size-2 rounded-full bg-alpha-orange animate-pulse" />
@@ -223,7 +223,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
               </div>
               <h1
                 id="welcome-heading"
-                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
+                className="text-xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
               >
                 Welcome back, {user?.name?.split(' ')[0] || 'Trader'}.
               </h1>
@@ -232,17 +232,17 @@ export default function CopierOverview({}: CopierOverviewProps) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
               <Link
                 href="/my-mt5-accounts"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-alpha-orange px-5 py-2.5 text-xs font-bold text-alpha-navy hover:bg-alpha-orange/90 transition-colors shadow-xs"
+                className="inline-flex min-h-10 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-xl bg-alpha-orange px-5 py-2.5 text-xs font-bold text-alpha-navy hover:bg-alpha-orange/90 transition-colors shadow-xs"
               >
                 <span>Connect MT5 Account</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
               <Link
                 href="/wallet"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-alpha-border bg-alpha-white px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-alpha-border/30 transition-colors shadow-xs"
+                className="inline-flex min-h-10 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-xl border border-alpha-border bg-alpha-white px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-alpha-border/30 transition-colors shadow-xs"
               >
                 <Wallet className="size-3.5 text-amber-500" />
                 <span className="font-mono-nums">Wallet: ${walletBalance.toFixed(2)}</span>
@@ -340,7 +340,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search strategies..."
                 aria-label="Search strategies"
-                className="h-9 w-full rounded-xl border border-alpha-border bg-alpha-white pl-9 pr-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-alpha-navy focus:outline-none"
+                className="h-10 sm:h-9 w-full rounded-xl border border-alpha-border bg-alpha-white pl-9 pr-3 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-alpha-navy focus:outline-none"
               />
             </div>
           </div>
@@ -411,14 +411,14 @@ export default function CopierOverview({}: CopierOverviewProps) {
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2 font-mono-nums">
-              <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                 ${totalAccountEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
               <span className="text-xs font-sans text-slate-500">USD</span>
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-alpha-border pt-4 font-mono-nums">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 border-t border-alpha-border pt-4 font-mono-nums">
             <div>
               <span className="text-xs text-slate-500 font-sans block">Floating Unrealized P&amp;L</span>
               <span
@@ -555,17 +555,17 @@ export default function CopierOverview({}: CopierOverviewProps) {
         aria-labelledby="positions-title"
         className="mb-4 flex flex-col overflow-hidden rounded-2xl border border-alpha-border bg-alpha-white shadow-xs"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-alpha-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <h2 id="positions-title" className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-alpha-border px-4 sm:px-5 py-3.5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 id="positions-title" className="text-base font-bold text-slate-900 dark:text-white truncate">
               Open Mirrored Positions
             </h2>
-            <span className="rounded-full bg-alpha-border/60 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+            <span className="shrink-0 rounded-full bg-alpha-border/60 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-300">
               {visiblePositions.length} Live
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               aria-pressed={buyOnly}

@@ -38,18 +38,18 @@ export default function AdminVerificationPage() {
         <DashboardSidebar currentTab="overview" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-bold text-theme-primary">Admin Verification Portal</span>
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="text-xs font-bold text-theme-primary truncate">Admin Verification Portal</span>
           </div>
 
-          <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+          <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />} className="shrink-0">
             Authenticated System Admin
           </Badge>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
           <AdminPortalView />
         </div>
       </main>

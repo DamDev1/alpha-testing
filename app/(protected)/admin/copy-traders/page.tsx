@@ -111,25 +111,25 @@ export default function AdminCopyTradersPage() {
         <DashboardSidebar currentTab="subscribers" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
+            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
               Admin
             </Link>
-            <span className="text-alpha-navy/50">/</span>
-            <span className="font-bold text-alpha-black">Copy Traders</span>
+            <span className="text-alpha-navy/50 shrink-0">/</span>
+            <span className="font-bold text-alpha-black truncate">Copy Traders</span>
           </div>
 
-          <Badge variant="neutral" size="xs" icon={<Users className="w-3.5 h-3.5" />}>
+          <Badge variant="neutral" size="xs" icon={<Users className="w-3.5 h-3.5 shrink-0" />} className="shrink-0">
             {copyTraders.length} Registered Copy Traders
           </Badge>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-20">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
           {/* Page Header */}
           <div className="border-b border-alpha-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
                 Copy Traders Directory
               </h1>
@@ -138,14 +138,14 @@ export default function AdminCopyTradersPage() {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
+            <div className="relative w-full sm:w-72 shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-alpha-navy/60" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search copy trader by name or email..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
               />
             </div>
           </div>
@@ -185,15 +185,15 @@ export default function AdminCopyTradersPage() {
                 No Copy Traders found.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono-nums">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[680px] text-left text-xs font-mono-nums">
                   <thead>
                     <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                      <th className="pb-2.5">Copy Trader</th>
-                      <th className="pb-2.5">Connected Traders</th>
-                      <th className="pb-2.5">Wallet Balance</th>
-                      <th className="pb-2.5">Status</th>
-                      <th className="pb-2.5 text-right">Actions</th>
+                      <th className="pb-2.5 pr-3 whitespace-nowrap">Copy Trader</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected Traders</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Wallet Balance</th>
+                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Status</th>
+                      <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-alpha-border">
@@ -207,18 +207,18 @@ export default function AdminCopyTradersPage() {
                           onClick={() => router.push(`/admin/copy-traders/${copier.id}`)}
                           className="hover:bg-alpha-border/25 transition-colors cursor-pointer"
                         >
-                          <td className="py-3.5 font-sans">
+                          <td className="py-3.5 pr-3 font-sans whitespace-nowrap">
                             <span className="font-semibold text-alpha-black block">
                               {copier.name}
                             </span>
                             <span className="text-[11px] text-alpha-navy/70">{copier.email}</span>
                           </td>
 
-                          <td className="py-3.5 font-sans">
+                          <td className="py-3.5 px-2.5 font-sans">
                             {userSubs.length === 0 ? (
-                              <span className="text-alpha-navy/60">No active trader</span>
+                              <span className="text-alpha-navy/60 whitespace-nowrap">No active trader</span>
                             ) : (
-                              <div className="flex flex-wrap gap-1">
+                              <div className="flex flex-wrap gap-1 min-w-[140px]">
                                 {userSubs.map((sub) => (
                                   <span
                                     key={sub.id}
@@ -231,11 +231,11 @@ export default function AdminCopyTradersPage() {
                             )}
                           </td>
 
-                          <td className="py-3.5 font-bold text-alpha-navy">
+                          <td className="py-3.5 px-2.5 font-bold text-alpha-navy whitespace-nowrap">
                             ${(copier.walletBalance || 0).toFixed(2)}
                           </td>
 
-                          <td className="py-3.5 font-sans">
+                          <td className="py-3.5 px-2.5 font-sans whitespace-nowrap">
                             {copier.isSuspended ? (
                               <Badge variant="loss" size="xs">
                                 SUSPENDED
@@ -248,7 +248,7 @@ export default function AdminCopyTradersPage() {
                           </td>
 
                           <td
-                            className="py-3.5 text-right font-sans"
+                            className="py-3.5 pl-2.5 text-right font-sans whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div className="inline-flex items-center gap-2">

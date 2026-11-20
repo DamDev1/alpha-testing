@@ -19,9 +19,9 @@ export default function MyTrades() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
             Live Copied Trades
           </h1>
           <p className="text-sm text-theme-muted mt-1">
@@ -35,6 +35,7 @@ export default function MyTrades() {
             size="sm"
             onClick={panicLiquidateAll}
             icon={<AlertOctagon className="w-4 h-4" />}
+            className="w-full sm:w-auto"
           >
             Close All Positions
           </Button>
@@ -42,7 +43,7 @@ export default function MyTrades() {
       </div>
 
       {/* Floating Summary Bar */}
-      <Card className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <Card padding="none" className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <span className="text-xs uppercase font-semibold text-theme-muted block">
             Net Floating Profit / Loss
@@ -59,8 +60,8 @@ export default function MyTrades() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
-          <div className="surface-elevated px-4 py-2 rounded-xl">
+        <div className="grid grid-cols-2 sm:flex w-full sm:w-auto items-center gap-2.5 sm:gap-4 text-xs">
+          <div className="surface-elevated px-3.5 sm:px-4 py-2 rounded-xl">
             <span className="text-theme-muted block text-[10px] uppercase font-semibold">
               Open Orders
             </span>
@@ -68,7 +69,7 @@ export default function MyTrades() {
               {openPositions.length}
             </span>
           </div>
-          <div className="surface-elevated px-4 py-2 rounded-xl flex flex-col gap-0.5">
+          <div className="surface-elevated px-3.5 sm:px-4 py-2 rounded-xl flex flex-col gap-0.5">
             <span className="text-theme-muted block text-[10px] uppercase font-semibold">
               Copying Status
             </span>
@@ -89,10 +90,11 @@ export default function MyTrades() {
                 <Card
                   key={pos.id}
                   hoverable
-                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  padding="none"
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4"
                 >
                   {/* Symbol & Direction */}
-                  <div className="flex items-center gap-3.5">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <div
                       className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-black text-xs ${
                         pos.type === 'BUY'
@@ -106,8 +108,8 @@ export default function MyTrades() {
                         <ArrowDownRight className="w-5 h-5" />
                       )}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-black font-mono-nums text-theme-primary">
                           {pos.symbol}
                         </span>
@@ -121,14 +123,14 @@ export default function MyTrades() {
                           {pos.lots} Lots
                         </span>
                       </div>
-                      <span className="text-xs text-theme-muted block mt-0.5">
+                      <span className="text-xs text-theme-muted block mt-0.5 truncate">
                         Copied from <span className="text-theme-secondary font-medium">{pos.traderName}</span>
                       </span>
                     </div>
                   </div>
 
                   {/* Price Info */}
-                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-4 text-xs">
+                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-3 sm:gap-4 text-xs">
                     <div>
                       <span className="text-[10px] uppercase font-semibold text-theme-muted block">
                         Open Price
@@ -148,7 +150,7 @@ export default function MyTrades() {
                   </div>
 
                   {/* Profit + Action */}
-                  <div className="flex items-center justify-between sm:justify-end gap-5 pt-3 sm:pt-0 border-t sm:border-t-0 border-theme-subtle">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-5 pt-3 sm:pt-0 border-t sm:border-t-0 border-theme-subtle">
                     <div className="text-left sm:text-right">
                       <span
                         className={`text-lg font-black font-mono-nums block leading-tight ${

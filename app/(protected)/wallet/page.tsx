@@ -232,21 +232,21 @@ export default function WalletPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Wallet &amp; Subscriptions</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">Wallet &amp; Subscriptions</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap shrink-0 items-center gap-2">
             <Button
               variant="secondary"
               size="xs"
@@ -262,14 +262,16 @@ export default function WalletPage() {
               onClick={() => setIsFundModalOpen(true)}
               leftIcon={<PlusCircle className="w-3.5 h-3.5 text-profit" />}
             >
-              Fund Wallet (${walletBalance.toFixed(2)})
+              <span className="sm:hidden">Fund (${walletBalance.toFixed(2)})</span>
+              <span className="hidden sm:inline">Fund Wallet (${walletBalance.toFixed(2)})</span>
             </Button>
             <Link
               href="/browse-traders"
-              className="btn-cta px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm"
+              className="btn-cta px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm whitespace-nowrap"
             >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Browse Traders</span>
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Traders</span>
+              <span className="hidden sm:inline">Browse Traders</span>
             </Link>
           </div>
         </header>
@@ -278,13 +280,13 @@ export default function WalletPage() {
           {/* ── COPY TRADER SUBSCRIPTION WALLET & 30-DAY WIN-GUARANTEE CARD ── */}
           <Card className="space-y-4 border border-profit/30 bg-gradient-to-r from-[var(--bg-elevated)] to-[var(--bg-surface)]">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-theme-subtle">
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-profit/15 text-profit flex items-center justify-center font-black shrink-0">
                   <Wallet className="w-6 h-6" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-xl font-black tracking-tight text-theme-primary">
+                    <h1 className="text-lg sm:text-xl font-black tracking-tight text-theme-primary">
                       Subscription Wallet
                     </h1>
                     <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
@@ -297,12 +299,13 @@ export default function WalletPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0 w-full md:w-auto">
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={() => setIsFundModalOpen(true)}
                   leftIcon={<PlusCircle className="w-4 h-4" />}
+                  className="w-full md:w-auto"
                 >
                   Fund Subscription Wallet
                 </Button>
@@ -499,28 +502,28 @@ export default function WalletPage() {
                 No wallet transactions yet. Click &ldquo;Fund Subscription Wallet&rdquo; above to add credits.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-sans">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[600px] text-left text-xs font-sans">
                   <thead>
                     <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
-                      <th className="py-2.5 font-bold">Date</th>
-                      <th className="py-2.5 font-bold">Type</th>
-                      <th className="py-2.5 font-bold">Description</th>
-                      <th className="py-2.5 font-bold">Status</th>
-                      <th className="py-2.5 font-bold text-right">Amount</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Type</th>
+                      <th className="py-2.5 px-2.5 font-bold">Description</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Status</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Amount</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-theme-subtle">
                     {walletHistory.map((tx) => (
                       <tr key={tx.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                        <td className="py-3 text-theme-muted font-mono-nums">
+                        <td className="py-3 px-2.5 text-theme-muted font-mono-nums whitespace-nowrap">
                           {new Date(tx.createdAt).toLocaleDateString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric',
                           })}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <Badge
                             variant={
                               tx.type === 'DEPOSIT'
@@ -538,13 +541,13 @@ export default function WalletPage() {
                               : 'SUBSCRIPTION FEE'}
                           </Badge>
                         </td>
-                        <td className="py-3 font-medium text-theme-primary">{tx.description}</td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 font-medium text-theme-primary min-w-[180px]">{tx.description}</td>
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <Badge variant="profit" size="xs">
                             {tx.status}
                           </Badge>
                         </td>
-                        <td className="py-3 text-right font-mono-nums font-bold">
+                        <td className="py-3 px-2.5 text-right font-mono-nums font-bold whitespace-nowrap">
                           <span className={tx.direction === 'CREDIT' ? 'text-profit' : 'text-theme-primary'}>
                             {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
                           </span>
@@ -563,27 +566,27 @@ export default function WalletPage() {
               <h3 className="text-sm font-bold text-theme-primary">
                 Past &amp; Refunded Subscriptions (30-Day Win-Guarantee Ledger)
               </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-sans">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[580px] text-left text-xs font-sans">
                   <thead>
                     <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
-                      <th className="py-2.5 font-bold">Trader</th>
-                      <th className="py-2.5 font-bold">Strategy</th>
-                      <th className="py-2.5 font-bold">Fee</th>
-                      <th className="py-2.5 font-bold">Subscribed Date</th>
-                      <th className="py-2.5 font-bold">Outcome</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Trader</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Strategy</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Fee</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Subscribed Date</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Outcome</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-theme-subtle">
                     {pastSubs.map((ps) => (
                       <tr key={ps.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                        <td className="py-3 font-bold text-theme-primary">{ps.traderName}</td>
-                        <td className="py-3 text-theme-secondary">{ps.strategyTitle}</td>
-                        <td className="py-3 font-mono-nums text-theme-primary">${ps.monthlyPrice}</td>
-                        <td className="py-3 text-theme-muted">
+                        <td className="py-3 px-2.5 font-bold text-theme-primary whitespace-nowrap">{ps.traderName}</td>
+                        <td className="py-3 px-2.5 text-theme-secondary whitespace-nowrap">{ps.strategyTitle}</td>
+                        <td className="py-3 px-2.5 font-mono-nums text-theme-primary whitespace-nowrap">${ps.monthlyPrice}</td>
+                        <td className="py-3 px-2.5 text-theme-muted whitespace-nowrap">
                           {ps.startDate ? new Date(ps.startDate).toLocaleDateString() : 'N/A'}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           {ps.status === 'REFUNDED' ? (
                             <Badge variant="profit" size="xs">
                               REFUNDED TO WALLET (+${ps.monthlyPrice})
@@ -635,7 +638,7 @@ export default function WalletPage() {
             <label className="text-[10px] uppercase font-bold text-theme-muted block">
               Choose Payment Method
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setFundCurrency('USD')}
@@ -679,7 +682,7 @@ export default function WalletPage() {
             <label className="text-[10px] uppercase tracking-wider font-semibold text-theme-muted block mb-1.5">
               Quick Credit Presets ($ USD)
             </label>
-            <div className="grid grid-cols-4 gap-2 font-mono-nums">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-nums">
               {[50, 100, 200, 500].map((preset) => (
                 <button
                   key={preset}
@@ -712,7 +715,7 @@ export default function WalletPage() {
                 value={fundAmount || ''}
                 onChange={(e) => setFundAmount(Math.max(0, Number(e.target.value)))}
                 placeholder="e.g. 50"
-                className="w-full pl-7 pr-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                className="w-full pl-7 pr-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-base sm:text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
               />
             </div>
           </div>
@@ -770,6 +773,7 @@ export default function WalletPage() {
               type="button"
               variant="secondary"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setIsFundModalOpen(false);
                 setFundError('');
@@ -781,6 +785,7 @@ export default function WalletPage() {
               type="submit"
               variant="primary"
               size="sm"
+              className="w-full sm:w-auto"
               isLoading={funding}
               disabled={funding || !fundAmount || fundAmount < 5}
               icon={<CreditCard className="w-3.5 h-3.5" />}
@@ -806,7 +811,7 @@ export default function WalletPage() {
             <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted block">
               Lot Sizing Mode
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setEditMode('PROPORTIONAL')}
@@ -902,11 +907,12 @@ export default function WalletPage() {
         </div>
 
         <ModalFooter>
-          <Button variant="secondary" size="sm" onClick={() => setEditingSub(null)}>
+          <Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={() => setEditingSub(null)}>
             Cancel
           </Button>
           <Button
             size="sm"
+            className="w-full sm:w-auto"
             onClick={handleSaveRisk}
             leftIcon={saveSuccess ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined}
           >

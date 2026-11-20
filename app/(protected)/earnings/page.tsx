@@ -79,24 +79,24 @@ export default function EarningsPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">Earnings &amp; Payouts</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">Earnings &amp; Payouts</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/my-subscribers"
-              className="px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-theme-primary hover:text-profit border border-theme-subtle flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <span>Subscribers ({activeSubs.length})</span>
             </Link>
@@ -105,14 +105,14 @@ export default function EarningsPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER ── */}
-          <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-profit/15 text-profit flex items-center justify-center font-black">
+          <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div className="w-12 h-12 shrink-0 rounded-2xl bg-profit/15 text-profit flex items-center justify-center font-black">
                 <Wallet className="w-6 h-6" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
                     Trader Earnings
                   </h1>
                   <Badge variant="profit" size="xs">
@@ -129,7 +129,7 @@ export default function EarningsPage() {
               onClick={handleOpenWithdraw}
               disabled={walletBalance <= 0}
               leftIcon={<Download className="w-3.5 h-3.5" />}
-              className="shrink-0"
+              className="w-full sm:w-auto shrink-0"
             >
               Withdraw Unlocked Payout (${walletBalance.toFixed(2)})
             </Button>
@@ -137,7 +137,7 @@ export default function EarningsPage() {
 
           {feedback && (
             <div
-              className={`p-4 rounded-xl border text-xs font-bold flex items-center gap-2.5 ${
+              className={`p-4 rounded-xl border text-xs font-bold flex items-start sm:items-center gap-2.5 ${
                 feedback.type === 'success'
                   ? 'bg-profit/10 border-profit/30 text-profit'
                   : 'bg-loss/10 border-loss/30 text-loss'
@@ -148,7 +148,7 @@ export default function EarningsPage() {
               ) : (
                 <AlertCircle className="w-4 h-4 shrink-0" />
               )}
-              <span>{feedback.text}</span>
+              <span className="min-w-0 break-words">{feedback.text}</span>
             </div>
           )}
 
@@ -187,9 +187,9 @@ export default function EarningsPage() {
 
           {/* ── PAYOUT METHOD CARD ── */}
           <Card className="space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-theme-subtle">
               <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <Building className="w-4 h-4 text-profit" />
+                <Building className="w-4 h-4 text-profit shrink-0" />
                 <span>Default Withdrawal Bank Account</span>
               </h3>
               <Link
@@ -249,28 +249,28 @@ export default function EarningsPage() {
                 No wallet transactions recorded yet. You earn payouts automatically when Copy Traders subscribe to your strategy.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-sans">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[600px] text-left text-xs font-sans">
                   <thead>
                     <tr className="border-b border-theme-subtle text-theme-muted text-[10px] uppercase tracking-wider">
-                      <th className="py-2.5 font-bold">Date</th>
-                      <th className="py-2.5 font-bold">Type</th>
-                      <th className="py-2.5 font-bold">Description</th>
-                      <th className="py-2.5 font-bold">Status</th>
-                      <th className="py-2.5 font-bold text-right">Amount</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Type</th>
+                      <th className="py-2.5 px-2.5 font-bold">Description</th>
+                      <th className="py-2.5 px-2.5 font-bold whitespace-nowrap">Status</th>
+                      <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Amount</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-theme-subtle">
                     {walletHistory.map((tx) => (
                       <tr key={tx.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                        <td className="py-3 text-theme-muted font-mono-nums">
+                        <td className="py-3 px-2.5 text-theme-muted font-mono-nums whitespace-nowrap">
                           {new Date(tx.createdAt).toLocaleDateString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric',
                           })}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <Badge
                             variant={
                               tx.type === 'SUBSCRIBER_EARNING'
@@ -288,8 +288,8 @@ export default function EarningsPage() {
                               : 'BANK WITHDRAWAL'}
                           </Badge>
                         </td>
-                        <td className="py-3 font-medium text-theme-primary">{tx.description}</td>
-                        <td className="py-3">
+                        <td className="py-3 px-2.5 font-medium text-theme-primary min-w-[180px]">{tx.description}</td>
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <Badge
                             variant={
                               tx.status === 'COMPLETED'
@@ -303,7 +303,7 @@ export default function EarningsPage() {
                             {tx.status}
                           </Badge>
                         </td>
-                        <td className="py-3 text-right font-mono-nums font-bold">
+                        <td className="py-3 px-2.5 text-right font-mono-nums font-bold whitespace-nowrap">
                           <span className={tx.direction === 'CREDIT' ? 'text-profit' : 'text-theme-primary'}>
                             {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
                           </span>
@@ -320,7 +320,7 @@ export default function EarningsPage() {
           <Card className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-theme-subtle">
               <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-                <Download className="w-4 h-4 text-profit" />
+                <Download className="w-4 h-4 text-profit shrink-0" />
                 <span>Payout Withdrawal Requests ({payoutRequests.length})</span>
               </h3>
             </div>
@@ -336,8 +336,8 @@ export default function EarningsPage() {
                     key={req.id}
                     className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <span className="font-bold font-mono-nums text-theme-primary">
                           ${req.amount.toFixed(2)}
                         </span>
@@ -378,7 +378,7 @@ export default function EarningsPage() {
         description="Transfer your available subscriber earnings to your linked bank account."
       >
         <form onSubmit={handleConfirmWithdraw} className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex items-center justify-between">
+          <div className="p-3.5 rounded-xl surface-elevated border border-theme-subtle flex flex-wrap items-center justify-between gap-2">
             <span className="text-theme-muted">Available for Withdrawal:</span>
             <span className="text-base font-black font-mono-nums text-profit">
               ${walletBalance.toFixed(2)}
@@ -401,6 +401,7 @@ export default function EarningsPage() {
               type="button"
               variant="secondary"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => setIsWithdrawOpen(false)}
             >
               Cancel
@@ -409,6 +410,7 @@ export default function EarningsPage() {
               type="submit"
               variant="primary"
               size="sm"
+              className="w-full sm:w-auto"
               isLoading={withdrawing}
               disabled={Number(withdrawAmount) <= 0 || Number(withdrawAmount) > walletBalance}
             >

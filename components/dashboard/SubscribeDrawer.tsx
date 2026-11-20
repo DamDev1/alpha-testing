@@ -184,24 +184,26 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md p-0 sm:p-4 animate-fade-in">
-      <div className="w-full sm:max-w-lg surface-card rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-theme-primary border border-theme-subtle animate-fade-in-up max-h-[92vh]">
+      <div className="w-full sm:max-w-lg surface-card rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-theme-primary border border-theme-subtle animate-fade-in-up max-h-[92dvh] pb-[env(safe-area-inset-bottom)]">
 
         {/* ── HEADER ── */}
-        <div className="p-4 sm:p-5 border-b border-theme-subtle flex items-center justify-between bg-[var(--bg-elevated)]/40">
-          <div className="flex items-center gap-3">
+        <div className="p-4 sm:p-5 border-b border-theme-subtle flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-elevated)]/40">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00f576] to-[#00e5ff] flex items-center justify-center font-black text-sm text-black shrink-0 shadow-md">
               {strategy.traderName.slice(0, 2).toUpperCase()}
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-theme-primary">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-theme-primary truncate">
                 Subscribe to {strategy.traderName}
               </h2>
-              <p className="text-xs text-theme-muted">{strategy.strategyTitle}</p>
+              <p className="text-xs text-theme-muted truncate">{strategy.strategyTitle}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={handleCloseModal}
-            className="p-1.5 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            aria-label="Close drawer"
+            className="shrink-0 p-2 rounded-xl surface-elevated text-theme-muted hover:text-theme-primary hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -209,31 +211,31 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
         {/* ── 2-STEP PROGRESS STEPPER ── */}
         {!success && (
-          <div className="px-5 py-3 border-b border-theme-subtle bg-[var(--bg-surface)] flex items-center justify-between text-xs font-semibold">
-            <div className="flex items-center gap-2">
+          <div className="px-4 sm:px-5 py-2.5 border-b border-theme-subtle bg-[var(--bg-surface)] flex items-center justify-between gap-2 text-xs font-semibold shrink-0">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${
                   step === 1 ? 'badge-profit font-black' : 'bg-profit/20 text-profit'
                 }`}
               >
                 {step > 1 ? <CheckCircle2 className="w-3.5 h-3.5" /> : '1'}
               </span>
-              <span className={step === 1 ? 'text-theme-primary font-bold' : 'text-theme-muted'}>
+              <span className={`truncate ${step === 1 ? 'text-theme-primary font-bold' : 'text-theme-muted'}`}>
                 1. Wallet Checkout
               </span>
             </div>
 
-            <div className="w-12 h-0.5 bg-theme-subtle" />
+            <div className="w-6 sm:w-12 h-0.5 bg-theme-subtle shrink-0" />
 
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${
                   step === 2 ? 'badge-profit font-black' : 'surface-elevated text-theme-muted'
                 }`}
               >
                 2
               </span>
-              <span className={step === 2 ? 'text-theme-primary font-bold' : 'text-theme-muted'}>
+              <span className={`truncate ${step === 2 ? 'text-theme-primary font-bold' : 'text-theme-muted'}`}>
                 2. Connect Copier MT5
               </span>
             </div>
@@ -262,7 +264,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
           <>
             {/* ── STEP 1: WALLET CHECKOUT ── */}
             {step === 1 && (
-              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
+              <div className="flex-1 min-h-0 p-4 sm:p-5 space-y-4 overflow-y-auto text-xs animate-fade-in">
                 
                 {/* Copier Capacity Guardrail Notification if Full */}
                 {isFullCapacity && (
@@ -394,15 +396,15 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
             {/* ── STEP 2: DROP MT5 LOGINS & RISK CONTROLS ── */}
             {step === 2 && (
-              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[70vh] text-xs animate-fade-in">
+              <div className="flex-1 min-h-0 p-4 sm:p-5 space-y-4 overflow-y-auto text-xs animate-fade-in">
                 
                 {/* Wallet Payment Authorized Pill */}
-                <div className="p-3 rounded-xl badge-profit flex items-center justify-between text-xs font-semibold">
+                <div className="p-3 rounded-xl badge-profit flex flex-wrap items-center justify-between gap-1.5 text-xs font-semibold">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-profit" />
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-profit" />
                     <span>Wallet Payment Authorized: ${strategy.monthlyPrice}.00</span>
                   </div>
-                  <span className="font-mono-nums text-[10px] opacity-80">{paymentTxId}</span>
+                  <span className="font-mono-nums text-[10px] opacity-80 break-all">{paymentTxId}</span>
                 </div>
 
                 {errorMsg && (
@@ -477,17 +479,17 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                 {/* MT5 Account Fields */}
                 <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                       <label className="text-[10px] uppercase font-semibold text-theme-muted">
                         MT5 Broker Server
                       </label>
-                      <div className="flex gap-1">
+                      <div className="flex flex-wrap gap-1">
                         {POPULAR_SERVERS.slice(0, 3).map((ps) => (
                           <button
                             key={ps}
                             type="button"
                             onClick={() => setServer(ps)}
-                            className="text-[9px] px-1.5 py-0.5 rounded surface-card text-theme-muted hover:text-profit transition-colors font-mono-nums"
+                            className="text-[10px] px-2 py-0.5 rounded surface-card text-theme-muted hover:text-profit transition-colors font-mono-nums cursor-pointer"
                           >
                             {ps.split('-')[0]}
                           </button>
@@ -500,11 +502,11 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                       value={server}
                       onChange={(e) => setServer(e.target.value)}
                       placeholder="e.g. Exness-Real14 or ICMarkets-Live02"
-                      className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                      className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-base sm:text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] uppercase font-semibold text-theme-muted mb-1">
                         MT5 Account Login ID
@@ -515,7 +517,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         value={login}
                         onChange={(e) => setLogin(e.target.value)}
                         placeholder="e.g. 7729104"
-                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-base sm:text-xs font-mono-nums text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
                       />
                     </div>
 
@@ -529,7 +531,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••••"
-                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-xs text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                        className="w-full px-3 py-2 rounded-xl border border-theme-subtle bg-[var(--bg-base)] text-base sm:text-xs text-theme-primary focus:outline-none focus:border-[var(--border-focus)] transition-colors"
                       />
                     </div>
                   </div>
@@ -540,15 +542,15 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
                 {/* Risk & Lot Sizing Selector */}
                 <div className="surface-elevated rounded-2xl p-4 border border-theme-subtle space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-theme-primary flex items-center gap-1.5">
-                      <Sliders className="w-3.5 h-3.5 text-profit" />
+                      <Sliders className="w-3.5 h-3.5 text-profit shrink-0" />
                       Risk Sizing Mode
                     </span>
-                    <span className="text-[10px] text-profit font-semibold">Protected</span>
+                    <span className="text-[10px] text-profit font-semibold shrink-0">Protected</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setLotMode('PROPORTIONAL')}
@@ -582,13 +584,13 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         <span className="text-theme-muted">Risk Multiplier:</span>
                         <span className="font-bold font-mono-nums text-theme-primary">{lotMultiplier}x</span>
                       </div>
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[0.5, 1.0, 1.5, 2.0].map((m) => (
                           <button
                             key={m}
                             type="button"
                             onClick={() => setLotMultiplier(m)}
-                            className={`py-1 rounded-lg border font-mono-nums text-center cursor-pointer text-[10px] ${
+                            className={`py-2 rounded-lg border font-mono-nums text-center cursor-pointer text-[11px] ${
                               lotMultiplier === m
                                 ? 'badge-profit border-profit font-bold'
                                 : 'surface-card border-theme-subtle text-theme-muted'
@@ -605,13 +607,13 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         <span className="text-theme-muted">Fixed Lot per Trade:</span>
                         <span className="font-bold font-mono-nums text-theme-primary">{fixedLotSize} Lots</span>
                       </div>
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[0.01, 0.05, 0.10, 0.25].map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             onClick={() => setFixedLotSize(preset)}
-                            className={`py-1 rounded-lg border font-mono-nums text-center cursor-pointer text-[10px] ${
+                            className={`py-2 rounded-lg border font-mono-nums text-center cursor-pointer text-[11px] ${
                               fixedLotSize === preset
                                 ? 'badge-profit border-profit font-bold'
                                 : 'surface-card border-theme-subtle text-theme-muted'
@@ -625,25 +627,25 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   )}
 
                   {/* Equity Stop Floor */}
-                  <div className="pt-2 border-t border-theme-subtle flex items-center justify-between">
-                    <div>
+                  <div className="pt-2 border-t border-theme-subtle flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <span className="font-bold text-theme-primary block">Emergency Equity Stop</span>
                       <span className="text-[10px] text-theme-muted">Liquidate if equity drops below</span>
                     </div>
-                    <div className="relative w-24">
+                    <div className="relative w-28 shrink-0">
                       <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-theme-muted font-bold">$</span>
                       <input
                         type="number"
                         value={emergencyEquityStop}
                         onChange={(e) => setEmergencyEquityStop(Number(e.target.value))}
-                        className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-theme-subtle bg-[var(--bg-base)] text-xs font-mono-nums text-theme-primary font-bold focus:outline-none focus:border-[var(--border-focus)]"
+                        className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-theme-subtle bg-[var(--bg-base)] text-base sm:text-xs font-mono-nums text-theme-primary font-bold focus:outline-none focus:border-[var(--border-focus)]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Step 2 Actions */}
-                <div className="pt-2 flex items-center justify-between gap-3">
+                <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
@@ -653,6 +655,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                       setStep(1);
                     }}
                     icon={<ChevronLeft className="w-4 h-4" />}
+                    className="w-full sm:w-auto"
                   >
                     Back
                   </Button>
@@ -665,7 +668,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     disabled={linking || !hasEnoughWalletBalance || !server.trim() || !login.trim() || !password.trim()}
                     isLoading={linking}
                     icon={!linking ? <Zap className="w-3.5 h-3.5" /> : undefined}
-                    className="flex-1"
+                    className="w-full sm:flex-1"
                   >
                     Confirm & Start Copying (${strategy.monthlyPrice}.00 from Wallet)
                   </Button>

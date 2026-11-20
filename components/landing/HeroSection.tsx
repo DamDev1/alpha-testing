@@ -65,7 +65,7 @@ function PhonePosition({
 
 function MobileDashboardMockup() {
   return (
-    <div className="relative flex w-full max-w-[390px] items-center justify-center px-6 pb-8 pt-5 sm:pb-10">
+    <div className="relative flex w-full max-w-[390px] items-center justify-center px-2 pb-8 pt-5 sm:px-6 sm:pb-10">
       <div
         role="group"
         aria-label="AlphaSync mobile dashboard preview"
@@ -97,7 +97,7 @@ function MobileDashboardMockup() {
                     <p className="truncate text-xs font-bold text-alpha-navy">
                       Atlas FX
                     </p>
-                    <p className="text-[10px] text-alpha-navy/60">
+                    <p className="truncate text-[10px] text-alpha-navy/60">
                       Master trader
                     </p>
                   </div>
@@ -216,7 +216,7 @@ export default function HeroSection() {
   const dashboardHref = user?.role === 'ADMIN' ? '/admin' : '/dashboard';
 
   return (
-    <section className="overflow-hidden bg-alpha-white pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
+    <section className="overflow-x-clip bg-alpha-white pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
           <div className="flex flex-col justify-center lg:py-12">
@@ -238,14 +238,14 @@ export default function HeroSection() {
             <div className="mb-8 flex flex-wrap items-center gap-3">
               <Link
                 href={isLoggedIn ? dashboardHref : '/signup?role=COPIER'}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy"
+                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy"
               >
                 {isLoggedIn ? 'Open Dashboard' : 'Start Copying'}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
               <Link
                 href={isLoggedIn ? dashboardHref : '/signup?role=TRADER'}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-alpha-border bg-alpha-white px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-border/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange"
+                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg border border-alpha-border bg-alpha-white px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-border/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange"
               >
                 Become a Trader
                 <ArrowRight aria-hidden="true" className="size-4" />
@@ -253,7 +253,7 @@ export default function HeroSection() {
             </div>
             <div
               id="security"
-              className="flex max-w-lg items-start gap-3 border-t border-alpha-border pt-5"
+              className="scroll-mt-20 flex max-w-lg items-start gap-3 border-t border-alpha-border pt-5"
             >
               <ShieldCheck
                 aria-hidden="true"

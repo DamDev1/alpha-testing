@@ -79,10 +79,10 @@ function Journey({
   return (
     <article className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-7 lg:p-8">
       <div className="mb-5 flex items-center gap-3 border-b border-alpha-border pb-5">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-alpha-border/50 text-alpha-navy">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-alpha-border/50 text-alpha-navy">
           <Icon aria-hidden="true" className="size-5" />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/60">
             {label}
           </p>

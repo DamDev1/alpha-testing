@@ -105,10 +105,10 @@ export default function AdminPortalView() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-12 max-w-6xl mx-auto">
+    <div className="space-y-6 pb-8 lg:pb-12 max-w-6xl mx-auto">
       {/* Header */}
       <div className="border-b border-alpha-border pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
             Admin Overview
           </h1>
@@ -119,7 +119,7 @@ export default function AdminPortalView() {
 
         <Link
           href="/browse-traders"
-          className="px-3.5 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1.5 shrink-0"
+          className="px-3.5 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 shrink-0"
         >
           <span>View Marketplace</span>
           <ExternalLink className="w-3.5 h-3.5" />
@@ -127,13 +127,13 @@ export default function AdminPortalView() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <Link href="/admin/traders" className="block">
           <Card hoverable padding="md">
             <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
               Pending Traders
             </span>
-            <span className="text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
+            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
               {pendingTraders.length}
             </span>
             <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
@@ -147,7 +147,7 @@ export default function AdminPortalView() {
             <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
               Approved Traders
             </span>
-            <span className="text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
+            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
               {verifiedTraders.length}
             </span>
             <span className="text-[10px] text-alpha-navy/60 mt-0.5 block">
@@ -161,7 +161,7 @@ export default function AdminPortalView() {
             <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
               Copy Traders
             </span>
-            <span className="text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
+            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
               {copyTraders.length}
             </span>
             <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
@@ -174,7 +174,7 @@ export default function AdminPortalView() {
           <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
             Pending Payouts
           </span>
-          <span className="text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
+          <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
             {pendingPayouts.length}
           </span>
           <span className="text-[10px] text-alpha-navy/60 mt-0.5 block">
@@ -182,12 +182,12 @@ export default function AdminPortalView() {
           </span>
         </Card>
 
-        <Link href="/admin/rules" className="block col-span-2 sm:col-span-1">
+        <Link href="/admin/rules" className="block col-span-2 md:col-span-1">
           <Card hoverable padding="md">
             <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
               Platform Cut ({settings.platformFeePercent}%)
             </span>
-            <span className="text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
+            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
               +${platformRevenue.toFixed(2)}
             </span>
             <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
@@ -200,53 +200,53 @@ export default function AdminPortalView() {
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Link href="/admin/traders">
-          <Card hoverable padding="md" className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-bold text-alpha-black">Real Traders</h2>
                 <p className="text-xs text-alpha-navy/70">
                   {pendingTraders.length} pending approval &bull; {verifiedTraders.length} approved
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-alpha-navy" />
+            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
           </Card>
         </Link>
 
         <Link href="/admin/copy-traders">
-          <Card hoverable padding="md" className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-bold text-alpha-black">Copy Traders</h2>
                 <p className="text-xs text-alpha-navy/70">
                   Inspect portfolios, PnL, trade history &amp; connected traders
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-alpha-navy" />
+            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
           </Card>
         </Link>
 
         <Link href="/admin/rules">
-          <Card hoverable padding="md" className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
                 <Settings className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-bold text-alpha-black">Platform Rules</h2>
                 <p className="text-xs text-alpha-navy/70">
                   {settings.platformFeePercent}% fee &bull; Max {settings.maxCopiersPerTrader} copiers &bull; {settings.maxAllowedDrawdownPercent}% max DD
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-alpha-navy" />
+            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
           </Card>
         </Link>
       </div>
@@ -278,11 +278,11 @@ export default function AdminPortalView() {
       )}
 
       {/* Real Trader Payout Withdrawal Queue */}
-      <Card className="p-5 space-y-4">
+      <Card className="space-y-4">
         <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-              <Building className="w-4 h-4 text-alpha-navy" />
+              <Building className="w-4 h-4 shrink-0 text-alpha-navy" />
               <span>Real Trader Payout Withdrawal Queue ({payoutRequests.length})</span>
             </h2>
             <p className="text-[11px] text-alpha-navy/70 mt-0.5">
@@ -302,7 +302,7 @@ export default function AdminPortalView() {
                 key={req.id}
                 className="p-4 rounded-xl border border-alpha-border bg-alpha-border/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm font-mono-nums text-alpha-black">
                       ${req.amount.toFixed(2)}
@@ -323,7 +323,7 @@ export default function AdminPortalView() {
                       {req.status}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-alpha-navy/70 font-mono-nums mt-1">
+                  <p className="text-[11px] text-alpha-navy/70 font-mono-nums mt-1 break-words">
                     Bank: <strong className="text-alpha-black">{req.bankName}</strong> &bull; Account:{' '}
                     <strong className="text-alpha-black">{req.accountNumber}</strong> &bull; Requested:{' '}
                     {new Date(req.createdAt).toLocaleDateString()}
@@ -331,12 +331,13 @@ export default function AdminPortalView() {
                 </div>
 
                 {req.status === 'PENDING' && (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                     <Button
                       variant="secondary"
                       size="xs"
                       isLoading={actionBusyId === req.id}
                       onClick={() => handlePayoutDecision(req.id, 'REJECT_PAYOUT')}
+                      className="flex-1 sm:flex-initial"
                     >
                       Reject &amp; Return
                     </Button>
@@ -345,6 +346,7 @@ export default function AdminPortalView() {
                       size="xs"
                       isLoading={actionBusyId === req.id}
                       onClick={() => handlePayoutDecision(req.id, 'APPROVE_PAYOUT')}
+                      className="flex-1 sm:flex-initial"
                     >
                       Approve &amp; Mark Paid
                     </Button>

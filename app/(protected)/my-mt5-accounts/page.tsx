@@ -128,21 +128,21 @@ export default function MyMT5AccountsPage() {
       </Suspense>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
         {/* Top Header */}
-        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-theme-subtle bg-[var(--bg-surface)]/80 backdrop-blur-md px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold"
+              className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1 font-semibold shrink-0"
             >
               Dashboard
             </Link>
-            <span className="text-theme-muted text-xs">/</span>
-            <span className="text-xs font-bold text-theme-primary">My MT5 Accounts</span>
+            <span className="text-theme-muted text-xs shrink-0">/</span>
+            <span className="text-xs font-bold text-theme-primary truncate">My MT5 Accounts</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={handleManualRefresh}
               disabled={refreshing}
@@ -156,14 +156,14 @@ export default function MyMT5AccountsPage() {
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* ── HERO BANNER & CAPACITY ── */}
-          <div className="surface-card rounded-2xl p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
+          <div className="surface-card rounded-2xl p-4 sm:p-6 border border-theme-subtle flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+            <div className="min-w-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-profit/15 text-profit flex items-center justify-center font-black">
                   <Server className="w-5 h-5" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-black tracking-tight text-theme-primary">
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
                     My MT5 Copier Accounts
                   </h1>
                   <p className="text-xs text-theme-muted mt-0.5">
@@ -174,7 +174,7 @@ export default function MyMT5AccountsPage() {
             </div>
 
             {/* Account Slots & Upgrade CTA */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 border-t md:border-t-0 md:border-l border-theme-subtle pt-4 md:pt-0 md:pl-6">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 border-t md:border-t-0 md:border-l border-theme-subtle pt-4 md:pt-0 md:pl-6 shrink-0">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs uppercase font-extrabold text-theme-muted">Account Slots</span>
@@ -183,7 +183,7 @@ export default function MyMT5AccountsPage() {
                   </span>
                 </div>
                 {/* Progress bar */}
-                <div className="w-36 h-2 rounded-full bg-[var(--bg-elevated)] mt-1.5 overflow-hidden">
+                <div className="w-full sm:w-36 h-2 rounded-full bg-[var(--bg-elevated)] mt-1.5 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-profit to-cyan transition-all"
                     style={{ width: `${Math.min(100, (accountCount / maxAllowed) * 100)}%` }}
@@ -193,7 +193,7 @@ export default function MyMT5AccountsPage() {
 
               <button
                 onClick={() => setShowUpgradeModal(true)}
-                className="px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-cyan hover:bg-cyan/10 border border-cyan/30 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="w-full sm:w-auto px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-cyan hover:bg-cyan/10 border border-cyan/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Upgrade Limit</span>
@@ -404,11 +404,12 @@ export default function MyMT5AccountsPage() {
               <span>Direct execution credentials required for copy trading orders.</span>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setShowAddModal(false)}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
@@ -417,6 +418,7 @@ export default function MyMT5AccountsPage() {
                 variant="primary"
                 isLoading={submitting}
                 leftIcon={!submitting ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined}
+                className="w-full sm:w-auto"
               >
                 {submitting ? 'Authenticating on Broker...' : 'Verify & Add Account'}
               </Button>
@@ -469,11 +471,12 @@ export default function MyMT5AccountsPage() {
             <span className="text-[10px] text-theme-muted block mt-0.5">Cancel anytime.</span>
           </div>
 
-          <div className="flex items-center justify-center gap-2.5">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-center gap-2.5">
             <Button
               type="button"
               variant="ghost"
               onClick={() => setShowUpgradeModal(false)}
+              className="w-full sm:w-auto"
             >
               Maybe Later
             </Button>
@@ -482,6 +485,7 @@ export default function MyMT5AccountsPage() {
               variant="cyan"
               leftIcon={<Sparkles className="w-3.5 h-3.5" />}
               disabled
+              className="w-full sm:w-auto"
             >
               Pro Plan Coming Soon
             </Button>

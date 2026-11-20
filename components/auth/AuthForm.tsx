@@ -90,7 +90,7 @@ export default function AuthForm({
             placeholder="Alex Morgan"
             required
             disabled={isSubmitting}
-            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
+            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
           />
         </div>
       )}
@@ -110,7 +110,7 @@ export default function AuthForm({
           placeholder="alex.morgan@example.com"
           required
           disabled={isSubmitting}
-          className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
+            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
         />
       </div>
 
@@ -126,7 +126,7 @@ export default function AuthForm({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="text-xs font-medium text-alpha-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange cursor-pointer"
+              className="py-1 text-xs font-medium text-alpha-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange cursor-pointer"
             >
               Forgot password?
             </button>
@@ -149,14 +149,14 @@ export default function AuthForm({
             minLength={passwordMinimumLength}
             required
             disabled={isSubmitting}
-            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white pl-3 pr-11 font-mono text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:font-sans placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy motion-reduce:transition-none sm:pl-4"
+            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white pl-3 pr-11 font-mono text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:font-sans placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy motion-reduce:transition-none sm:pl-4"
           />
           <button
             type="button"
             aria-label={passwordVisible ? 'Hide password' : 'Show password'}
             aria-pressed={passwordVisible}
             onClick={onPasswordVisibilityChange}
-            className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center justify-center rounded p-1 text-alpha-navy/60 transition-colors hover:text-alpha-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none cursor-pointer"
+            className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded text-alpha-navy/60 transition-colors hover:text-alpha-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none cursor-pointer"
           >
             {passwordVisible ? (
               <EyeOff aria-hidden="true" className="size-[18px]" />

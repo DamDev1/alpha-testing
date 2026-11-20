@@ -141,12 +141,12 @@ export default function EquityGrowthChart({
   const isPositiveActive = activePoint.gain >= 0;
 
   return (
-    <div className="surface-card rounded-2xl p-5 border border-theme-subtle space-y-4">
+    <div className="surface-card rounded-2xl p-4 sm:p-5 border border-theme-subtle space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
-        <div>
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-profit" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-profit shrink-0" />
             <span className="text-xs font-bold text-theme-primary uppercase tracking-wider">
               Equity Growth &amp; Profit Curve
             </span>
@@ -154,8 +154,8 @@ export default function EquityGrowthChart({
               Verified MT5 Ledger
             </span>
           </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className={`text-2xl font-black font-mono-nums leading-none ${isPositiveActive ? 'text-profit' : 'text-loss'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
+            <span className={`text-xl sm:text-2xl font-black font-mono-nums leading-none ${isPositiveActive ? 'text-profit' : 'text-loss'}`}>
               {isPositiveActive ? `+${activePoint.gain}%` : `${activePoint.gain}%`}
             </span>
             <span className="text-xs text-theme-muted font-mono-nums">
@@ -166,7 +166,7 @@ export default function EquityGrowthChart({
         </div>
 
         {/* Timeframe Pills */}
-        <div className="flex items-center gap-1.5 surface-elevated p-1 rounded-xl shrink-0 self-start sm:self-auto text-xs font-mono-nums font-bold">
+        <div className="flex max-w-full overflow-x-auto items-center gap-1.5 surface-elevated p-1 rounded-xl shrink-0 self-start sm:self-auto text-xs font-mono-nums font-bold">
           {(['7D', '30D', '90D', 'ALL'] as const).map((tf) => (
             <button
               key={tf}
@@ -175,7 +175,7 @@ export default function EquityGrowthChart({
                 setTimeframe(tf);
                 setHoverIndex(null);
               }}
-              className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-lg transition-all cursor-pointer shrink-0 ${
                 timeframe === tf
                   ? 'badge-profit font-black shadow-sm'
                   : 'text-theme-muted hover:text-theme-primary'
@@ -188,10 +188,10 @@ export default function EquityGrowthChart({
       </div>
 
       {/* SVG Interactive Chart */}
-      <div className="relative w-full h-[220px] select-none">
+      <div className="relative w-full select-none">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full h-full overflow-visible"
+          className="w-full h-[170px] sm:h-[220px] overflow-visible"
           onMouseLeave={() => setHoverIndex(null)}
         >
           <defs>
@@ -261,25 +261,31 @@ export default function EquityGrowthChart({
           )}
 
           {/* Invisible interactive hover bars across points */}
-          {points.map((_, i) => (
-            <rect
-              key={i}
-              x={getX(i) - (svgWidth / points.length) / 2}
-              y={0}
-              width={svgWidth / points.length}
-              height={svgHeight}
-              fill="transparent"
-              className="cursor-crosshair"
-              onMouseEnter={() => setHoverIndex(i)}
-            />
-          ))}
+          {points.map((_, i) => {
+            const barWidth = svgWidth / points.length;
+            const rawX = getX(i) - barWidth / 2;
+            const x = Math.max(0, Math.min(svgWidth - barWidth, rawX));
+            return (
+              <rect
+                key={i}
+                x={x}
+                y={0}
+                width={barWidth}
+                height={svgHeight}
+                fill="transparent"
+                className="cursor-crosshair"
+                onMouseEnter={() => setHoverIndex(i)}
+                onClick={() => setHoverIndex(i)}
+              />
+            );
+          })}
         </svg>
 
         {/* X-Axis Dates Labels */}
-        <div className="flex justify-between px-2 pt-1 text-[10px] text-theme-muted font-mono-nums">
-          <span>{points[0].date}</span>
-          <span>{points[Math.floor(points.length / 2)].date}</span>
-          <span>{points[points.length - 1].date}</span>
+        <div className="flex justify-between gap-2 px-1 sm:px-2 pt-1.5 text-[10px] text-theme-muted font-mono-nums">
+          <span className="truncate">{points[0].date}</span>
+          <span className="truncate">{points[Math.floor(points.length / 2)].date}</span>
+          <span className="truncate">{points[points.length - 1].date}</span>
         </div>
       </div>
 

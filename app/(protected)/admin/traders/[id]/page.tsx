@@ -240,18 +240,18 @@ export default function AdminTraderProfilePage() {
         <DashboardSidebar currentTab="setup" setCurrentTab={() => {}} />
       </Suspense>
 
-      <main className="flex-1 lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-14 lg:top-0 z-20">
-          <div className="flex items-center gap-2 text-xs">
+      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
+        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
             <Link
               href="/admin/traders"
-              className="text-alpha-navy/70 hover:text-alpha-black font-semibold flex items-center gap-1"
+              className="text-alpha-navy/70 hover:text-alpha-black font-semibold flex items-center gap-1 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Real Traders</span>
             </Link>
-            <span className="text-alpha-navy/50">/</span>
-            <span className="font-bold text-alpha-black">
+            <span className="text-alpha-navy/50 shrink-0">/</span>
+            <span className="font-bold text-alpha-black truncate">
               {trader?.traderName || 'Trader Profile'}
             </span>
           </div>
@@ -266,7 +266,8 @@ export default function AdminTraderProfilePage() {
                   : 'warning'
               }
               size="xs"
-              icon={<ShieldCheck className="w-3.5 h-3.5" />}
+              icon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
+              className="shrink-0"
             >
               {trader.verifiedStatus === 'VERIFIED'
                 ? 'APPROVED & LIVE'
@@ -279,7 +280,7 @@ export default function AdminTraderProfilePage() {
           )}
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-20">
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
           {loadingProfile ? (
             <Card className="p-12 text-center text-xs text-alpha-navy/70">
               Loading Real Trader audit &amp; portfolio...
@@ -549,17 +550,17 @@ export default function AdminTraderProfilePage() {
                     No Copy Traders are currently subscribed to this Real Trader.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono-nums">
+                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <table className="w-full min-w-[760px] text-left text-xs font-mono-nums">
                       <thead>
                         <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2.5">Copy Trader</th>
-                          <th className="pb-2.5">Target MT5</th>
-                          <th className="pb-2.5">Connected Capital</th>
-                          <th className="pb-2.5">Current Balance</th>
-                          <th className="pb-2.5">Lot Sizing</th>
-                          <th className="pb-2.5">Status</th>
-                          <th className="pb-2.5 text-right">Actions</th>
+                          <th className="pb-2.5 pr-3 whitespace-nowrap">Copy Trader</th>
+                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Target MT5</th>
+                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected Capital</th>
+                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Current Balance</th>
+                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Lot Sizing</th>
+                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Status</th>
+                          <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-alpha-border">
@@ -567,7 +568,7 @@ export default function AdminTraderProfilePage() {
                           const diff = Number((sub.currentEquity - sub.initialBalance).toFixed(2));
                           return (
                             <tr key={sub.id} className="hover:bg-alpha-border/20">
-                              <td className="py-3 font-sans">
+                              <td className="py-3 pr-3 font-sans whitespace-nowrap">
                                 <Link
                                   href={`/admin/copy-traders/${sub.copierUserId}`}
                                   className="font-bold text-alpha-black hover:underline block"
@@ -578,13 +579,13 @@ export default function AdminTraderProfilePage() {
                                   Expires {new Date(sub.expiryDate).toLocaleDateString()}
                                 </span>
                               </td>
-                              <td className="py-3 text-alpha-navy">
+                              <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">
                                 {sub.mt5Server} (#{sub.mt5Login})
                               </td>
-                              <td className="py-3 font-semibold text-alpha-black">
+                              <td className="py-3 px-2.5 font-semibold text-alpha-black whitespace-nowrap">
                                 ${sub.initialBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
-                              <td className="py-3">
+                              <td className="py-3 px-2.5 whitespace-nowrap">
                                 <span className="font-bold text-alpha-navy block">
                                   ${sub.currentEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
@@ -596,12 +597,12 @@ export default function AdminTraderProfilePage() {
                                   </span>
                                 )}
                               </td>
-                              <td className="py-3 text-alpha-navy">
+                              <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">
                                 {sub.lotSizingMode === 'PROPORTIONAL'
                                   ? `${sub.lotMultiplier}x Prop`
                                   : `${sub.lotSize} Lots`}
                               </td>
-                              <td className="py-3 font-sans">
+                              <td className="py-3 px-2.5 font-sans whitespace-nowrap">
                                 <Badge
                                   variant={
                                     sub.status === 'ACTIVE'
@@ -615,7 +616,7 @@ export default function AdminTraderProfilePage() {
                                   {sub.status}
                                 </Badge>
                               </td>
-                              <td className="py-3 text-right font-sans">
+                              <td className="py-3 pl-2.5 text-right font-sans whitespace-nowrap">
                                 <div className="inline-flex items-center gap-2">
                                   <Link
                                     href={`/admin/copy-traders/${sub.copierUserId}`}
@@ -645,22 +646,22 @@ export default function AdminTraderProfilePage() {
                 )}
               </Card>
 
-              <Card className="p-5 sm:p-6 space-y-4">
+              <Card className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                    <History className="w-4 h-4 text-alpha-navy" />
+                    <History className="w-4 h-4 shrink-0 text-alpha-navy" />
                     <span>Trade History ({filteredTrades.length})</span>
                   </h2>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-initial min-w-[160px]">
                       <Search className="w-3.5 h-3.5 text-alpha-navy/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={symbolSearch}
                         onChange={(e) => setSymbolSearch(e.target.value)}
                         placeholder="Search symbol..."
-                        className="pl-8 pr-3 py-1 rounded-lg border border-alpha-border bg-alpha-white text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
+                        className="w-full pl-8 pr-3 py-1.5 sm:py-1 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
                       />
                     </div>
 
@@ -688,16 +689,16 @@ export default function AdminTraderProfilePage() {
                     No closed trades recorded in the audited ledger matching your filter.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono-nums">
+                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <table className="w-full min-w-[640px] text-left text-xs font-mono-nums">
                       <thead>
                         <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2">Symbol</th>
-                          <th className="pb-2">Type</th>
-                          <th className="pb-2">Lots</th>
-                          <th className="pb-2">Entry &rarr; Exit</th>
-                          <th className="pb-2">Closed</th>
-                          <th className="pb-2 text-right">Realized PnL</th>
+                          <th className="pb-2 pr-3 whitespace-nowrap">Symbol</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Lots</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Entry &rarr; Exit</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Closed</th>
+                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Realized PnL</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-alpha-border">
@@ -705,8 +706,8 @@ export default function AdminTraderProfilePage() {
                           const profit = trade.profit ?? 0;
                           return (
                             <tr key={trade.id} className="hover:bg-alpha-border/20">
-                              <td className="py-2.5 font-bold text-alpha-black">{trade.symbol}</td>
-                              <td className="py-2.5">
+                              <td className="py-2.5 pr-3 font-bold text-alpha-black whitespace-nowrap">{trade.symbol}</td>
+                              <td className="py-2.5 px-2.5 whitespace-nowrap">
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                     trade.type === 'BUY'
@@ -717,14 +718,14 @@ export default function AdminTraderProfilePage() {
                                   {trade.type}
                                 </span>
                               </td>
-                              <td className="py-2.5 text-alpha-black">{trade.lots}</td>
-                              <td className="py-2.5 text-alpha-black">
+                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">{trade.lots}</td>
+                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">
                                 {trade.openPrice} &rarr; {trade.closePrice}
                               </td>
-                              <td className="py-2.5 text-alpha-navy/70">
+                              <td className="py-2.5 px-2.5 text-alpha-navy/70 whitespace-nowrap">
                                 {trade.closeTime || '—'}
                               </td>
-                              <td className="py-2.5 text-right font-bold">
+                              <td className="py-2.5 pl-2.5 text-right font-bold whitespace-nowrap">
                                 <span
                                   className={
                                     profit >= 0 ? 'text-alpha-navy' : 'text-alpha-black'
@@ -745,11 +746,11 @@ export default function AdminTraderProfilePage() {
               </Card>
 
               {/* ── 6. REAL TRADER WALLET HISTORY ── */}
-              <Card className="p-5 sm:p-6 space-y-4">
+              <Card className="space-y-4">
                 <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                      <Landmark className="w-4 h-4 text-alpha-navy" />
+                      <Landmark className="w-4 h-4 shrink-0 text-alpha-navy" />
                       <span>
                         Real Trader Wallet History ({(data?.walletHistory || []).length})
                       </span>
@@ -765,24 +766,24 @@ export default function AdminTraderProfilePage() {
                     No wallet transactions recorded for this Real Trader yet.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono-nums">
+                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                    <table className="w-full min-w-[600px] text-left text-xs font-mono-nums">
                       <thead>
                         <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2">Date</th>
-                          <th className="pb-2">Type</th>
-                          <th className="pb-2">Description</th>
-                          <th className="pb-2">Status</th>
-                          <th className="pb-2 text-right">Amount</th>
+                          <th className="pb-2 pr-3 whitespace-nowrap">Date</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Description</th>
+                          <th className="pb-2 px-2.5 whitespace-nowrap">Status</th>
+                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Amount</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-alpha-border">
                         {data.walletHistory.map((tx) => (
                           <tr key={tx.id} className="hover:bg-alpha-border/20">
-                            <td className="py-2.5 text-alpha-navy/70">
+                            <td className="py-2.5 pr-3 text-alpha-navy/70 whitespace-nowrap">
                               {new Date(tx.createdAt).toLocaleDateString()}
                             </td>
-                            <td className="py-2.5 font-sans">
+                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
                               <Badge
                                 variant={
                                   tx.direction === 'CREDIT' ? 'profit' : 'warning'
@@ -792,8 +793,8 @@ export default function AdminTraderProfilePage() {
                                 {tx.type}
                               </Badge>
                             </td>
-                            <td className="py-2.5 font-sans text-alpha-black">{tx.description}</td>
-                            <td className="py-2.5 font-sans">
+                            <td className="py-2.5 px-2.5 font-sans text-alpha-black min-w-[180px]">{tx.description}</td>
+                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
                               <Badge
                                 variant={
                                   tx.status === 'COMPLETED'
@@ -807,7 +808,7 @@ export default function AdminTraderProfilePage() {
                                 {tx.status}
                               </Badge>
                             </td>
-                            <td className="py-2.5 text-right font-bold text-alpha-navy">
+                            <td className="py-2.5 pl-2.5 text-right font-bold text-alpha-navy whitespace-nowrap">
                               {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
                             </td>
                           </tr>
