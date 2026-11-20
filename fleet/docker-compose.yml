@@ -1,0 +1,81 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: alphasync-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alphasync-fleet
+
+  signal-server:
+    build:
+      context: ./signal-server
+    container_name: alphasync-signal-server
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 8010
+      HOST: 0.0.0.0
+      FLEET_API_KEY: ${FLEET_API_KEY:-change-me}
+      REDIS_URL: redis://redis:6379
+      MONGODB_URI: ${MONGODB_URI:-}
+      MONGODB_MAX_POOL_SIZE: ${MONGODB_MAX_POOL_SIZE:-50}
+    ports:
+      - "8010:8010"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8010/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alphasync-fleet
+
+  orchestrator:
+    build:
+      context: ./orchestrator
+    container_name: alphasync-orchestrator
+    restart: unless-stopped
+    depends_on:
+      signal-server:
+        condition: service_healthy
+    environment:
+      PORT: 8011
+      HOST: 0.0.0.0
+      FLEET_API_KEY: ${FLEET_API_KEY:-change-me}
+      SIGNAL_SERVER_URL: http://signal-server:8010
+      MT5_IMAGE: ${MT5_IMAGE:-alphasync-mt5-terminal:latest}
+      MT5_DOCKER_NETWORK: alphasync-fleet
+      FLEET_NODES: ${FLEET_NODES:-vps-node-1=unix:///var/run/docker.sock|capacity=120}
+      CONTAINER_MEMORY_MB: ${CONTAINER_MEMORY_MB:-320}
+      CONTAINER_CPUS: ${CONTAINER_CPUS:-0.25}
+      ALLOW_DEMO_MT5: ${ALLOW_DEMO_MT5:-false}
+    ports:
+      - "8011:8011"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8011/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alphasync-fleet
+
+volumes:
+  redis_data:
+
+networks:
+  alphasync-fleet:
+    name: alphasync-fleet
+    driver: bridge

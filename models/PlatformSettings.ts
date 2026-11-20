@@ -18,7 +18,7 @@ const PlatformSettingsSchema = new Schema<IPlatformSettings>(
   {
     key: { type: String, default: 'GLOBAL', unique: true, index: true },
     platformFeePercent: { type: Number, default: 10, min: 0, max: 50 },
-    maxCopiersPerTrader: { type: Number, default: 5, min: 1, max: 100 },
+    maxCopiersPerTrader: { type: Number, default: 5, min: 1, max: 10000 },
     maxAllowedDrawdownPercent: { type: Number, default: 30, min: 5, max: 80 },
     minProbationTrades: { type: Number, default: 3, min: 1, max: 100 },
     minProbationGainPercent: { type: Number, default: 10, min: 1, max: 500 },

@@ -34,6 +34,9 @@ const PayoutRequestSchema = new Schema<IPayoutRequest>(
   { timestamps: true }
 );
 
+PayoutRequestSchema.index({ status: 1, createdAt: -1 }, { name: 'payout_status_created' });
+PayoutRequestSchema.index({ traderUserId: 1, createdAt: -1 }, { name: 'payout_trader_created' });
+
 const PayoutRequest: Model<IPayoutRequest> =
   mongoose.models.PayoutRequest ||
   mongoose.model<IPayoutRequest>('PayoutRequest', PayoutRequestSchema);

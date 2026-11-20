@@ -5,6 +5,11 @@ import Subscription from '@/models/Subscription';
 import Strategy from '@/models/Strategy';
 import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
+import {
+  deprovisionCopierContainerIfIdle,
+  isFleetExecutionEnabled,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -65,6 +70,22 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         },
       }
     );
+
+    await syncFleetCopierConfig({
+      accountKey: sub.fleetAccountKey || undefined,
+      copierUserId: String(sub.copierUserId),
+      mt5Login: sub.mt5Login,
+      mt5Server: sub.mt5Server,
+    }).catch(() => null);
+
+    if (isFleetExecutionEnabled()) {
+      await deprovisionCopierContainerIfIdle({
+        copierUserId: String(sub.copierUserId),
+        mt5Login: sub.mt5Login,
+        mt5Server: sub.mt5Server,
+        excludeSubscriptionId: String(sub._id),
+      }).catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

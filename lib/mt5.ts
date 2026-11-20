@@ -25,6 +25,7 @@ export interface MT5VerificationResult {
   lastTrade?: ClosedTrade;
   recentTrades?: ClosedTrade[];
   auditScorecard?: AuditScorecard;
+  defaultSymbol?: string;
 }
 
 export interface MT5OwnershipChallengeResult {

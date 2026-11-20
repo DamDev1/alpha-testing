@@ -3,6 +3,12 @@ import Subscription from '@/models/Subscription';
 import User from '@/models/User';
 import WalletTransaction from '@/models/WalletTransaction';
 import { dispatchNotification } from '@/lib/notifications';
+import {
+  deprovisionCopierContainerIfIdle,
+  deprovisionMasterContainer,
+  isFleetExecutionEnabled,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 
 /**
  * Deducts a refunded subscriber's locked trader payout from `escrowBalance` first,
@@ -105,7 +111,28 @@ export async function triggerStrategyCircuitBreaker(
   }
 
   strategy.subscribersCount = Math.max(0, (strategy.subscribersCount || 0) - refundedCount);
+  if (isFleetExecutionEnabled()) {
+    strategy.fleetStatus = 'STOPPED';
+  }
   await strategy.save();
+
+  // Notify Fleet Orchestrator & Signal Server so paused master & idle copier containers stop
+  if (isFleetExecutionEnabled()) {
+    await deprovisionMasterContainer(strategy.mt5Login, strategy.mt5Server).catch(() => null);
+    for (const sub of lockedSubs) {
+      await syncFleetCopierConfig({
+        copierUserId: String(sub.copierUserId),
+        mt5Login: sub.mt5Login,
+        mt5Server: sub.mt5Server,
+      }).catch(() => null);
+      await deprovisionCopierContainerIfIdle({
+        copierUserId: String(sub.copierUserId),
+        mt5Login: sub.mt5Login,
+        mt5Server: sub.mt5Server,
+        excludeSubscriptionId: String(sub._id),
+      }).catch(() => null);
+    }
+  }
 
   // Notify Real Trader (In-App + Email)
   if (strategy.userId) {

@@ -21,6 +21,11 @@ export interface ICopierAccount extends Document {
   connectedSubscriptionId?: mongoose.Types.ObjectId;
   status: 'ONLINE' | 'OFFLINE' | 'AUTH_ERROR';
   lastSyncTime?: Date;
+  fleetSyncKey?: string;
+  fleetNodeId?: string;
+  fleetContainerId?: string;
+  fleetStatus?: 'NONE' | 'PROVISIONING' | 'RUNNING' | 'STOPPED' | 'ERROR';
+  fleetLastHeartbeatAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -52,11 +57,21 @@ const CopierAccountSchema = new Schema<ICopierAccount>(
     connectedSubscriptionId: { type: Schema.Types.ObjectId, ref: 'Subscription' },
     status: { type: String, enum: ['ONLINE', 'OFFLINE', 'AUTH_ERROR'], default: 'ONLINE' },
     lastSyncTime: { type: Date },
+    fleetSyncKey: { type: String, index: true },
+    fleetNodeId: { type: String, trim: true },
+    fleetContainerId: { type: String, trim: true },
+    fleetStatus: {
+      type: String,
+      enum: ['NONE', 'PROVISIONING', 'RUNNING', 'STOPPED', 'ERROR'],
+      default: 'NONE',
+    },
+    fleetLastHeartbeatAt: { type: Date },
   },
   { timestamps: true }
 );
 
 CopierAccountSchema.index({ userId: 1, login: 1, server: 1 }, { unique: true });
+CopierAccountSchema.index({ userId: 1, status: 1 }, { name: 'copier_user_status' });
 
 const CopierAccount: Model<ICopierAccount> =
   mongoose.models.CopierAccount || mongoose.model<ICopierAccount>('CopierAccount', CopierAccountSchema);

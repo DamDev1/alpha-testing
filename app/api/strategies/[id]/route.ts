@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     await promoteOverdueVerifiedStrategies();
 
     const s = await Strategy.findById(id)
-      .select('-encryptedInvestorPassword -iv -tag')
+      .select('-encryptedInvestorPassword -iv -tag -fleetSyncKey')
       .lean();
     if (!s) {
       return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });

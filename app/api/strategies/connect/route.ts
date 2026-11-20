@@ -13,6 +13,12 @@ import {
 import { dispatchNotification } from '@/lib/notifications';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
 import { formatStrategyDto } from '@/lib/strategyVerification';
+import {
+  deprovisionMasterContainer,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionMasterContainer,
+} from '@/lib/fleet';
 import { OwnershipChallenge, ProbationStatus, VerificationStatus } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -187,6 +193,7 @@ export async function POST(req: NextRequest) {
     let drawdownPercent = existingStrategy?.drawdownPercent ?? 0;
     let resolvedLogin = normalizedLogin;
     let resolvedServer = normalizedServer;
+    let defaultSymbol: string | undefined;
 
     // Live check (any real balance allowed; Demo/Contest rejected instantly!)
     if (mt5InvestorPassword || !existingStrategy) {
@@ -258,6 +265,7 @@ export async function POST(req: NextRequest) {
       balance = liveBrokerData.balance ?? 0;
       equity = liveBrokerData.equity ?? balance;
       drawdownPercent = liveBrokerData.drawdownPercent ?? 0;
+      defaultSymbol = liveBrokerData.defaultSymbol;
     }
 
     // Preserve ownership & probation state if updating settings on the same MT5 account
@@ -365,6 +373,9 @@ export async function POST(req: NextRequest) {
         existingStrategy.recentTrades = [];
       }
 
+      if (!existingStrategy.fleetSyncKey) {
+        existingStrategy.fleetSyncKey = generateFleetSyncKey();
+      }
       await existingStrategy.save();
       savedStrategy = existingStrategy;
 
@@ -382,6 +393,7 @@ export async function POST(req: NextRequest) {
         description: description || '',
         mt5Server: resolvedServer,
         mt5Login: resolvedLogin,
+        fleetSyncKey: generateFleetSyncKey(),
         monthlyPrice: price,
         payoutBank: resolvedPayoutBank,
         payoutAccount: resolvedPayoutAccount,
@@ -404,6 +416,30 @@ export async function POST(req: NextRequest) {
         iv: encrypted.iv,
         tag: encrypted.tag,
       });
+    }
+
+    if (isFleetExecutionEnabled() && savedStrategy) {
+      if (targetStatus === 'PAUSED') {
+        await deprovisionMasterContainer(resolvedLogin, resolvedServer).catch(() => null);
+        savedStrategy.fleetStatus = 'STOPPED';
+        await savedStrategy.save().catch(() => null);
+      } else if (plainPassword && savedStrategy.fleetSyncKey) {
+        const prov = await provisionMasterContainer({
+          strategyId: String(savedStrategy._id),
+          mt5Login: resolvedLogin,
+          mt5Server: resolvedServer,
+          mt5InvestorPassword: plainPassword,
+          syncKey: savedStrategy.fleetSyncKey,
+          traderUserId: user?.userId,
+          startupSymbol: defaultSymbol,
+        }).catch(() => null);
+        if (prov && !prov.skipped) {
+          savedStrategy.fleetNodeId = prov.nodeId;
+          savedStrategy.fleetContainerId = prov.containerId;
+          savedStrategy.fleetStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';
+          await savedStrategy.save().catch(() => null);
+        }
+      }
     }
 
     if (user?.userId) {

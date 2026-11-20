@@ -31,6 +31,9 @@ export interface ISubscription extends Document {
   startDate: Date;
   expiryDate: Date;
   flutterwaveRef: string;
+  fleetAccountKey?: string;
+  fleetNodeId?: string;
+  fleetStatus?: 'NONE' | 'PROVISIONING' | 'RUNNING' | 'STOPPED' | 'ERROR';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -167,10 +170,45 @@ const SubscriptionSchema = new Schema<ISubscription>(
       required: true,
       trim: true,
     },
+    fleetAccountKey: {
+      type: String,
+      index: true,
+      trim: true,
+    },
+    fleetNodeId: {
+      type: String,
+      trim: true,
+    },
+    fleetStatus: {
+      type: String,
+      enum: ['NONE', 'PROVISIONING', 'RUNNING', 'STOPPED', 'ERROR'],
+      default: 'NONE',
+    },
   },
   {
     timestamps: true,
   }
+);
+
+SubscriptionSchema.index(
+  { strategyId: 1, status: 1, expiryDate: 1 },
+  { name: 'active_strategy_subscribers' }
+);
+SubscriptionSchema.index(
+  { status: 1, expiryDate: 1 },
+  { name: 'expiry_sweep_lookup' }
+);
+SubscriptionSchema.index(
+  { copierUserId: 1, status: 1, createdAt: -1 },
+  { name: 'copier_active_subs' }
+);
+SubscriptionSchema.index(
+  { traderUserId: 1, status: 1, createdAt: -1 },
+  { name: 'trader_active_subs' }
+);
+SubscriptionSchema.index(
+  { copierUserId: 1, mt5Login: 1, mt5Server: 1, status: 1 },
+  { name: 'copier_mt5_active_lookup' }
 );
 
 const Subscription: Model<ISubscription> =

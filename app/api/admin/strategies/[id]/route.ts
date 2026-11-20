@@ -2,8 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
 import { verifyToken } from '@/lib/auth';
+import { decryptPassword } from '@/lib/crypto';
 import { dispatchNotification } from '@/lib/notifications';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
+import {
+  deprovisionMasterContainer,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionMasterContainer,
+} from '@/lib/fleet';
 
 function requireAdmin(req: NextRequest) {
   const cookieToken = req.cookies.get('token')?.value;
@@ -117,6 +124,43 @@ async function handleAdminAction(
       return NextResponse.json({ error: 'Strategy not found' }, { status: 404 });
     }
 
+    if (isFleetExecutionEnabled()) {
+      if (action === 'APPROVE') {
+        if (strategy.encryptedInvestorPassword && strategy.iv && strategy.tag) {
+          try {
+            if (!strategy.fleetSyncKey) {
+              strategy.fleetSyncKey = generateFleetSyncKey();
+            }
+            const plainInvestorPw = decryptPassword(
+              strategy.encryptedInvestorPassword,
+              strategy.iv,
+              strategy.tag
+            );
+            const prov = await provisionMasterContainer({
+              strategyId: String(strategy._id),
+              mt5Login: strategy.mt5Login,
+              mt5Server: strategy.mt5Server,
+              mt5InvestorPassword: plainInvestorPw,
+              syncKey: strategy.fleetSyncKey,
+              traderUserId: strategy.userId ? String(strategy.userId) : undefined,
+            });
+            if (!prov.skipped) {
+              strategy.fleetNodeId = prov.nodeId;
+              strategy.fleetContainerId = prov.containerId;
+              strategy.fleetStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';
+            }
+            await strategy.save();
+          } catch {
+            // Keep admin approval successful even if orchestrator is unreachable
+          }
+        }
+      } else {
+        await deprovisionMasterContainer(strategy.mt5Login, strategy.mt5Server).catch(() => null);
+        strategy.fleetStatus = 'STOPPED';
+        await strategy.save().catch(() => null);
+      }
+    }
+
     // Send In-App + Email Notification to the Real Trader
     if (strategy.userId) {
       if (action === 'APPROVE') {
@@ -183,7 +227,10 @@ export async function DELETE(
     }
     const { id } = await context.params;
     await connectToDatabase();
-    await Strategy.findByIdAndDelete(id);
+    const deleted = await Strategy.findByIdAndDelete(id).select('mt5Login mt5Server').lean();
+    if (deleted && isFleetExecutionEnabled()) {
+      await deprovisionMasterContainer(deleted.mt5Login, deleted.mt5Server).catch(() => null);
+    }
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to delete strategy';

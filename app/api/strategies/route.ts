@@ -14,6 +14,22 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url);
     const statusParam = url.searchParams.get('status')?.toLowerCase().trim();
+    const searchParam = url.searchParams.get('search')?.trim() || '';
+    const sortParam = url.searchParams.get('sort')?.toLowerCase().trim() || 'featured';
+    const includeRecentTradesParam = url.searchParams.get('includeRecentTrades');
+    const includeRecentTrades =
+      includeRecentTradesParam === '1' || includeRecentTradesParam === 'true';
+
+    const pageRaw = Number(url.searchParams.get('page') || 1);
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limitParam = url.searchParams.get('limit');
+    const parsedLimit = limitParam ? Number(limitParam) : 500;
+    const effectiveLimit =
+      limitParam && Number.isFinite(parsedLimit)
+        ? Math.min(200, Math.max(1, Math.floor(parsedLimit)))
+        : 500;
+    const skip = (page - 1) * effectiveLimit;
+
     const token = req.cookies.get('token')?.value;
     const authHeader = req.headers.get('authorization');
     const actualToken = token || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
@@ -39,19 +55,69 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const strategies = await Strategy.find(filter)
-      .select('-encryptedInvestorPassword -iv -tag -reviews')
-      .sort({ createdAt: -1 })
-      .lean();
+    if (searchParam) {
+      const escapedSearch = searchParam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escapedSearch, 'i');
+      filter = {
+        $and: [
+          filter,
+          {
+            $or: [
+              { traderName: searchRegex },
+              { strategyTitle: searchRegex },
+              { description: searchRegex },
+            ],
+          },
+        ],
+      };
+    }
+
+    const sortSpec: Record<string, 1 | -1> =
+      sortParam === 'gain'
+        ? { gainPercent: -1, createdAt: -1 }
+        : sortParam === 'subscribers'
+        ? { subscribersCount: -1, gainPercent: -1 }
+        : sortParam === 'price_asc'
+        ? { monthlyPrice: 1, gainPercent: -1 }
+        : sortParam === 'price_desc'
+        ? { monthlyPrice: -1, gainPercent: -1 }
+        : sortParam === 'newest'
+        ? { createdAt: -1 }
+        : { isFeatured: -1, createdAt: -1 };
+
+    const [total, strategies] = await Promise.all([
+      Strategy.countDocuments(filter),
+      Strategy.find(filter)
+        .select('-encryptedInvestorPassword -iv -tag -fleetSyncKey -reviews')
+        .sort(sortSpec)
+        .skip(skip)
+        .limit(effectiveLimit)
+        .lean(),
+    ]);
 
     const formatted = strategies.map((s) => {
-      const canViewPrivate = Boolean(
-        user && (user.role === 'ADMIN' || String(s.userId) === user.userId)
-      );
-      return formatStrategyDto(s, canViewPrivate);
+      const isOwner = Boolean(user && String(s.userId) === user.userId);
+      const isAdmin = Boolean(user && user.role === 'ADMIN');
+      const canViewPrivate = isOwner || isAdmin;
+      const dto = formatStrategyDto(s, canViewPrivate);
+      if (!isOwner && !isAdmin && !includeRecentTrades) {
+        dto.recentTrades = [];
+      }
+      return dto;
     });
 
-    return NextResponse.json({ strategies: formatted });
+    const totalPages = Math.max(1, Math.ceil(total / effectiveLimit));
+
+    return NextResponse.json({
+      strategies: formatted,
+      pagination: {
+        page,
+        limit: effectiveLimit,
+        total,
+        totalPages,
+        hasMore: skip + formatted.length < total,
+      },
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch strategies';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -272,8 +272,33 @@ def verify_and_audit_account(server: str, login: int, password: str):
                 "passedAutomatedChecks": passed_checks,
                 "flags": flags,
                 "auditedAt": datetime.now().isoformat()
-            }
+            },
+            "defaultSymbol": _pick_default_chart_symbol()
         }
+
+
+def _pick_default_chart_symbol() -> str:
+    """Picks a real broker-supported chart symbol (preserving suffix like EURUSDm / EURUSD.raw)."""
+    try:
+        all_symbols = mt5.symbols_get() or []
+        full_mode = getattr(mt5, 'SYMBOL_TRADE_MODE_FULL', 4)
+        tradable = [s for s in all_symbols if getattr(s, 'trade_mode', full_mode) == full_mode]
+        pool = tradable if tradable else all_symbols
+        for prefix in ("EURUSD", "XAUUSD", "GBPUSD", "BTCUSD"):
+            for s in pool:
+                if s.name.upper() == prefix:
+                    return s.name
+            for s in pool:
+                if s.name.upper().startswith(prefix):
+                    return s.name
+        for s in pool:
+            if getattr(s, 'visible', False):
+                return s.name
+        if pool:
+            return pool[0].name
+    except Exception:
+        pass
+    return "EURUSD"
 
 
 def _is_real_live_account(info) -> bool:
@@ -330,6 +355,7 @@ def inspect_live_account(server: str, login: int, password: str):
             "freeMargin": round(float(info.margin_free), 2),
             "leverage": info.leverage,
             "drawdownPercent": dd_pct,
+            "defaultSymbol": _pick_default_chart_symbol(),
         }
 
 

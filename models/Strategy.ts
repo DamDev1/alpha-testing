@@ -1,6 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { OwnershipChallenge, ProbationStatus, VerificationStatus } from '@/types';
 
+export type FleetContainerStatus = 'NONE' | 'PROVISIONING' | 'RUNNING' | 'STOPPED' | 'ERROR';
+
 export interface IStrategy extends Document {
   userId: mongoose.Types.ObjectId;
   traderName: string;
@@ -8,6 +10,11 @@ export interface IStrategy extends Document {
   description: string;
   mt5Server: string;
   mt5Login: string;
+  fleetSyncKey?: string;
+  fleetNodeId?: string;
+  fleetContainerId?: string;
+  fleetStatus?: FleetContainerStatus;
+  fleetLastHeartbeatAt?: Date;
   monthlyPrice: number;
   payoutBank: string;
   payoutAccount: string;
@@ -112,6 +119,26 @@ const StrategySchema = new Schema<IStrategy>(
       type: String,
       required: true,
       trim: true,
+    },
+    fleetSyncKey: {
+      type: String,
+      index: true,
+    },
+    fleetNodeId: {
+      type: String,
+      trim: true,
+    },
+    fleetContainerId: {
+      type: String,
+      trim: true,
+    },
+    fleetStatus: {
+      type: String,
+      enum: ['NONE', 'PROVISIONING', 'RUNNING', 'STOPPED', 'ERROR'],
+      default: 'NONE',
+    },
+    fleetLastHeartbeatAt: {
+      type: Date,
     },
     monthlyPrice: {
       type: Number,
@@ -236,6 +263,18 @@ const StrategySchema = new Schema<IStrategy>(
 );
 
 StrategySchema.index({ mt5Login: 1, mt5Server: 1 }, { name: 'mt5_account_lookup' });
+StrategySchema.index(
+  { verifiedStatus: 1, isFeatured: -1, gainPercent: -1 },
+  { name: 'marketplace_verified_sort' }
+);
+StrategySchema.index(
+  { verifiedStatus: 1, probationStatus: 1, autoApproveAt: 1 },
+  { name: 'probation_auto_approve_lookup' }
+);
+StrategySchema.index(
+  { userId: 1, verifiedStatus: 1, createdAt: -1 },
+  { name: 'trader_active_strategy_lookup' }
+);
 
 const Strategy: Model<IStrategy> =
   mongoose.models.Strategy || mongoose.model<IStrategy>('Strategy', StrategySchema);

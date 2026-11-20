@@ -8,6 +8,11 @@ import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { closeRealMT5Positions, MT5ClosedPosition } from '@/lib/mt5';
 import {
+  dispatchCopierCommand,
+  getSignalServerUrl,
+  isFleetExecutionEnabled,
+} from '@/lib/fleet';
+import {
   ClosedTrade,
   CopierSnapshotDoc,
   OpenTradePosition,
@@ -126,15 +131,29 @@ export async function GET(req: NextRequest) {
       }));
     }
 
-    // 4. Fetch closed trade history for this copier
-    const closedLogs = (await TradeLog.find({
-      copierUserId: user.userId,
-      status: 'CLOSED',
-    })
-      .sort({ closeTime: -1 })
-      .limit(30)
-      .populate('strategyId', 'traderName strategyTitle')
-      .lean()) as unknown as PopulatedTradeLog[];
+    // 4. Fetch closed trade history for this copier (with optional pagination)
+    const url = new URL(req.url);
+    const historyPageRaw = Number(url.searchParams.get('historyPage') || 1);
+    const historyPage =
+      Number.isFinite(historyPageRaw) && historyPageRaw >= 1 ? Math.floor(historyPageRaw) : 1;
+    const historyLimitRaw = Number(url.searchParams.get('historyLimit') || 30);
+    const historyLimit = Number.isFinite(historyLimitRaw)
+      ? Math.min(100, Math.max(1, Math.floor(historyLimitRaw)))
+      : 30;
+    const historySkip = (historyPage - 1) * historyLimit;
+
+    const [historyTotal, closedLogs] = await Promise.all([
+      TradeLog.countDocuments({ copierUserId: user.userId, status: 'CLOSED' }),
+      TradeLog.find({
+        copierUserId: user.userId,
+        status: 'CLOSED',
+      })
+        .sort({ closeTime: -1 })
+        .skip(historySkip)
+        .limit(historyLimit)
+        .populate('strategyId', 'traderName strategyTitle')
+        .lean() as unknown as Promise<PopulatedTradeLog[]>,
+    ]);
 
     // Helper to accurately extract broker profit or compute safe fallback
     const computeTradeProfit = (log: PopulatedTradeLog): number => {
@@ -184,21 +203,27 @@ export async function GET(req: NextRequest) {
       isAlphaSync: true,
     }));
 
-    if (history.length === 0) {
+    let effectiveHistoryTotal = historyTotal;
+
+    if (history.length === 0 && historyPage === 1) {
       // If no copier closed logs, check if current user is a master trader with strategy trades
       const StrategyModel = (await import('@/models/Strategy')).default;
       const userStrategy = await StrategyModel.findOne({ userId: user.userId }).lean();
       if (userStrategy) {
-        const strategyLogs = (await TradeLog.find({
-          strategyId: userStrategy._id,
-          status: 'CLOSED',
-        })
-          .sort({ closeTime: -1 })
-          .limit(50)
-          .populate('strategyId', 'traderName strategyTitle')
-          .lean()) as unknown as PopulatedTradeLog[];
+        const [stratTotal, strategyLogs] = await Promise.all([
+          TradeLog.countDocuments({ strategyId: userStrategy._id, status: 'CLOSED' }),
+          TradeLog.find({
+            strategyId: userStrategy._id,
+            status: 'CLOSED',
+          })
+            .sort({ closeTime: -1 })
+            .limit(Math.max(historyLimit, 50))
+            .populate('strategyId', 'traderName strategyTitle')
+            .lean() as unknown as Promise<PopulatedTradeLog[]>,
+        ]);
 
         if (strategyLogs.length > 0) {
+          effectiveHistoryTotal = stratTotal;
           history = strategyLogs.map((log) => ({
             id: String(log._id),
             ticket: log.copierTicket || log.masterTicket || 0,
@@ -215,6 +240,7 @@ export async function GET(req: NextRequest) {
             isAlphaSync: true,
           }));
         } else if (userStrategy.recentTrades && Array.isArray(userStrategy.recentTrades) && userStrategy.recentTrades.length > 0) {
+          effectiveHistoryTotal = userStrategy.recentTrades.length;
           history = (userStrategy.recentTrades as ClosedTrade[]).map((t, idx: number) => ({
             id: t.id || `st_${idx}`,
             ticket: Number(t.id) || (960000000 + idx),
@@ -234,7 +260,16 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ positions, history });
+    return NextResponse.json({
+      positions,
+      history,
+      historyPagination: {
+        page: historyPage,
+        limit: historyLimit,
+        total: effectiveHistoryTotal,
+        hasMore: historySkip + history.length < effectiveHistoryTotal,
+      },
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch trades';
     return NextResponse.json({ error: message, positions: [], history: [] }, { status: 500 });
@@ -323,6 +358,34 @@ async function getUserCopierCredentials(userId: string): Promise<MT5CredentialEn
   return creds;
 }
 
+async function getUserCopierAccountRefs(
+  userId: string
+): Promise<Array<{ server: string; login: string }>> {
+  const seen = new Set<string>();
+  const refs: Array<{ server: string; login: string }> = [];
+
+  const [accounts, activeSubs] = await Promise.all([
+    CopierAccount.find({ userId }).select('server login').lean(),
+    Subscription.find({ copierUserId: userId, status: 'ACTIVE' })
+      .select('mt5Server mt5Login')
+      .lean(),
+  ]);
+
+  for (const acc of accounts) {
+    const key = `${acc.login}|${acc.server}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push({ server: acc.server, login: acc.login });
+  }
+  for (const sub of activeSubs) {
+    const key = `${sub.mt5Login}|${sub.mt5Server}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push({ server: sub.mt5Server, login: sub.mt5Login });
+  }
+  return refs;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
@@ -338,7 +401,7 @@ export async function POST(req: NextRequest) {
     const { action, ticket, copierLogin } = body;
 
     await connectToDatabase();
-    const allCreds = await getUserCopierCredentials(user.userId);
+    const useFleet = isFleetExecutionEnabled() && Boolean(getSignalServerUrl());
 
     if (action === 'CLOSE') {
       const ticketNum = Number(ticket);
@@ -346,19 +409,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'A valid MT5 position ticket is required.' }, { status: 400 });
       }
 
-      if (allCreds.length === 0) {
+      const accountRefs = useFleet
+        ? await getUserCopierAccountRefs(user.userId)
+        : await getUserCopierCredentials(user.userId);
+
+      if (accountRefs.length === 0) {
         return NextResponse.json(
-          { error: 'No connected MT5 copier account credentials found for your profile.' },
+          { error: 'No connected MT5 copier account found for your profile.' },
           { status: 404 }
         );
       }
 
-      let targetCred: MT5CredentialEntry | undefined;
-      if (copierLogin) {
-        targetCred = allCreds.find((c) => c.login === String(copierLogin).trim());
-      }
+      let resolvedLogin = copierLogin ? String(copierLogin).trim() : '';
 
-      if (!targetCred) {
+      if (!resolvedLogin) {
         const snap = await mongoose.connection.db
           ?.collection('copier_snapshots')
           ?.findOne({
@@ -366,11 +430,11 @@ export async function POST(req: NextRequest) {
             'positions.ticket': ticketNum,
           });
         if (snap?.copierLogin) {
-          targetCred = allCreds.find((c) => c.login === String(snap.copierLogin).trim());
+          resolvedLogin = String(snap.copierLogin).trim();
         }
       }
 
-      if (!targetCred) {
+      if (!resolvedLogin) {
         const log = await TradeLog.findOne({
           copierUserId: user.userId,
           copierTicket: ticketNum,
@@ -379,14 +443,77 @@ export async function POST(req: NextRequest) {
         if (log?.subscriptionId) {
           const sub = await Subscription.findById(log.subscriptionId).lean();
           if (sub?.mt5Login) {
-            targetCred = allCreds.find((c) => c.login === String(sub.mt5Login).trim());
+            resolvedLogin = String(sub.mt5Login).trim();
           }
         }
       }
 
-      if (!targetCred && allCreds.length === 1) {
-        targetCred = allCreds[0];
+      if (useFleet) {
+        const targetRef =
+          (resolvedLogin
+            ? accountRefs.find((c) => c.login === resolvedLogin)
+            : undefined) || (accountRefs.length === 1 ? accountRefs[0] : undefined);
+
+        if (!targetRef) {
+          return NextResponse.json(
+            { error: `Could not match ticket #${ticketNum} to an active MT5 copier account.` },
+            { status: 404 }
+          );
+        }
+
+        const cmdRes = await dispatchCopierCommand({
+          copierUserId: user.userId,
+          mt5Login: targetRef.login,
+          mt5Server: targetRef.server,
+          action: 'CLOSE_TICKET',
+          ticket: ticketNum,
+        });
+
+        if (!cmdRes.ok) {
+          return NextResponse.json(
+            { error: cmdRes.error || `Failed to dispatch close command for ticket #${ticketNum}.` },
+            { status: 502 }
+          );
+        }
+
+        if (cmdRes.executed && cmdRes.closed.length > 0) {
+          const mappedClosed: MT5ClosedPosition[] = cmdRes.closed.map((c) => ({
+            ticket: Number(c.ticket),
+            symbol: c.symbol,
+            closePrice: Number(c.closePrice),
+            profit: Number(c.profit),
+          }));
+          await syncClosedTradesToDb(user.userId, mappedClosed);
+          const closed = mappedClosed[0];
+          return NextResponse.json({
+            success: true,
+            message: `Closed MT5 position #${closed.ticket} (${closed.symbol}) at ${closed.closePrice} (P/L: $${closed.profit.toFixed(2)})`,
+            closed,
+          });
+        }
+
+        if (cmdRes.executed && cmdRes.failed.length > 0) {
+          return NextResponse.json(
+            { error: cmdRes.failed[0]?.error || cmdRes.error || `Failed to close position #${ticketNum}.` },
+            { status: 502 }
+          );
+        }
+
+        return NextResponse.json(
+          {
+            success: true,
+            queued: true,
+            commandId: cmdRes.commandId,
+            message: `Close instruction queued for MT5 position #${ticketNum}.`,
+          },
+          { status: 202 }
+        );
       }
+
+      const allCreds = accountRefs as MT5CredentialEntry[];
+      const targetCred =
+        (resolvedLogin ? allCreds.find((c) => c.login === resolvedLogin) : undefined) ||
+        (allCreds.length === 1 ? allCreds[0] : undefined);
 
       if (!targetCred) {
         return NextResponse.json(
@@ -420,6 +547,75 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'CLOSE_ALL') {
+      if (useFleet) {
+        const accountRefs = await getUserCopierAccountRefs(user.userId);
+        if (accountRefs.length === 0) {
+          return NextResponse.json(
+            { error: 'No connected MT5 copier account credentials found for your profile.' },
+            { status: 404 }
+          );
+        }
+
+        const results = await Promise.all(
+          accountRefs.map((acc) =>
+            dispatchCopierCommand({
+              copierUserId: user.userId,
+              mt5Login: acc.login,
+              mt5Server: acc.server,
+              action: 'CLOSE_ALL',
+            })
+          )
+        );
+
+        const allClosed: MT5ClosedPosition[] = [];
+        const allFailed: Array<{ ticket?: number; symbol?: string; error?: string }> = [];
+        let anyQueued = false;
+        let lastError = '';
+
+        for (const r of results) {
+          if (r.queued) anyQueued = true;
+          if (!r.ok && r.error) lastError = r.error;
+          for (const c of r.closed) {
+            allClosed.push({
+              ticket: Number(c.ticket),
+              symbol: c.symbol,
+              closePrice: Number(c.closePrice),
+              profit: Number(c.profit),
+            });
+          }
+          if (r.failed.length > 0) allFailed.push(...r.failed);
+        }
+
+        await syncClosedTradesToDb(user.userId, allClosed);
+
+        if (allClosed.length === 0 && !anyQueued && (allFailed.length > 0 || lastError)) {
+          return NextResponse.json(
+            {
+              error: lastError || allFailed[0]?.error || 'Failed to dispatch close-all command.',
+              failed: allFailed,
+            },
+            { status: 502 }
+          );
+        }
+
+        return NextResponse.json(
+          {
+            success: true,
+            queued: anyQueued,
+            message:
+              allClosed.length > 0
+                ? `Closed ${allClosed.length} open MT5 position(s).`
+                : anyQueued
+                ? 'Close-all instruction queued across your MT5 copier terminal(s).'
+                : 'No open positions found on your MT5 accounts.',
+            closed: allClosed,
+            failed: allFailed,
+          },
+          { status: anyQueued && allClosed.length === 0 ? 202 : 200 }
+        );
+      }
+
+      const allCreds = await getUserCopierCredentials(user.userId);
       if (allCreds.length === 0) {
         return NextResponse.json(
           { error: 'No connected MT5 copier account credentials found for your profile.' },

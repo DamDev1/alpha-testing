@@ -177,7 +177,7 @@ export default function AdminPlatformRulesPage() {
                     label="Max Active Copiers Per Trader"
                     type="number"
                     min="1"
-                    max="100"
+                    max="10000"
                     required
                     value={String(settings.maxCopiersPerTrader)}
                     onChange={(e) =>

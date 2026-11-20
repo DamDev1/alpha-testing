@@ -24,11 +24,15 @@ export async function findActiveTraderStrategy(
   return Strategy.findOne({ userId }).sort({ createdAt: -1 });
 }
 
+const PROMOTION_THROTTLE_MS = 60_000;
+let lastPromotionSweepAt = 0;
+let inFlightPromotionSweep: Promise<number> | null = null;
+
 /**
- * Promotes strategies that passed live probation and exceeded the 24h Admin review deadline.
- * Runs from API read paths as a fallback alongside worker_copier.py.
+ * Promotes strategies that passed live probation and exceeded the Admin review deadline.
+ * Intended for background/cron sweeps; API read paths should call `promoteOverdueVerifiedStrategies`.
  */
-export async function promoteOverdueVerifiedStrategies(): Promise<number> {
+export async function forcePromoteOverdueVerifiedStrategies(): Promise<number> {
   const now = new Date();
   const overdue = await Strategy.find({
     verifiedStatus: 'PENDING_REVIEW',
@@ -66,6 +70,31 @@ export async function promoteOverdueVerifiedStrategies(): Promise<number> {
     }
   }
   return promotedCount;
+}
+
+/**
+ * Throttled wrapper around `forcePromoteOverdueVerifiedStrategies` for API read paths.
+ * Runs at most once per 60 seconds and deduplicates concurrent callers.
+ */
+export async function promoteOverdueVerifiedStrategies(): Promise<number> {
+  const now = Date.now();
+  if (now - lastPromotionSweepAt < PROMOTION_THROTTLE_MS) {
+    return 0;
+  }
+  if (inFlightPromotionSweep) {
+    return inFlightPromotionSweep;
+  }
+
+  inFlightPromotionSweep = forcePromoteOverdueVerifiedStrategies()
+    .then((count) => {
+      lastPromotionSweepAt = Date.now();
+      return count;
+    })
+    .finally(() => {
+      inFlightPromotionSweep = null;
+    });
+
+  return inFlightPromotionSweep;
 }
 
 /**

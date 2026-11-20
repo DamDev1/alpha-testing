@@ -7,6 +7,14 @@ import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import {
+  buildFleetAccountKey,
+  deprovisionCopierContainerIfIdle,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionCopierContainer,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 import mongoose from 'mongoose';
 import {
   ClosedTrade,
@@ -319,6 +327,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 
     const previousServer = account.server;
     const previousLogin = account.login;
+    let verifiedDefaultSymbol: string | undefined;
 
     if (mt5Server && mt5Login && mt5MasterPassword) {
       const liveBrokerData = await verifyRealMT5Credentials(
@@ -342,6 +351,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       account.tag = enc.tag;
       account.balance = liveBrokerData.balance || 0;
       account.equity = liveBrokerData.equity || 0;
+      verifiedDefaultSymbol = liveBrokerData.defaultSymbol;
 
       // Keep active subscriptions linked to this MT5 account synced with updated credentials
       await Subscription.updateMany(
@@ -370,6 +380,57 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     }
 
     await account.save();
+
+    if (mt5Server && mt5Login && mt5MasterPassword) {
+      const accountKey = buildFleetAccountKey('COPIER', account.login, account.server);
+      const syncKey = account.fleetSyncKey || generateFleetSyncKey();
+      if (!account.fleetSyncKey) {
+        account.fleetSyncKey = syncKey;
+        await account.save().catch(() => null);
+      }
+
+      if (account.login !== previousLogin || account.server !== previousServer) {
+        await deprovisionCopierContainerIfIdle({
+          copierUserId: decoded.userId,
+          mt5Login: previousLogin,
+          mt5Server: previousServer,
+        }).catch(() => null);
+      }
+
+      const activeSubsCount = await Subscription.countDocuments({
+        copierUserId: decoded.userId,
+        mt5Login: account.login,
+        mt5Server: account.server,
+        status: 'ACTIVE',
+      });
+
+      if (activeSubsCount > 0) {
+        await syncFleetCopierConfig({
+          accountKey,
+          copierUserId: decoded.userId,
+          mt5Login: account.login,
+          mt5Server: account.server,
+        }).catch(() => null);
+
+        if (isFleetExecutionEnabled()) {
+          const prov = await provisionCopierContainer({
+            copierUserId: decoded.userId,
+            mt5Login: account.login,
+            mt5Server: account.server,
+            mt5MasterPassword: String(mt5MasterPassword).trim(),
+            syncKey,
+            accountKey,
+            startupSymbol: verifiedDefaultSymbol,
+          }).catch(() => null);
+          if (prov && !prov.skipped) {
+            account.fleetNodeId = prov.nodeId;
+            account.fleetContainerId = prov.containerId;
+            account.fleetStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';
+            await account.save().catch(() => null);
+          }
+        }
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -459,6 +520,20 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
       });
     } catch {
       // ignore snapshot cleanup errors
+    }
+
+    await syncFleetCopierConfig({
+      copierUserId: decoded.userId,
+      mt5Login: account.login,
+      mt5Server: account.server,
+    }).catch(() => null);
+
+    if (isFleetExecutionEnabled()) {
+      await deprovisionCopierContainerIfIdle({
+        copierUserId: decoded.userId,
+        mt5Login: account.login,
+        mt5Server: account.server,
+      }).catch(() => null);
     }
 
     return NextResponse.json({

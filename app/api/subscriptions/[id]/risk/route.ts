@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
 import Subscription from '@/models/Subscription';
 import { verifyToken } from '@/lib/auth';
+import { syncFleetCopierConfig } from '@/lib/fleet';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -80,6 +81,13 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         { status: 404 }
       );
     }
+
+    await syncFleetCopierConfig({
+      accountKey: updated.fleetAccountKey || undefined,
+      copierUserId: String(updated.copierUserId),
+      mt5Login: updated.mt5Login,
+      mt5Server: updated.mt5Server,
+    }).catch(() => null);
 
     return NextResponse.json({
       success: true,

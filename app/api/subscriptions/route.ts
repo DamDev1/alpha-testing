@@ -10,6 +10,13 @@ import { verifyToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
 import { dispatchNotification } from '@/lib/notifications';
+import {
+  buildFleetAccountKey,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionCopierContainer,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 
 export async function GET(req: NextRequest) {
   try {
@@ -249,6 +256,7 @@ export async function POST(req: NextRequest) {
 
     const copierConnectedBalance = liveBrokerData.balance || 0;
     const copierConnectedEquity = liveBrokerData.equity || copierConnectedBalance;
+    const fleetAccountKey = buildFleetAccountKey('COPIER', String(mt5Login), String(mt5Server));
 
     let subscription;
     try {
@@ -261,6 +269,7 @@ export async function POST(req: NextRequest) {
         traderUserId: strategy.userId,
         mt5Server: mt5Server || strategy.mt5Server,
         mt5Login: mt5Login ? String(mt5Login) : 'Pending MT5 setup',
+        fleetAccountKey,
         initialBalance: copierConnectedBalance,
         currentBalance: copierConnectedBalance,
         currentEquity: copierConnectedEquity,
@@ -366,9 +375,16 @@ export async function POST(req: NextRequest) {
     });
 
     // Create or update CopierAccount card
+    let fleetSyncKey = existingAccount?.fleetSyncKey || generateFleetSyncKey();
+    let copierAccountDoc;
     if (existingAccount) {
       if (!existingAccount.initialBalance || existingAccount.initialBalance <= 0) {
         existingAccount.initialBalance = copierConnectedBalance;
+      }
+      if (!existingAccount.fleetSyncKey) {
+        existingAccount.fleetSyncKey = fleetSyncKey;
+      } else {
+        fleetSyncKey = existingAccount.fleetSyncKey;
       }
       existingAccount.encryptedPassword = encryptedCreds.encrypted;
       existingAccount.iv = encryptedCreds.iv;
@@ -381,8 +397,9 @@ export async function POST(req: NextRequest) {
       if (liveBrokerData.balance) existingAccount.balance = liveBrokerData.balance;
       if (liveBrokerData.equity) existingAccount.equity = liveBrokerData.equity;
       await existingAccount.save();
+      copierAccountDoc = existingAccount;
     } else {
-      await CopierAccount.create({
+      copierAccountDoc = await CopierAccount.create({
         userId: user.userId,
         accountName: `Account #${mt5Login}`,
         server: mt5Server.trim(),
@@ -390,6 +407,7 @@ export async function POST(req: NextRequest) {
         encryptedPassword: encryptedCreds.encrypted,
         iv: encryptedCreds.iv,
         tag: encryptedCreds.tag,
+        fleetSyncKey,
         initialBalance: copierConnectedBalance,
         balance: copierConnectedBalance,
         equity: copierConnectedEquity,
@@ -401,6 +419,38 @@ export async function POST(req: NextRequest) {
         connectedSubscriptionId: subscription._id,
         status: 'ONLINE',
       });
+    }
+
+    // Push updated subscription config to Signal Server and provision copier MT5 container in fleet mode
+    await syncFleetCopierConfig({
+      accountKey: fleetAccountKey,
+      copierUserId: user.userId,
+      mt5Login: String(mt5Login),
+      mt5Server: mt5Server.trim(),
+    }).catch(() => null);
+
+    if (isFleetExecutionEnabled()) {
+      const prov = await provisionCopierContainer({
+        copierUserId: user.userId,
+        mt5Login: String(mt5Login),
+        mt5Server: mt5Server.trim(),
+        mt5MasterPassword: String(mt5MasterPassword),
+        syncKey: fleetSyncKey,
+        accountKey: fleetAccountKey,
+        startupSymbol: liveBrokerData.defaultSymbol,
+      }).catch(() => null);
+      if (prov && !prov.skipped) {
+        const nextStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';
+        copierAccountDoc.fleetNodeId = prov.nodeId;
+        copierAccountDoc.fleetContainerId = prov.containerId;
+        copierAccountDoc.fleetStatus = nextStatus;
+        await copierAccountDoc.save().catch(() => null);
+
+        await Subscription.findByIdAndUpdate(subscription._id, {
+          fleetNodeId: prov.nodeId,
+          fleetStatus: nextStatus,
+        }).catch(() => null);
+      }
     }
 
     return NextResponse.json(

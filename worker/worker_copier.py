@@ -251,7 +251,7 @@ def _persist_and_broadcast_copier_snapshot(db, strategy_id, copier_user_id, copi
             },
             upsert=True
         )
-        db.copier_accounts.update_one(
+        db.copieraccounts.update_one(
             {"userId": copier_user_id, "login": str(copier_login)},
             {
                 "$set": {

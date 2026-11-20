@@ -107,6 +107,23 @@ const TradeLogSchema = new Schema<ITradeLog>(
   }
 );
 
+TradeLogSchema.index(
+  { strategyId: 1, copierUserId: 1, status: 1 },
+  { name: 'strategy_copier_open_trades' }
+);
+TradeLogSchema.index(
+  { copierUserId: 1, status: 1, closeTime: -1 },
+  { name: 'copier_closed_history' }
+);
+TradeLogSchema.index(
+  { copierUserId: 1, copierTicket: 1, status: 1 },
+  { name: 'copier_ticket_lookup' }
+);
+TradeLogSchema.index(
+  { masterTicket: 1, strategyId: 1, copierUserId: 1 },
+  { name: 'master_ticket_fanout_lookup' }
+);
+
 const TradeLog: Model<ITradeLog> =
   mongoose.models.TradeLog ||
   mongoose.model<ITradeLog>('TradeLog', TradeLogSchema);

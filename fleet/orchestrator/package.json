@@ -1,0 +1,14 @@
+{
+  "name": "alphasync-fleet-orchestrator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-node Docker orchestrator for AlphaSync isolated MT5 terminal containers",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

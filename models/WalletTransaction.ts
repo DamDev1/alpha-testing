@@ -55,6 +55,9 @@ const WalletTransactionSchema: Schema<IWalletTransaction> = new Schema(
   { timestamps: true }
 );
 
+WalletTransactionSchema.index({ userId: 1, createdAt: -1 }, { name: 'wallet_user_history' });
+WalletTransactionSchema.index({ reference: 1 }, { name: 'wallet_reference_lookup' });
+
 const WalletTransaction: Model<IWalletTransaction> =
   mongoose.models.WalletTransaction ||
   mongoose.model<IWalletTransaction>('WalletTransaction', WalletTransactionSchema);

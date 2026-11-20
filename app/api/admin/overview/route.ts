@@ -36,14 +36,56 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
     await promoteOverdueVerifiedStrategies();
 
-    const [usersDocs, payoutDocs, subsDocs, strategiesDocs, settings] = await Promise.all([
+    const url = new URL(req.url);
+    const pageRaw = Number(url.searchParams.get('page') || 1);
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limitParam = url.searchParams.get('limit');
+    const parsedLimit = limitParam ? Number(limitParam) : 2000;
+    const effectiveLimit =
+      limitParam && Number.isFinite(parsedLimit)
+        ? Math.min(500, Math.max(1, Math.floor(parsedLimit)))
+        : 2000;
+    const skip = (page - 1) * effectiveLimit;
+
+    const [
+      usersDocs,
+      payoutDocs,
+      subsDocs,
+      strategiesDocs,
+      settings,
+      totalUsers,
+      totalPayouts,
+      totalSubscriptions,
+      totalStrategies,
+    ] = await Promise.all([
       User.find({ role: { $in: ['COPIER', 'TRADER'] } })
+        .select('-password -notifications -mt5Account')
         .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(effectiveLimit)
         .lean(),
-      PayoutRequest.find({}).sort({ createdAt: -1 }).lean(),
-      Subscription.find({}).sort({ createdAt: -1 }).lean(),
-      Strategy.find({}).sort({ createdAt: -1 }).lean(),
+      PayoutRequest.find({})
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(effectiveLimit)
+        .lean(),
+      Subscription.find({})
+        .select('-encryptedPassword -iv -tag')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(effectiveLimit)
+        .lean(),
+      Strategy.find({})
+        .select('-encryptedInvestorPassword -iv -tag -fleetSyncKey -reviews')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(effectiveLimit)
+        .lean(),
       getPlatformSettings(),
+      User.countDocuments({ role: { $in: ['COPIER', 'TRADER'] } }),
+      PayoutRequest.countDocuments({}),
+      Subscription.countDocuments({}),
+      Strategy.countDocuments({}),
     ]);
 
     const users = usersDocs.map((u) => ({
@@ -107,6 +149,16 @@ export async function GET(req: NextRequest) {
       subscriptions,
       strategies,
       settings,
+      counts: {
+        users: totalUsers,
+        payoutRequests: totalPayouts,
+        subscriptions: totalSubscriptions,
+        strategies: totalStrategies,
+      },
+      pagination: {
+        page,
+        limit: effectiveLimit,
+      },
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load admin overview';
@@ -223,7 +275,7 @@ export async function POST(req: NextRequest) {
     // 5. UPDATE GLOBAL PLATFORM SETTINGS
     if (action === 'UPDATE_PLATFORM_SETTINGS') {
       const platformFeePercent = Math.min(50, Math.max(0, Number(body.platformFeePercent ?? 10)));
-      const maxCopiersPerTrader = Math.min(100, Math.max(1, Number(body.maxCopiersPerTrader ?? 5)));
+      const maxCopiersPerTrader = Math.min(10000, Math.max(1, Number(body.maxCopiersPerTrader ?? 5)));
       const maxAllowedDrawdownPercent = Math.min(
         80,
         Math.max(5, Number(body.maxAllowedDrawdownPercent ?? 30))

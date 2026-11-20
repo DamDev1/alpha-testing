@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
+import { getSignalServerUrl } from '@/lib/fleet';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -55,14 +56,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const signalServerUrl = getSignalServerUrl();
   const workerUrl = (process.env.MT5_WORKER_URL || 'http://localhost:8009').replace(/\/$/, '');
-  const workerKey = process.env.WORKER_API_KEY;
+  const upstreamUrl = signalServerUrl
+    ? `${signalServerUrl}/events?userId=${encodeURIComponent(user.userId)}&role=${encodeURIComponent(user.role)}`
+    : `${workerUrl}/events`;
+  const upstreamKey = signalServerUrl
+    ? process.env.FLEET_API_KEY?.trim() || process.env.WORKER_API_KEY?.trim()
+    : process.env.WORKER_API_KEY;
 
   try {
-    const upstream = await fetch(`${workerUrl}/events`, {
+    const upstream = await fetch(upstreamUrl, {
       headers: {
         Accept: 'text/event-stream',
-        ...(workerKey ? { Authorization: `Bearer ${workerKey}` } : {}),
+        ...(upstreamKey ? { Authorization: `Bearer ${upstreamKey}` } : {}),
       },
       cache: 'no-store',
       signal: req.signal,
