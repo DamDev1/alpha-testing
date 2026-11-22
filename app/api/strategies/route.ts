@@ -6,6 +6,7 @@ import {
   formatStrategyDto,
   promoteOverdueVerifiedStrategies,
 } from '@/lib/strategyVerification';
+import { ensureUserFleetRoomsRunning, isFleetExecutionEnabled } from '@/lib/fleet';
 
 export async function GET(req: NextRequest) {
   try {
@@ -53,6 +54,9 @@ export async function GET(req: NextRequest) {
       filter = {
         $or: [{ verifiedStatus: 'VERIFIED' }, { userId: user.userId }],
       };
+      if (isFleetExecutionEnabled()) {
+        void ensureUserFleetRoomsRunning(user.userId, user.role).catch(() => null);
+      }
     }
 
     if (searchParam) {

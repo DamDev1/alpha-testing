@@ -343,7 +343,23 @@ export async function createDbBridge(options = {}) {
       const margin = Number(Number(snapshot.margin || 0).toFixed(2));
       const currency = String(snapshot.currency || 'USD').trim();
       const leverage = Number(snapshot.leverage || 500);
-      const positions = Array.isArray(snapshot.positions) ? snapshot.positions : [];
+      const rawPositions = Array.isArray(snapshot.positions) ? snapshot.positions : [];
+      const positions = rawPositions.map((pos) => {
+        const parsedTime = pos.openTime ? new Date(pos.openTime) : now;
+        return {
+          ticket: Number(pos.ticket || 0),
+          symbol: String(pos.symbol || ''),
+          type: String(pos.type || 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
+          lots: Number(pos.lots || 0),
+          openPrice: Number(pos.openPrice || 0),
+          currentPrice: Number(pos.currentPrice || pos.openPrice || 0),
+          floatingProfit: Number(Number(pos.floatingProfit || 0).toFixed(2)),
+          isAlphaSync: Boolean(pos.isAlphaSync),
+          comment: String(pos.comment || ''),
+          magic: Number(pos.magic || 0),
+          openTime: Number.isNaN(parsedTime.getTime()) ? now : parsedTime,
+        };
+      });
 
       await Promise.all([
         db.collection('copier_snapshots').updateOne(
@@ -394,6 +410,22 @@ export async function createDbBridge(options = {}) {
               currentEquity: equity,
               fleetStatus: 'RUNNING',
               updatedAt: now,
+            },
+          }
+        ),
+        db.collection('users').updateOne(
+          {
+            _id: { $in: idCandidates(snapshot.copierUserId) },
+            'mt5Account.login': copierLogin,
+          },
+          {
+            $set: {
+              'mt5Account.balance': balance,
+              'mt5Account.equity': equity,
+              'mt5Account.marginFree': marginFree,
+              'mt5Account.margin': margin,
+              'mt5Account.currency': currency,
+              'mt5Account.leverage': leverage,
             },
           }
         ),

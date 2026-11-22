@@ -9,6 +9,7 @@ import { decryptPassword } from '@/lib/crypto';
 import { closeRealMT5Positions, MT5ClosedPosition } from '@/lib/mt5';
 import {
   dispatchCopierCommand,
+  ensureUserFleetRoomsRunning,
   getSignalServerUrl,
   isFleetExecutionEnabled,
 } from '@/lib/fleet';
@@ -37,6 +38,10 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
     const mongoose = (await import('mongoose')).default;
+
+    if (isFleetExecutionEnabled()) {
+      void ensureUserFleetRoomsRunning(user.userId, user.role).catch(() => null);
+    }
 
     // 1. Fetch live snapshots from worker across all copier accounts for this user
     const snapshotPositions: SnapshotPosition[] = [];

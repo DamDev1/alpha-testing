@@ -6,6 +6,7 @@ import Strategy from '@/models/Strategy';
 import CopierAccount from '@/models/CopierAccount';
 import { forcePromoteOverdueVerifiedStrategies } from '@/lib/strategyVerification';
 import {
+  bootstrapActiveFleetRooms,
   deprovisionCopierContainerIfIdle,
   isFleetExecutionEnabled,
   syncFleetCopierConfig,
@@ -129,11 +130,16 @@ async function runMaintenance(req: NextRequest) {
     }
   }
 
+  const fleetBootstrap = isFleetExecutionEnabled()
+    ? await bootstrapActiveFleetRooms().catch(() => null)
+    : null;
+
   return NextResponse.json({
     ok: true,
     promotedStrategies,
     expiredSubscriptions,
     deprovisionedContainers,
+    ...(fleetBootstrap ? { fleetBootstrap } : {}),
     timestamp: now.toISOString(),
   });
 }

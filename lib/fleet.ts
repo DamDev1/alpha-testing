@@ -1,5 +1,8 @@
 import crypto from 'crypto';
 import Subscription from '@/models/Subscription';
+import Strategy from '@/models/Strategy';
+import CopierAccount from '@/models/CopierAccount';
+import { decryptPassword } from '@/lib/crypto';
 
 export type FleetRole = 'MASTER' | 'COPIER';
 
@@ -193,6 +196,7 @@ export async function provisionMasterContainer(
   });
 
   if (res.status >= 200 && res.status < 300 && res.data?.ok) {
+    invalidateRunningKeysCache();
     return {
       ok: true,
       accountKey,
@@ -268,6 +272,7 @@ export async function provisionCopierContainer(
   });
 
   if (res.status >= 200 && res.status < 300 && res.data?.ok) {
+    invalidateRunningKeysCache();
     return {
       ok: true,
       accountKey,
@@ -468,4 +473,405 @@ export async function dispatchCopierCommand(
     failed: [],
     error: res.error || res.data?.error || `Signal server returned HTTP ${res.status}`,
   };
+}
+
+export interface FleetBootstrapSummary {
+  ok: boolean;
+  mastersRunning: number;
+  mastersProvisioned: number;
+  copiersRunning: number;
+  copiersProvisioned: number;
+  errors: string[];
+}
+
+const RUNNING_KEYS_TTL_MS = 15_000;
+let cachedRunningKeys: { keys: Set<string>; expiresAt: number } | null = null;
+let inFlightRunningKeys: Promise<Set<string> | null> | null = null;
+
+function invalidateRunningKeysCache() {
+  cachedRunningKeys = null;
+}
+
+export async function getRunningFleetAccountKeys(
+  forceRefresh: boolean = false
+): Promise<Set<string> | null> {
+  const orchestratorUrl = getFleetOrchestratorUrl();
+  if (!isFleetExecutionEnabled() || !orchestratorUrl) {
+    return null;
+  }
+
+  const now = Date.now();
+  if (!forceRefresh && cachedRunningKeys && cachedRunningKeys.expiresAt > now) {
+    return cachedRunningKeys.keys;
+  }
+  if (!forceRefresh && inFlightRunningKeys) {
+    return inFlightRunningKeys;
+  }
+
+  inFlightRunningKeys = fetchJsonWithTimeout<{
+    ok?: boolean;
+    containers?: Array<{ accountKey?: string; status?: string }>;
+  }>(`${orchestratorUrl}/containers/status`, { method: 'GET' }, 5000)
+    .then((res) => {
+      if (res.status < 200 || res.status >= 300 || !res.data?.ok) {
+        return null;
+      }
+      const keys = new Set<string>();
+      for (const c of res.data.containers || []) {
+        if (c.accountKey && c.status === 'RUNNING') {
+          keys.add(c.accountKey);
+        }
+      }
+      cachedRunningKeys = { keys, expiresAt: Date.now() + RUNNING_KEYS_TTL_MS };
+      return keys;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inFlightRunningKeys = null;
+    });
+
+  return inFlightRunningKeys;
+}
+
+interface ProvisionableMasterDoc {
+  _id: unknown;
+  userId?: unknown;
+  mt5Login: string;
+  mt5Server: string;
+  fleetSyncKey?: string;
+  encryptedInvestorPassword?: string;
+  iv?: string;
+  tag?: string;
+}
+
+interface ProvisionableCopierEntry {
+  copierAccountId?: unknown;
+  copierUserId: string;
+  login: string;
+  server: string;
+  fleetSyncKey?: string;
+  encryptedPassword: string;
+  iv: string;
+  tag: string;
+}
+
+async function provisionMasterDocIfNeeded(
+  doc: ProvisionableMasterDoc,
+  runningKeys: Set<string>
+): Promise<{ status: 'already_running' | 'provisioned' | 'skipped' | 'error'; error?: string }> {
+  if (!doc.encryptedInvestorPassword || !doc.iv || !doc.tag || !doc.mt5Login || !doc.mt5Server) {
+    return { status: 'skipped' };
+  }
+  const accountKey = buildFleetAccountKey('MASTER', doc.mt5Login, doc.mt5Server);
+  if (runningKeys.has(accountKey)) {
+    return { status: 'already_running' };
+  }
+
+  try {
+    let syncKey = doc.fleetSyncKey;
+    if (!syncKey) {
+      syncKey = generateFleetSyncKey();
+      await Strategy.findByIdAndUpdate(doc._id, { fleetSyncKey: syncKey });
+    }
+    const plainPw = decryptPassword(doc.encryptedInvestorPassword, doc.iv, doc.tag);
+    const prov = await provisionMasterContainer({
+      strategyId: String(doc._id),
+      mt5Login: doc.mt5Login,
+      mt5Server: doc.mt5Server,
+      mt5InvestorPassword: plainPw,
+      syncKey,
+      traderUserId: doc.userId ? String(doc.userId) : undefined,
+    });
+
+    if (prov.ok && !prov.skipped) {
+      runningKeys.add(accountKey);
+      await Strategy.findByIdAndUpdate(doc._id, {
+        fleetNodeId: prov.nodeId,
+        fleetContainerId: prov.containerId,
+        fleetStatus: prov.status || 'RUNNING',
+      });
+      return { status: 'provisioned' };
+    }
+    return { status: 'error', error: prov.error || `Failed master #${doc.mt5Login}` };
+  } catch (err: unknown) {
+    return {
+      status: 'error',
+      error: err instanceof Error ? err.message : `Failed master #${doc.mt5Login}`,
+    };
+  }
+}
+
+async function provisionCopierEntryIfNeeded(
+  entry: ProvisionableCopierEntry,
+  runningKeys: Set<string>
+): Promise<{ status: 'already_running' | 'provisioned' | 'error'; error?: string }> {
+  const accountKey = buildFleetAccountKey('COPIER', entry.login, entry.server);
+
+  await syncFleetCopierConfig({
+    accountKey,
+    copierUserId: entry.copierUserId,
+    mt5Login: entry.login,
+    mt5Server: entry.server,
+  }).catch(() => null);
+
+  if (runningKeys.has(accountKey)) {
+    return { status: 'already_running' };
+  }
+
+  try {
+    let syncKey = entry.fleetSyncKey;
+    if (!syncKey) {
+      syncKey = generateFleetSyncKey();
+      if (entry.copierAccountId) {
+        await CopierAccount.findByIdAndUpdate(entry.copierAccountId, { fleetSyncKey: syncKey });
+      }
+    }
+    const plainPw = decryptPassword(entry.encryptedPassword, entry.iv, entry.tag);
+    const prov = await provisionCopierContainer({
+      copierUserId: entry.copierUserId,
+      mt5Login: entry.login,
+      mt5Server: entry.server,
+      mt5MasterPassword: plainPw,
+      syncKey,
+      accountKey,
+    });
+
+    if (prov.ok && !prov.skipped) {
+      runningKeys.add(accountKey);
+      const nextStatus = prov.status || 'RUNNING';
+      if (entry.copierAccountId) {
+        await CopierAccount.findByIdAndUpdate(entry.copierAccountId, {
+          fleetNodeId: prov.nodeId,
+          fleetContainerId: prov.containerId,
+          fleetStatus: nextStatus,
+        });
+      }
+      await Subscription.updateMany(
+        {
+          copierUserId: entry.copierUserId,
+          mt5Login: entry.login,
+          status: 'ACTIVE',
+        },
+        {
+          $set: {
+            fleetAccountKey: accountKey,
+            fleetNodeId: prov.nodeId,
+            fleetStatus: nextStatus,
+          },
+        }
+      );
+      return { status: 'provisioned' };
+    }
+    return { status: 'error', error: prov.error || `Failed copier #${entry.login}` };
+  } catch (err: unknown) {
+    return {
+      status: 'error',
+      error: err instanceof Error ? err.message : `Failed copier #${entry.login}`,
+    };
+  }
+}
+
+export async function bootstrapActiveFleetRooms(): Promise<FleetBootstrapSummary> {
+  const summary: FleetBootstrapSummary = {
+    ok: true,
+    mastersRunning: 0,
+    mastersProvisioned: 0,
+    copiersRunning: 0,
+    copiersProvisioned: 0,
+    errors: [],
+  };
+
+  if (!isFleetExecutionEnabled() || !getFleetOrchestratorUrl()) {
+    return summary;
+  }
+
+  const runningKeys = await getRunningFleetAccountKeys(true);
+  if (!runningKeys) {
+    return {
+      ...summary,
+      ok: false,
+      errors: ['Fleet Orchestrator is unreachable'],
+    };
+  }
+
+  const [masterDocs, copierAccountDocs, activeSubDocs] = await Promise.all([
+    Strategy.find({
+      verifiedStatus: { $in: ['VERIFIED', 'PENDING_REVIEW'] },
+      encryptedInvestorPassword: { $exists: true, $ne: '' },
+      iv: { $exists: true, $ne: '' },
+      tag: { $exists: true, $ne: '' },
+    })
+      .select('userId mt5Login mt5Server fleetSyncKey encryptedInvestorPassword iv tag')
+      .lean(),
+    CopierAccount.find({
+      encryptedPassword: { $exists: true, $ne: '' },
+      iv: { $exists: true, $ne: '' },
+      tag: { $exists: true, $ne: '' },
+    })
+      .select('userId login server fleetSyncKey encryptedPassword iv tag')
+      .lean(),
+    Subscription.find({
+      status: 'ACTIVE',
+      expiryDate: { $gt: new Date() },
+      encryptedPassword: { $exists: true, $ne: '' },
+      iv: { $exists: true, $ne: '' },
+      tag: { $exists: true, $ne: '' },
+    })
+      .select('copierUserId mt5Login mt5Server encryptedPassword iv tag')
+      .lean(),
+  ]);
+
+  for (const m of masterDocs) {
+    const res = await provisionMasterDocIfNeeded(m as ProvisionableMasterDoc, runningKeys);
+    if (res.status === 'already_running') summary.mastersRunning += 1;
+    else if (res.status === 'provisioned') summary.mastersProvisioned += 1;
+    else if (res.status === 'error' && res.error) summary.errors.push(res.error);
+  }
+
+  const uniqueCopiers = new Map<string, ProvisionableCopierEntry>();
+  for (const acc of copierAccountDocs) {
+    if (!acc.encryptedPassword || !acc.iv || !acc.tag || !acc.login || !acc.server) continue;
+    const key = buildFleetAccountKey('COPIER', acc.login, acc.server);
+    uniqueCopiers.set(key, {
+      copierAccountId: acc._id,
+      copierUserId: String(acc.userId),
+      login: acc.login,
+      server: acc.server,
+      fleetSyncKey: acc.fleetSyncKey,
+      encryptedPassword: acc.encryptedPassword,
+      iv: acc.iv,
+      tag: acc.tag,
+    });
+  }
+  for (const sub of activeSubDocs) {
+    if (!sub.encryptedPassword || !sub.iv || !sub.tag || !sub.mt5Login || !sub.mt5Server) continue;
+    const key = buildFleetAccountKey('COPIER', sub.mt5Login, sub.mt5Server);
+    if (!uniqueCopiers.has(key)) {
+      uniqueCopiers.set(key, {
+        copierUserId: String(sub.copierUserId),
+        login: sub.mt5Login,
+        server: sub.mt5Server,
+        encryptedPassword: sub.encryptedPassword,
+        iv: sub.iv,
+        tag: sub.tag,
+      });
+    }
+  }
+
+  for (const entry of uniqueCopiers.values()) {
+    const res = await provisionCopierEntryIfNeeded(entry, runningKeys);
+    if (res.status === 'already_running') summary.copiersRunning += 1;
+    else if (res.status === 'provisioned') summary.copiersProvisioned += 1;
+    else if (res.status === 'error' && res.error) summary.errors.push(res.error);
+  }
+
+  return summary;
+}
+
+const USER_ENSURE_TTL_MS = 45_000;
+const userEnsureTimestamps = new Map<string, number>();
+const userEnsureInFlight = new Map<string, Promise<void>>();
+
+export async function ensureUserFleetRoomsRunning(
+  userId: string,
+  role: string
+): Promise<void> {
+  if (!userId || !isFleetExecutionEnabled() || !getFleetOrchestratorUrl()) {
+    return;
+  }
+
+  const cacheKey = `${userId}:${role}`;
+  const lastRun = userEnsureTimestamps.get(cacheKey) || 0;
+  if (Date.now() - lastRun < USER_ENSURE_TTL_MS) {
+    return;
+  }
+  const existingPromise = userEnsureInFlight.get(cacheKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const work = (async () => {
+    const runningKeys = await getRunningFleetAccountKeys();
+    if (!runningKeys) return;
+
+    if (role === 'TRADER') {
+      const strategies = await Strategy.find({
+        userId,
+        verifiedStatus: { $in: ['VERIFIED', 'PENDING_REVIEW'] },
+        encryptedInvestorPassword: { $exists: true, $ne: '' },
+        iv: { $exists: true, $ne: '' },
+        tag: { $exists: true, $ne: '' },
+      })
+        .select('userId mt5Login mt5Server fleetSyncKey encryptedInvestorPassword iv tag')
+        .lean();
+
+      for (const s of strategies) {
+        await provisionMasterDocIfNeeded(s as ProvisionableMasterDoc, runningKeys);
+      }
+      return;
+    }
+
+    const [accounts, activeSubs] = await Promise.all([
+      CopierAccount.find({
+        userId,
+        encryptedPassword: { $exists: true, $ne: '' },
+        iv: { $exists: true, $ne: '' },
+        tag: { $exists: true, $ne: '' },
+      })
+        .select('userId login server fleetSyncKey encryptedPassword iv tag')
+        .lean(),
+      Subscription.find({
+        copierUserId: userId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: new Date() },
+        encryptedPassword: { $exists: true, $ne: '' },
+        iv: { $exists: true, $ne: '' },
+        tag: { $exists: true, $ne: '' },
+      })
+        .select('copierUserId mt5Login mt5Server encryptedPassword iv tag')
+        .lean(),
+    ]);
+
+    const uniqueEntries = new Map<string, ProvisionableCopierEntry>();
+    for (const acc of accounts) {
+      if (!acc.encryptedPassword || !acc.iv || !acc.tag) continue;
+      const k = buildFleetAccountKey('COPIER', acc.login, acc.server);
+      uniqueEntries.set(k, {
+        copierAccountId: acc._id,
+        copierUserId: userId,
+        login: acc.login,
+        server: acc.server,
+        fleetSyncKey: acc.fleetSyncKey,
+        encryptedPassword: acc.encryptedPassword,
+        iv: acc.iv,
+        tag: acc.tag,
+      });
+    }
+    for (const sub of activeSubs) {
+      if (!sub.encryptedPassword || !sub.iv || !sub.tag) continue;
+      const k = buildFleetAccountKey('COPIER', sub.mt5Login, sub.mt5Server);
+      if (!uniqueEntries.has(k)) {
+        uniqueEntries.set(k, {
+          copierUserId: userId,
+          login: sub.mt5Login,
+          server: sub.mt5Server,
+          encryptedPassword: sub.encryptedPassword,
+          iv: sub.iv,
+          tag: sub.tag,
+        });
+      }
+    }
+
+    for (const entry of uniqueEntries.values()) {
+      await provisionCopierEntryIfNeeded(entry, runningKeys);
+    }
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      userEnsureTimestamps.set(cacheKey, Date.now());
+      userEnsureInFlight.delete(cacheKey);
+    });
+
+  userEnsureInFlight.set(cacheKey, work);
+  return work;
 }

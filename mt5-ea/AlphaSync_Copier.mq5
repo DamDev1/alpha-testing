@@ -17,6 +17,24 @@ input int    InpSnapshotSec        = 3;                           // Snapshot in
 input ulong  InpMagicBase          = 999111;                      // AlphaSync EA Magic Number
 input int    InpMaxSlippagePoints  = 30;                          // Max deviation in points
 input bool   InpAllowDemo          = false;                       // Allow Demo/Contest accounts
+input bool   InpUseWinInetFallback = true;                        // Auto-fallback to WinInet if WebRequest is unwhitelisted
+
+#define WININET_PRECONFIG    0
+#define WININET_SERVICE_HTTP 3
+#define WININET_FLAG_RELOAD  0x80000000
+#define WININET_FLAG_NOCACHE 0x04000000
+#define WININET_FLAG_SECURE  0x00800000
+#define HTTP_QUERY_STATUS_NUM 536870931
+
+#import "wininet.dll"
+   ulong InternetOpenW(string lpszAgent, uint dwAccessType, string lpszProxy, string lpszProxyBypass, uint dwFlags);
+   ulong InternetConnectW(ulong hInternet, string lpszServerName, ushort nServerPort, string lpszUsername, string lpszPassword, uint dwService, uint dwFlags, ulong dwContext);
+   ulong HttpOpenRequestW(ulong hConnect, string lpszVerb, string lpszObjectName, string lpszVersion, string lpszReferer, ulong lplpszAcceptTypes, uint dwFlags, ulong dwContext);
+   bool  HttpSendRequestW(ulong hRequest, string lpszHeaders, uint dwHeadersLength, char &lpOptional[], uint dwOptionalLength);
+   bool  HttpQueryInfoW(ulong hRequest, uint dwInfoLevel, uchar &lpBuffer[], uint &lpdwBufferLength, uint &lpdwIndex);
+   bool  InternetReadFile(ulong hFile, uchar &lpBuffer[], uint dwNumberOfBytesToRead, uint &lpdwNumberOfBytesRead);
+   bool  InternetCloseHandle(ulong hInternet);
+#import
 
 struct SubConfig
 {
@@ -62,6 +80,8 @@ TicketMapEntry   g_ticketMap[];
 SymbolCacheEntry g_symCache[];
 bool             g_polling = false;
 datetime         g_lastSnapshotAt = 0;
+bool             g_accountChecked = false;
+bool             g_loggedFallback = false;
 
 //+------------------------------------------------------------------+
 // Pure Built-in OrderSend Helpers (Zero #include dependencies)
@@ -227,6 +247,124 @@ string UrlEncode(const string str)
 }
 
 //+------------------------------------------------------------------+
+bool ParseHttpUrl(const string url, bool &isHttpsOut, string &hostOut, ushort &portOut, string &pathOut)
+{
+   string u = url;
+   StringTrimLeft(u);
+   StringTrimRight(u);
+   string lower = u;
+   StringToLower(lower);
+
+   isHttpsOut = false;
+   if(StringFind(lower, "https://") == 0)
+   {
+      isHttpsOut = true;
+      u = StringSubstr(u, 8);
+   }
+   else if(StringFind(lower, "http://") == 0)
+   {
+      u = StringSubstr(u, 7);
+   }
+   else
+   {
+      return false;
+   }
+
+   int slashPos = StringFind(u, "/");
+   string hostPort = (slashPos >= 0) ? StringSubstr(u, 0, slashPos) : u;
+   pathOut = (slashPos >= 0) ? StringSubstr(u, slashPos) : "/";
+   if(StringLen(pathOut) == 0) pathOut = "/";
+
+   int colonPos = StringFind(hostPort, ":");
+   if(colonPos > 0)
+   {
+      hostOut = StringSubstr(hostPort, 0, colonPos);
+      portOut = (ushort)StringToInteger(StringSubstr(hostPort, colonPos + 1));
+   }
+   else
+   {
+      hostOut = hostPort;
+      portOut = isHttpsOut ? 443 : 80;
+   }
+   return (StringLen(hostOut) > 0 && portOut > 0);
+}
+
+//+------------------------------------------------------------------+
+bool WinInetHttpRequest(const string method, const string fullUrl, const string headers, char &postData[], string &respOut)
+{
+   bool isHttps = false;
+   string host = "";
+   ushort port = 80;
+   string path = "/";
+   if(!ParseHttpUrl(fullUrl, isHttps, host, port, path))
+      return false;
+
+   ulong hInternet = InternetOpenW("AlphaSyncCopierEA/1.0", WININET_PRECONFIG, NULL, NULL, 0);
+   if(hInternet == 0) return false;
+
+   ulong hConnect = InternetConnectW(hInternet, host, port, NULL, NULL, WININET_SERVICE_HTTP, 0, 0);
+   if(hConnect == 0)
+   {
+      InternetCloseHandle(hInternet);
+      return false;
+   }
+
+   uint flags = WININET_FLAG_RELOAD | WININET_FLAG_NOCACHE;
+   if(isHttps) flags |= WININET_FLAG_SECURE;
+
+   ulong hReq = HttpOpenRequestW(hConnect, method, path, NULL, NULL, 0, flags, 0);
+   if(hReq == 0)
+   {
+      InternetCloseHandle(hConnect);
+      InternetCloseHandle(hInternet);
+      return false;
+   }
+
+   uint bodyLen = (uint)ArraySize(postData);
+   char dummy[1];
+   dummy[0] = 0;
+   bool sent = (bodyLen > 0)
+      ? HttpSendRequestW(hReq, headers, (uint)StringLen(headers), postData, bodyLen)
+      : HttpSendRequestW(hReq, headers, (uint)StringLen(headers), dummy, 0);
+
+   int statusCode = 0;
+   if(sent)
+   {
+      uchar statusBuf[8];
+      ArrayInitialize(statusBuf, 0);
+      uint statusBufLen = 4;
+      uint qIdx = 0;
+      if(HttpQueryInfoW(hReq, HTTP_QUERY_STATUS_NUM, statusBuf, statusBufLen, qIdx))
+      {
+         statusCode = (int)(statusBuf[0] | (statusBuf[1] << 8) | (statusBuf[2] << 16) | (statusBuf[3] << 24));
+      }
+      else
+      {
+         statusCode = 200;
+      }
+
+      uchar allBytes[];
+      uchar chunk[4096];
+      uint bytesRead = 0;
+      while(InternetReadFile(hReq, chunk, 4096, bytesRead) && bytesRead > 0)
+      {
+         int oldSize = ArraySize(allBytes);
+         ArrayResize(allBytes, oldSize + (int)bytesRead);
+         ArrayCopy(allBytes, chunk, oldSize, 0, (int)bytesRead);
+         bytesRead = 0;
+      }
+      if(ArraySize(allBytes) > 0)
+         respOut = CharArrayToString(allBytes, 0, WHOLE_ARRAY, CP_UTF8);
+   }
+
+   InternetCloseHandle(hReq);
+   InternetCloseHandle(hConnect);
+   InternetCloseHandle(hInternet);
+
+   return sent && (statusCode >= 200 && statusCode < 300);
+}
+
+//+------------------------------------------------------------------+
 bool HttpRequest(const string method, const string pathAndQuery, const string jsonBody, int timeoutMs, string &respOut)
 {
    string url = NormalizeBaseUrl(InpSignalServerUrl) + pathAndQuery;
@@ -255,6 +393,18 @@ bool HttpRequest(const string method, const string pathAndQuery, const string js
    int code = WebRequest(method, url, headers, timeoutMs, data, result, respHeaders);
    if(code == -1)
    {
+      if(InpUseWinInetFallback && TerminalInfoInteger(TERMINAL_DLLS_ALLOWED))
+      {
+         if(WinInetHttpRequest(method, url, headers, data, respOut))
+         {
+            if(!g_loggedFallback)
+            {
+               g_loggedFallback = true;
+               PrintFormat("[AlphaSync Copier] Using WinInet transport fallback for %s.", url);
+            }
+            return true;
+         }
+      }
       return false;
    }
    respOut = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
@@ -1063,25 +1213,32 @@ void PollSignalServer()
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   long tradeMode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
-   if(tradeMode != ACCOUNT_TRADE_MODE_REAL && !InpAllowDemo)
-   {
-      Print("[AlphaSync Copier] Live real account required (ACCOUNT_TRADE_MODE_REAL). Demo/Contest rejected.");
-      return(INIT_FAILED);
-   }
-
    if(StringLen(InpSignalServerUrl) == 0 || StringLen(InpAccountKey) == 0)
    {
       Print("[AlphaSync Copier] InpSignalServerUrl and InpAccountKey are required.");
       return(INIT_PARAMETERS_INCORRECT);
    }
 
-   HydrateExistingPositions();
+   g_accountChecked = false;
+   g_lastSnapshotAt = 0;
+
+   if(TerminalInfoInteger(TERMINAL_CONNECTED) && AccountInfoInteger(ACCOUNT_LOGIN) > 0)
+   {
+      long tradeMode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+      if(tradeMode != ACCOUNT_TRADE_MODE_REAL && !InpAllowDemo)
+      {
+         Print("[AlphaSync Copier] Live real account required (ACCOUNT_TRADE_MODE_REAL). Demo/Contest rejected.");
+         return(INIT_FAILED);
+      }
+      HydrateExistingPositions();
+      g_accountChecked = true;
+   }
+
    int pollIntervalMs = MathMax(150, InpPollMs);
    EventSetMillisecondTimer(pollIntervalMs);
 
-   PrintFormat("[AlphaSync Copier] Initialized for account #%I64d (polling every %d ms, %d existing copied positions).",
-               AccountInfoInteger(ACCOUNT_LOGIN), pollIntervalMs, ArraySize(g_ticketMap));
+   PrintFormat("[AlphaSync Copier] Initialized (connected=%s, poll=%d ms, hydrated=%d).",
+               g_accountChecked ? "true" : "waiting", pollIntervalMs, ArraySize(g_ticketMap));
    return(INIT_SUCCEEDED);
 }
 
@@ -1094,8 +1251,27 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTimer()
 {
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED) || AccountInfoInteger(ACCOUNT_LOGIN) <= 0)
+      return;
+
    if(g_polling) return;
    g_polling = true;
+
+   if(!g_accountChecked)
+   {
+      long tradeMode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+      if(tradeMode != ACCOUNT_TRADE_MODE_REAL && !InpAllowDemo)
+      {
+         Print("[AlphaSync Copier] Live real account required (ACCOUNT_TRADE_MODE_REAL). Removing EA.");
+         g_polling = false;
+         ExpertRemove();
+         return;
+      }
+      HydrateExistingPositions();
+      g_accountChecked = true;
+      SendSnapshot();
+      g_lastSnapshotAt = TimeLocal();
+   }
 
    PollSignalServer();
 

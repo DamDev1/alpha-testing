@@ -272,12 +272,16 @@ def run_server():
         print(f"⚠️ Port {config.PORT} is already in use ({bind_err}). Another AlphaSync worker is already running — exiting to prevent MT5 terminal contention.")
         sys.exit(1)
 
-    try:
-        copier_thread = threading.Thread(target=worker_copier.run_worker, daemon=True)
-        copier_thread.start()
-        print("✅ AlphaSync Trade Copier 24/7 Engine launched in background thread.")
-    except Exception as e:
-        print(f"⚠️ Could not start background trade copier: {e}")
+    execution_mode = os.getenv('EXECUTION_MODE', 'legacy').strip().lower()
+    if execution_mode != 'fleet':
+        try:
+            copier_thread = threading.Thread(target=worker_copier.run_worker, daemon=True)
+            copier_thread.start()
+            print("✅ AlphaSync Trade Copier 24/7 Engine launched in background thread.")
+        except Exception as e:
+            print(f"⚠️ Could not start background trade copier: {e}")
+    else:
+        print("ℹ️ EXECUTION_MODE=fleet active — worker/server.py running in account-verification mode (trade copying handled by MT5 Fleet + Signal Server).")
 
     print(f"🚀 AlphaSync Worker API running on http://0.0.0.0:{config.PORT}")
     try:

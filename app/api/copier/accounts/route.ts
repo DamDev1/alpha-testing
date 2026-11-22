@@ -6,6 +6,14 @@ import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import {
+  buildFleetAccountKey,
+  ensureUserFleetRoomsRunning,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionCopierContainer,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 import { CopierSnapshotDoc } from '@/types';
 import mongoose from 'mongoose';
 
@@ -30,6 +38,10 @@ export async function GET(req: NextRequest) {
 
     // 1. Fetch user's copier accounts
     let accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
+
+    if (isFleetExecutionEnabled()) {
+      void ensureUserFleetRoomsRunning(decoded.userId, decoded.role).catch(() => null);
+    }
 
     // 2. Auto-seed from existing subscriptions/user.mt5Account if CopierAccount is empty
     if (accounts.length === 0) {
@@ -330,6 +342,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const fleetSyncKey = generateFleetSyncKey();
+    const fleetAccountKey = buildFleetAccountKey('COPIER', String(mt5Login), mt5Server.trim());
+
     const newAccount = await CopierAccount.create({
       userId: decoded.userId,
       accountName: accountName?.trim() || `Account #${mt5Login}`,
@@ -338,6 +353,7 @@ export async function POST(req: NextRequest) {
       encryptedPassword: enc.encrypted,
       iv: enc.iv,
       tag: enc.tag,
+      fleetSyncKey,
       initialBalance: liveBrokerData.balance || 0,
       balance: liveBrokerData.balance || 0,
       equity: liveBrokerData.equity || 0,
@@ -350,6 +366,31 @@ export async function POST(req: NextRequest) {
       status: 'ONLINE',
       lastSyncTime: new Date(),
     });
+
+    await syncFleetCopierConfig({
+      accountKey: fleetAccountKey,
+      copierUserId: decoded.userId,
+      mt5Login: String(mt5Login),
+      mt5Server: mt5Server.trim(),
+    }).catch(() => null);
+
+    if (isFleetExecutionEnabled()) {
+      const prov = await provisionCopierContainer({
+        copierUserId: decoded.userId,
+        mt5Login: String(mt5Login),
+        mt5Server: mt5Server.trim(),
+        mt5MasterPassword: String(mt5MasterPassword).trim(),
+        syncKey: fleetSyncKey,
+        accountKey: fleetAccountKey,
+        startupSymbol: liveBrokerData.defaultSymbol,
+      }).catch(() => null);
+      if (prov && !prov.skipped) {
+        newAccount.fleetNodeId = prov.nodeId;
+        newAccount.fleetContainerId = prov.containerId;
+        newAccount.fleetStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';
+        await newAccount.save().catch(() => null);
+      }
+    }
 
     return NextResponse.json({
       success: true,

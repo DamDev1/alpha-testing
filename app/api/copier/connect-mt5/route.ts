@@ -6,6 +6,13 @@ import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import {
+  buildFleetAccountKey,
+  generateFleetSyncKey,
+  isFleetExecutionEnabled,
+  provisionCopierContainer,
+  syncFleetCopierConfig,
+} from '@/lib/fleet';
 import { CopierSnapshotDoc, PopulatedStrategySummary } from '@/types';
 
 export async function GET(req: NextRequest) {
@@ -188,7 +195,15 @@ export async function POST(req: NextRequest) {
     });
 
     // Also upsert into CopierAccount
-    await CopierAccount.findOneAndUpdate(
+    const existingCopierAcc = await CopierAccount.findOne({
+      userId: decoded.userId,
+      login: String(mt5Login).trim(),
+      server: mt5Server.trim(),
+    }).select('fleetSyncKey').lean();
+    const fleetSyncKey = existingCopierAcc?.fleetSyncKey || generateFleetSyncKey();
+    const fleetAccountKey = buildFleetAccountKey('COPIER', String(mt5Login), mt5Server.trim());
+
+    const upsertedAcc = await CopierAccount.findOneAndUpdate(
       { userId: decoded.userId, login: String(mt5Login).trim(), server: mt5Server.trim() },
       {
         $set: {
@@ -199,6 +214,7 @@ export async function POST(req: NextRequest) {
           encryptedPassword: enc.encrypted,
           iv: enc.iv,
           tag: enc.tag,
+          fleetSyncKey,
           balance: liveBrokerData.balance || 0,
           equity: liveBrokerData.equity || liveBrokerData.balance || 0,
           marginFree: liveBrokerData.equity || liveBrokerData.balance || 0,
@@ -208,7 +224,7 @@ export async function POST(req: NextRequest) {
           lastSyncTime: new Date(),
         }
       },
-      { upsert: true }
+      { upsert: true, new: true }
     );
 
     // Also update any active subscriptions for this copier so they use the new verified credentials
@@ -221,9 +237,36 @@ export async function POST(req: NextRequest) {
           encryptedPassword: enc.encrypted,
           iv: enc.iv,
           tag: enc.tag,
+          fleetAccountKey,
         },
       }
     );
+
+    await syncFleetCopierConfig({
+      accountKey: fleetAccountKey,
+      copierUserId: decoded.userId,
+      mt5Login: String(mt5Login),
+      mt5Server: mt5Server.trim(),
+    }).catch(() => null);
+
+    if (isFleetExecutionEnabled()) {
+      const prov = await provisionCopierContainer({
+        copierUserId: decoded.userId,
+        mt5Login: String(mt5Login),
+        mt5Server: mt5Server.trim(),
+        mt5MasterPassword: String(mt5MasterPassword),
+        syncKey: fleetSyncKey,
+        accountKey: fleetAccountKey,
+        startupSymbol: liveBrokerData.defaultSymbol,
+      }).catch(() => null);
+      if (prov && !prov.skipped && upsertedAcc) {
+        await CopierAccount.findByIdAndUpdate(upsertedAcc._id, {
+          fleetNodeId: prov.nodeId,
+          fleetContainerId: prov.containerId,
+          fleetStatus: prov.ok ? prov.status || 'RUNNING' : 'ERROR',
+        }).catch(() => null);
+      }
+    }
 
     return NextResponse.json({
       success: true,

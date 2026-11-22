@@ -50,7 +50,7 @@ envsubst < /opt/mt5/ea-params.set.tmpl > "${MT5_DIR}/MQL5/Presets/alphasync.set"
 COMMON_INI="${MT5_DIR}/config/common.ini"
 if [ -n "${SIGNAL_SERVER_URL:-}" ]; then
   if [ ! -f "${COMMON_INI}" ] || ! grep -qF "${SIGNAL_SERVER_URL}" "${COMMON_INI}"; then
-    printf '\r\n[Experts]\r\nAllowLiveTrading=1\r\nAllowDllImport=0\r\nEnabled=1\r\nAccount=0\r\nProfile=0\r\nWebRequest=1\r\nWebRequestUrl=%s\r\n' "${SIGNAL_SERVER_URL}" >> "${COMMON_INI}"
+    printf '\r\n[Experts]\r\nAllowLiveTrading=1\r\nAllowDllImport=1\r\nEnabled=1\r\nAccount=0\r\nProfile=0\r\nWebRequest=1\r\nWebRequestUrl=%s\r\n' "${SIGNAL_SERVER_URL}" >> "${COMMON_INI}"
   fi
 fi
 

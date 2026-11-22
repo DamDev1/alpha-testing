@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
-import { getSignalServerUrl } from '@/lib/fleet';
+import { getSignalServerUrl, isFleetExecutionEnabled } from '@/lib/fleet';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -57,11 +57,12 @@ export async function GET(req: NextRequest) {
   }
 
   const signalServerUrl = getSignalServerUrl();
+  const useFleetEvents = isFleetExecutionEnabled() && Boolean(signalServerUrl);
   const workerUrl = (process.env.MT5_WORKER_URL || 'http://localhost:8009').replace(/\/$/, '');
-  const upstreamUrl = signalServerUrl
+  const upstreamUrl = useFleetEvents
     ? `${signalServerUrl}/events?userId=${encodeURIComponent(user.userId)}&role=${encodeURIComponent(user.role)}`
     : `${workerUrl}/events`;
-  const upstreamKey = signalServerUrl
+  const upstreamKey = useFleetEvents
     ? process.env.FLEET_API_KEY?.trim() || process.env.WORKER_API_KEY?.trim()
     : process.env.WORKER_API_KEY;
 

@@ -4,6 +4,7 @@ import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { ensureUserFleetRoomsRunning, isFleetExecutionEnabled } from '@/lib/fleet';
 import {
   applyProbationProgress,
   findActiveTraderStrategy,
@@ -113,6 +114,10 @@ export async function POST(req: NextRequest) {
     }
 
     await strategy.save();
+
+    if (isFleetExecutionEnabled()) {
+      void ensureUserFleetRoomsRunning(user.userId, 'TRADER').catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

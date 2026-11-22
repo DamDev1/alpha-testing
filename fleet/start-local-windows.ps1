@@ -48,13 +48,16 @@ if (-not (Test-Path $PythonExe)) {
 
 $env:MONGODB_URI = $MongoUri
 $env:FLEET_API_KEY = $EffectiveKey
+if ($WorkerKey) { $env:WORKER_API_KEY = $WorkerKey }
 $env:SIGNAL_SERVER_URL = 'http://127.0.0.1:8010'
 $env:ALLOW_DEMO_MT5 = $AllowDemo
 
 if ($NoSeparateWindows) {
   Write-Host '[AlphaSync] Starting credential verifier (8009), signal server (8010), and windows-local orchestrator (8011) in background jobs...'
   $p1 = Start-Process -FilePath $PythonExe -ArgumentList (Join-Path $RepoRoot 'worker\server.py') -WorkingDirectory $RepoRoot -PassThru
+  $env:PORT = '8010'
   $p2 = Start-Process -FilePath 'node' -ArgumentList 'src/server.js' -WorkingDirectory $SigDir -PassThru
+  $env:PORT = '8011'
   $env:FLEET_DRIVER = 'windows-local'
   $p3 = Start-Process -FilePath 'node' -ArgumentList 'src/server.js' -WorkingDirectory (Join-Path $RepoRoot 'fleet\orchestrator') -PassThru
   Write-Host "[AlphaSync] Started PIDs: worker=$($p1.Id), signal-server=$($p2.Id), orchestrator=$($p3.Id)"
@@ -63,6 +66,7 @@ if ($NoSeparateWindows) {
 
 Write-Host '[AlphaSync] Opening 3 local service windows (Credential Verifier :8009, Signal Server :8010, Windows MT5 Orchestrator :8011)...'
 
+# Sensitive env vars (MONGODB_URI, FLEET_API_KEY) are inherited by child processes without appearing on command lines
 Start-Process powershell -ArgumentList @(
   '-NoExit',
   '-Command',
@@ -72,14 +76,14 @@ Start-Process powershell -ArgumentList @(
 Start-Process powershell -ArgumentList @(
   '-NoExit',
   '-Command',
-  "Set-Location '$SigDir'; `$env:PORT='8010'; `$env:FLEET_API_KEY='$EffectiveKey'; `$env:MONGODB_URI='$MongoUri'; node src/server.js"
+  "Set-Location '$SigDir'; `$env:PORT='8010'; node src/server.js"
 )
 
 $OrchDir = Join-Path $RepoRoot 'fleet\orchestrator'
 Start-Process powershell -ArgumentList @(
   '-NoExit',
   '-Command',
-  "Set-Location '$OrchDir'; `$env:PORT='8011'; `$env:FLEET_DRIVER='windows-local'; `$env:FLEET_API_KEY='$EffectiveKey'; `$env:SIGNAL_SERVER_URL='http://127.0.0.1:8010'; `$env:ALLOW_DEMO_MT5='$AllowDemo'; node src/server.js"
+  "Set-Location '$OrchDir'; `$env:PORT='8011'; `$env:FLEET_DRIVER='windows-local'; node src/server.js"
 )
 
 Write-Host '[AlphaSync] All 3 fleet services launched! Run "npm run dev" in this terminal next.'

@@ -49,6 +49,40 @@ async function readJsonBody(req) {
   return JSON.parse(raw);
 }
 
+function formatIsoSpace(tsInput) {
+  if (!tsInput) return new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const d = typeof tsInput === 'number' ? new Date(tsInput) : new Date(tsInput);
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().replace('T', ' ').slice(0, 19);
+  return d.toISOString().replace('T', ' ').slice(0, 19);
+}
+
+function normalizePositionsForClient(positions, copierLogin) {
+  if (!Array.isArray(positions)) return [];
+  const cleanLogin = String(copierLogin || '').trim();
+  return positions.map((pos) => {
+    const ticket = Number(pos.ticket || 0);
+    const openPrice = Number(pos.openPrice || 0);
+    const isAlphaSync = Boolean(pos.isAlphaSync);
+    return {
+      id: String(ticket),
+      ticket,
+      copierLogin: cleanLogin,
+      symbol: String(pos.symbol || ''),
+      type: String(pos.type || 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
+      lots: Number(pos.lots || 0),
+      openPrice,
+      currentPrice: Number(pos.currentPrice || openPrice),
+      floatingProfit: Number(Number(pos.floatingProfit || 0).toFixed(2)),
+      isAlphaSync,
+      source: isAlphaSync ? 'ALPHASYNC' : 'MANUAL',
+      traderName: pos.traderName || (isAlphaSync ? 'Master Trader' : 'Personal Manual Trade'),
+      magic: Number(pos.magic || 0),
+      comment: String(pos.comment || ''),
+      openTime: formatIsoSpace(pos.openTime),
+    };
+  });
+}
+
 function parseSinceSeqParam(raw) {
   const map = new Map();
   if (!raw) return map;
@@ -372,6 +406,7 @@ export async function createSignalServer(config = {}) {
           });
 
           if (snapUid) {
+            const ssePositions = normalizePositionsForClient(snap.positions, snapLogin);
             await store.publishSseEvent(`user:${snapUid}`, {
               type: 'copier_updated',
               timestamp: Date.now() / 1000,
@@ -380,7 +415,7 @@ export async function createSignalServer(config = {}) {
                 copierLogin: snapLogin,
                 balance: Number(snap.balance || 0),
                 equity: Number(snap.equity || 0),
-                positions: Array.isArray(snap.positions) ? snap.positions : [],
+                positions: ssePositions,
               },
             });
           }
