@@ -224,6 +224,33 @@ function buildPresetSet(spec, signalServerUrl, allowDemo) {
   ].join('\r\n');
 }
 
+function parseSymbolFromStartIni(startIniPath) {
+  try {
+    if (!fs.existsSync(startIniPath)) return '';
+    const buf = fs.readFileSync(startIniPath);
+    const text =
+      buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe
+        ? buf.subarray(2).toString('utf16le')
+        : buf.toString('utf8');
+    const match = text.match(/^\s*Symbol\s*=\s*([^\r\n]+)/im);
+    return match ? match[1].trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function resolveStartupSymbol(spec, existing, startIniPath) {
+  const specSym = spec.startupSymbol ? String(spec.startupSymbol).trim() : '';
+  const existingSym = existing?.startupSymbol ? String(existing.startupSymbol).trim() : '';
+  const diskSym = !specSym && !existingSym ? parseSymbolFromStartIni(startIniPath) : '';
+  const candidate = specSym || existingSym || diskSym;
+  const isExness = /exness/i.test(String(spec.mt5Server || ''));
+  if ((!candidate || candidate.toUpperCase() === 'EURUSD') && isExness) {
+    return 'EURUSDm';
+  }
+  return candidate || 'EURUSD';
+}
+
 function buildStartIni(spec, eaName, signalServerUrl) {
   const symbol = (spec.startupSymbol || 'EURUSD').trim() || 'EURUSD';
   return [
@@ -284,6 +311,73 @@ async function stopChildProcess(child) {
       // process may already have exited
     }
   }
+}
+
+async function stopRoomProcessByExePath(destExe, skipCompile) {
+  if (skipCompile || process.platform !== 'win32' || !destExe) return;
+  const escaped = path.resolve(destExe).toLowerCase().replace(/'/g, "''");
+  const psCmd = `Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.ToLower() -eq '${escaped}' } | Stop-Process -Force -ErrorAction SilentlyContinue`;
+  try {
+    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', psCmd], {
+      windowsHide: true,
+      timeout: 8000,
+    });
+  } catch {
+    // ignore if no matching process or already exited
+  }
+}
+
+async function findRunningRoomPid(destExe, skipCompile) {
+  if (skipCompile || process.platform !== 'win32' || !destExe) return 0;
+  const escaped = path.resolve(destExe).toLowerCase().replace(/'/g, "''");
+  const psCmd = `(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.ToLower() -eq '${escaped}' } | Select-Object -First 1 -ExpandProperty Id)`;
+  try {
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', psCmd],
+      {
+        windowsHide: true,
+        timeout: 5000,
+      }
+    );
+    const pid = Number(String(stdout || '').trim());
+    return Number.isFinite(pid) && pid > 0 ? pid : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function findBestTerminalExe(mt5SourceDir, roomsRoot) {
+  const baseExe = path.join(mt5SourceDir, 'terminal64.exe');
+  let bestPath = baseExe;
+  let bestMtime = 0;
+
+  try {
+    if (fs.existsSync(baseExe)) {
+      const st = fs.statSync(baseExe);
+      if (st.size > 0) bestMtime = st.mtimeMs;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const entries = fs.readdirSync(roomsRoot, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === '_ea-build') continue;
+      const candExe = path.join(roomsRoot, entry.name, 'terminal64.exe');
+      if (!fs.existsSync(candExe)) continue;
+      const st = fs.statSync(candExe);
+      if (st.size > 0 && st.mtimeMs > bestMtime) {
+        bestMtime = st.mtimeMs;
+        bestPath = candExe;
+      }
+    }
+  } catch {
+    // ignore missing or unreadable roomsRoot
+  }
+
+  return bestPath;
 }
 
 export function createWindowsLocalDriver(options = {}) {
@@ -381,6 +475,13 @@ export function createWindowsLocalDriver(options = {}) {
         ? 'MASTER'
         : 'COPIER';
 
+      const roomName = sanitizeRoomName(role, accountKey);
+      const roomDir = path.join(roomsRoot, roomName);
+      const configDir = path.join(roomDir, 'config');
+      const expertsDir = path.join(roomDir, 'MQL5', 'Experts', 'AlphaSync');
+      const presetsDir = path.join(roomDir, 'MQL5', 'Presets');
+      const destExe = path.join(roomDir, 'terminal64.exe');
+
       const existing = rooms.get(accountKey);
       if (!existing) {
         const runningCount = Array.from(rooms.values()).filter(
@@ -389,9 +490,16 @@ export function createWindowsLocalDriver(options = {}) {
         if (runningCount >= maxRooms) {
           throw new Error(`Windows local capacity (${maxRooms} rooms) reached.`);
         }
-      } else if (existing.child) {
-        await stopChildProcess(existing.child);
+      } else {
+        existing.stopping = true;
+        for (const t of existing.exitTimers || []) clearTimeout(t);
+        if (existing.child) {
+          await stopChildProcess(existing.child);
+        }
       }
+
+      // Kill any orphaned or LiveUpdate-spawned terminal64.exe in this room directory
+      await stopRoomProcessByExePath(destExe, skipCompile);
 
       const mt5SourceDir = getMt5SourceDir();
       fs.mkdirSync(roomsRoot, { recursive: true });
@@ -403,22 +511,17 @@ export function createWindowsLocalDriver(options = {}) {
         skipCompile,
       });
 
-      const roomName = sanitizeRoomName(role, accountKey);
-      const roomDir = path.join(roomsRoot, roomName);
-      const configDir = path.join(roomDir, 'config');
-      const expertsDir = path.join(roomDir, 'MQL5', 'Experts', 'AlphaSync');
-      const presetsDir = path.join(roomDir, 'MQL5', 'Presets');
-
       fs.mkdirSync(configDir, { recursive: true });
       fs.mkdirSync(expertsDir, { recursive: true });
       fs.mkdirSync(presetsDir, { recursive: true });
 
-      // Copy terminal64.exe into the isolated room only when missing or size differs
-      const srcExe = path.join(mt5SourceDir, 'terminal64.exe');
-      const destExe = path.join(roomDir, 'terminal64.exe');
+      // Copy newest terminal64.exe into the isolated room only when missing or older than source
+      const srcExe = findBestTerminalExe(mt5SourceDir, roomsRoot);
       const srcStat = fs.statSync(srcExe);
+      const destStat = fs.existsSync(destExe) ? fs.statSync(destExe) : null;
       const needsCopy =
-        !fs.existsSync(destExe) || fs.statSync(destExe).size !== srcStat.size;
+        path.resolve(srcExe) !== path.resolve(destExe) &&
+        (!destStat || (destStat.size !== srcStat.size && destStat.mtimeMs < srcStat.mtimeMs));
       if (needsCopy) {
         fs.copyFileSync(srcExe, destExe);
       }
@@ -442,13 +545,14 @@ export function createWindowsLocalDriver(options = {}) {
 
       const signalServerUrl = (spec.signalServerUrl || defaultSignalUrl).trim();
       const startIniPath = path.join(roomDir, 'mt5-start.ini');
+      const startupSymbol = resolveStartupSymbol(spec, existing, startIniPath);
 
       writeUtf16LeFile(path.join(configDir, 'common.ini'), buildCommonIni(signalServerUrl));
       writeUtf16LeFile(
         path.join(presetsDir, 'alphasync.set'),
         buildPresetSet(spec, signalServerUrl, allowDemoMt5)
       );
-      writeUtf16LeFile(startIniPath, buildStartIni(spec, eaName, signalServerUrl));
+      writeUtf16LeFile(startIniPath, buildStartIni({ ...spec, startupSymbol }, eaName, signalServerUrl));
 
       const child = spawnFn(destExe, ['/portable', `/config:${startIniPath}`], {
         cwd: roomDir,
@@ -465,16 +569,38 @@ export function createWindowsLocalDriver(options = {}) {
         containerId,
         name: roomName,
         roomDir,
+        destExe,
+        startupSymbol,
         pid: child?.pid || 0,
         child,
+        stopping: false,
+        exitTimers: [],
         status: 'RUNNING',
         createdAt: new Date().toISOString(),
+      };
+
+      const scheduleLiveUpdateCheck = (delayMs) => {
+        const timer = setTimeout(async () => {
+          const liveCur = rooms.get(accountKey);
+          if (!liveCur || liveCur.child !== child || liveCur.stopping) return;
+          const respawnedPid = await findRunningRoomPid(destExe, skipCompile);
+          if (respawnedPid > 0) {
+            liveCur.pid = respawnedPid;
+            liveCur.status = 'RUNNING';
+          }
+        }, delayMs);
+        timer.unref?.();
+        record.exitTimers.push(timer);
       };
 
       child?.on?.('exit', () => {
         const cur = rooms.get(accountKey);
         if (cur && cur.child === child) {
           cur.status = 'STOPPED';
+          if (!cur.stopping && !skipCompile && process.platform === 'win32') {
+            scheduleLiveUpdateCheck(4000);
+            scheduleLiveUpdateCheck(12000);
+          }
         }
       });
       child?.on?.('error', () => {
@@ -507,9 +633,12 @@ export function createWindowsLocalDriver(options = {}) {
       if (!record) {
         return { ok: true, removed: false };
       }
+      record.stopping = true;
+      for (const t of record.exitTimers || []) clearTimeout(t);
       if (record.child) {
         await stopChildProcess(record.child);
       }
+      await stopRoomProcessByExePath(record.destExe, skipCompile);
       scrubStartIni(record.roomDir);
       rooms.delete(key);
       return { ok: true, removed: true };
@@ -518,9 +647,12 @@ export function createWindowsLocalDriver(options = {}) {
     async close() {
       const all = Array.from(rooms.values());
       for (const r of all) {
+        r.stopping = true;
+        for (const t of r.exitTimers || []) clearTimeout(t);
         if (r.child) {
           await stopChildProcess(r.child);
         }
+        await stopRoomProcessByExePath(r.destExe, skipCompile);
         scrubStartIni(r.roomDir);
       }
       rooms.clear();

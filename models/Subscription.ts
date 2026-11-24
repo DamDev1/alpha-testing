@@ -9,6 +9,7 @@ export interface ISubscription extends Document {
   traderUserId?: mongoose.Types.ObjectId;
   mt5Server: string;
   mt5Login: string;
+  defaultSymbol?: string;
   initialBalance?: number;
   currentBalance?: number;
   currentEquity?: number;
@@ -28,6 +29,9 @@ export interface ISubscription extends Document {
   cycleNetProfit?: number;
   refundedAt?: Date;
   refundReason?: string;
+  cancelledAt?: Date;
+  disconnectPositionPolicy?: 'CLOSE_ALL' | 'KEEP_OPEN';
+  closedOnDisconnectCount?: number;
   startDate: Date;
   expiryDate: Date;
   flutterwaveRef: string;
@@ -77,6 +81,10 @@ const SubscriptionSchema = new Schema<ISubscription>(
     mt5Login: {
       type: String,
       required: true,
+    },
+    defaultSymbol: {
+      type: String,
+      trim: true,
     },
     initialBalance: {
       type: Number,
@@ -155,6 +163,17 @@ const SubscriptionSchema = new Schema<ISubscription>(
     },
     refundReason: {
       type: String,
+    },
+    cancelledAt: {
+      type: Date,
+    },
+    disconnectPositionPolicy: {
+      type: String,
+      enum: ['CLOSE_ALL', 'KEEP_OPEN'],
+    },
+    closedOnDisconnectCount: {
+      type: Number,
+      default: 0,
     },
     startDate: {
       type: Date,

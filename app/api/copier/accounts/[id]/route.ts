@@ -352,6 +352,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       account.balance = liveBrokerData.balance || 0;
       account.equity = liveBrokerData.equity || 0;
       verifiedDefaultSymbol = liveBrokerData.defaultSymbol;
+      if (verifiedDefaultSymbol) {
+        account.defaultSymbol = verifiedDefaultSymbol;
+      }
 
       // Keep active subscriptions linked to this MT5 account synced with updated credentials
       await Subscription.updateMany(
@@ -367,6 +370,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           $set: {
             mt5Server: account.server,
             mt5Login: account.login,
+            ...(verifiedDefaultSymbol ? { defaultSymbol: verifiedDefaultSymbol } : {}),
             encryptedPassword: enc.encrypted,
             iv: enc.iv,
             tag: enc.tag,
@@ -420,7 +424,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
             mt5MasterPassword: String(mt5MasterPassword).trim(),
             syncKey,
             accountKey,
-            startupSymbol: verifiedDefaultSymbol,
+            startupSymbol: verifiedDefaultSymbol || account.defaultSymbol,
           }).catch(() => null);
           if (prov && !prov.skipped) {
             account.fleetNodeId = prov.nodeId;

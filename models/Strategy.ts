@@ -10,6 +10,7 @@ export interface IStrategy extends Document {
   description: string;
   mt5Server: string;
   mt5Login: string;
+  defaultSymbol?: string;
   fleetSyncKey?: string;
   fleetNodeId?: string;
   fleetContainerId?: string;
@@ -118,6 +119,10 @@ const StrategySchema = new Schema<IStrategy>(
     mt5Login: {
       type: String,
       required: true,
+      trim: true,
+    },
+    defaultSymbol: {
+      type: String,
       trim: true,
     },
     fleetSyncKey: {

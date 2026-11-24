@@ -335,6 +335,9 @@ export async function POST(req: NextRequest) {
       if (subDoc) {
         subDoc.mt5Server = mt5Server.trim();
         subDoc.mt5Login = String(mt5Login).trim();
+        if (liveBrokerData.defaultSymbol) {
+          subDoc.defaultSymbol = liveBrokerData.defaultSymbol;
+        }
         subDoc.encryptedPassword = enc.encrypted;
         subDoc.iv = enc.iv;
         subDoc.tag = enc.tag;
@@ -350,6 +353,7 @@ export async function POST(req: NextRequest) {
       accountName: accountName?.trim() || `Account #${mt5Login}`,
       server: mt5Server.trim(),
       login: String(mt5Login).trim(),
+      defaultSymbol: liveBrokerData.defaultSymbol,
       encryptedPassword: enc.encrypted,
       iv: enc.iv,
       tag: enc.tag,

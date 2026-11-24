@@ -1030,6 +1030,123 @@ void ProcessSignalObject(const string sigJson)
 }
 
 //+------------------------------------------------------------------+
+bool TicketListContains(const ulong &list[], const ulong t)
+{
+   for(int i = 0; i < ArraySize(list); i++)
+   {
+      if(list[i] == t) return true;
+   }
+   return false;
+}
+
+//+------------------------------------------------------------------+
+void TicketListAdd(ulong &list[], const ulong t)
+{
+   if(t == 0 || TicketListContains(list, t)) return;
+   int n = ArraySize(list);
+   ArrayResize(list, n + 1);
+   list[n] = t;
+}
+
+//+------------------------------------------------------------------+
+// Closes every AlphaSync-owned position copied from one strategy (subscription disconnect).
+// Safety: manual (non-AlphaSync) positions are NEVER touched, even if their ticket is supplied.
+void CloseStrategyPositions(const string strategyId, const string subscriptionId, const string ticketsCsv,
+                            string &closedArr, string &failedArr, bool &firstClosed, bool &firstFailed)
+{
+   ulong targets[];
+   ArrayResize(targets, 0);
+
+   // 1. Tickets supplied by the platform (from TradeLog records)
+   if(StringLen(ticketsCsv) > 0)
+   {
+      string parts[];
+      int cnt = StringSplit(ticketsCsv, ',', parts);
+      for(int i = 0; i < cnt; i++)
+      {
+         string p = parts[i];
+         StringTrimLeft(p);
+         StringTrimRight(p);
+         ulong t = (ulong)StringToInteger(p);
+         TicketListAdd(targets, t);
+      }
+   }
+
+   // 2. Tickets tracked in-memory for this strategy
+   if(StringLen(strategyId) > 0)
+   {
+      for(int m = 0; m < ArraySize(g_ticketMap); m++)
+      {
+         if(g_ticketMap[m].strategyId == strategyId)
+            TicketListAdd(targets, g_ticketMap[m].copierTicket);
+      }
+   }
+
+   for(int k = 0; k < ArraySize(targets); k++)
+   {
+      ulong t = targets[k];
+      if(!PositionSelectByTicket(t))
+         continue; // already closed (SL/TP hit or manual close) - nothing to do
+
+      ulong  magic = (ulong)PositionGetInteger(POSITION_MAGIC);
+      string cmt   = PositionGetString(POSITION_COMMENT);
+      bool isAlpha = (magic == InpMagicBase) || (StringFind(cmt, "ASYNC_") == 0);
+      string sym   = PositionGetString(POSITION_SYMBOL);
+      if(!isAlpha)
+      {
+         if(!firstFailed) failedArr += ",";
+         firstFailed = false;
+         failedArr += StringFormat("{\"ticket\":%I64u,\"symbol\":\"%s\",\"error\":\"Not an AlphaSync position; left untouched\"}",
+                                   t, JsonEscape(sym));
+         continue;
+      }
+
+      double pnl   = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+      double cp    = PositionGetDouble(POSITION_PRICE_CURRENT);
+      double lots  = PositionGetDouble(POSITION_VOLUME);
+      double op    = PositionGetDouble(POSITION_PRICE_OPEN);
+      string ptype = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_SELL) ? "SELL" : "BUY";
+      ulong masterT = (StringFind(cmt, "ASYNC_") == 0) ? (ulong)StringToInteger(StringSubstr(cmt, 6)) : 0;
+
+      double closeP = 0.0;
+      uint retcode  = 0;
+      if(ClosePositionByTicket(t, closeP, retcode))
+      {
+         if(closeP <= 0.0) closeP = cp;
+         if(!firstClosed) closedArr += ",";
+         firstClosed = false;
+         closedArr += StringFormat("{\"ticket\":%I64u,\"symbol\":\"%s\",\"closePrice\":%.8f,\"profit\":%.2f}",
+                                   t, JsonEscape(sym), closeP, pnl);
+
+         // Persist realized P&L against the subscription before the command result is reported
+         ReportTradeEvent("CLOSED", strategyId, subscriptionId, masterT, t, sym, ptype, lots, op, closeP, 0.0, 0.0, pnl);
+
+         for(int r = ArraySize(g_ticketMap) - 1; r >= 0; r--)
+         {
+            if(g_ticketMap[r].copierTicket == t) RemoveTicketMapByIndex(r);
+         }
+      }
+      else
+      {
+         if(!firstFailed) failedArr += ",";
+         firstFailed = false;
+         failedArr += StringFormat("{\"ticket\":%I64u,\"symbol\":\"%s\",\"error\":\"retcode=%u\"}",
+                                   t, JsonEscape(sym), retcode);
+      }
+   }
+
+   // Detach any remaining in-memory mappings for this strategy so late master signals are ignored
+   if(StringLen(strategyId) > 0)
+   {
+      for(int d = ArraySize(g_ticketMap) - 1; d >= 0; d--)
+      {
+         if(g_ticketMap[d].strategyId == strategyId && !PositionSelectByTicket(g_ticketMap[d].copierTicket))
+            RemoveTicketMapByIndex(d);
+      }
+   }
+}
+
+//+------------------------------------------------------------------+
 void ProcessCommandObject(const string cmdJson)
 {
    string commandId = JsonGetString(cmdJson, "commandId", "");
@@ -1042,7 +1159,14 @@ void ProcessCommandObject(const string cmdJson)
    bool firstClosed = true;
    bool firstFailed = true;
 
-   if(action == "CLOSE_TICKET" && ticket > 0)
+   if(action == "CLOSE_STRATEGY")
+   {
+      CloseStrategyPositions(JsonGetString(cmdJson, "strategyId", ""),
+                             JsonGetString(cmdJson, "subscriptionId", ""),
+                             JsonGetString(cmdJson, "ticketsCsv", ""),
+                             closedArr, failedArr, firstClosed, firstFailed);
+   }
+   else if(action == "CLOSE_TICKET" && ticket > 0)
    {
       if(PositionSelectByTicket(ticket))
       {

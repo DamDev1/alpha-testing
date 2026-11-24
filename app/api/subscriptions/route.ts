@@ -257,6 +257,19 @@ export async function POST(req: NextRequest) {
     const copierConnectedBalance = liveBrokerData.balance || 0;
     const copierConnectedEquity = liveBrokerData.equity || copierConnectedBalance;
     const fleetAccountKey = buildFleetAccountKey('COPIER', String(mt5Login), String(mt5Server));
+    const resolvedDefaultSymbol =
+      liveBrokerData.defaultSymbol || existingAccount?.defaultSymbol;
+
+    const rawEmergencyStop =
+      emergencyStopEquity !== undefined && emergencyStopEquity !== null && emergencyStopEquity !== ''
+        ? Number(emergencyStopEquity)
+        : undefined;
+    const clampedEmergencyStop =
+      rawEmergencyStop !== undefined && Number.isFinite(rawEmergencyStop) && rawEmergencyStop > 0
+        ? copierConnectedEquity > 0 && rawEmergencyStop >= copierConnectedEquity
+          ? Number((copierConnectedEquity * 0.5).toFixed(2))
+          : rawEmergencyStop
+        : undefined;
 
     let subscription;
     try {
@@ -269,6 +282,7 @@ export async function POST(req: NextRequest) {
         traderUserId: strategy.userId,
         mt5Server: mt5Server || strategy.mt5Server,
         mt5Login: mt5Login ? String(mt5Login) : 'Pending MT5 setup',
+        defaultSymbol: resolvedDefaultSymbol,
         fleetAccountKey,
         initialBalance: copierConnectedBalance,
         currentBalance: copierConnectedBalance,
@@ -276,7 +290,7 @@ export async function POST(req: NextRequest) {
         lotSize: lotSize ? Number(lotSize) : 0.05,
         lotSizingMode: lotSizingMode || 'PROPORTIONAL',
         lotMultiplier: lotMultiplier ? Number(lotMultiplier) : 1.0,
-        emergencyStopEquity: emergencyStopEquity ? Number(emergencyStopEquity) : undefined,
+        emergencyStopEquity: clampedEmergencyStop,
         maxOpenTrades: maxOpenTrades ? Number(maxOpenTrades) : 3,
         encryptedPassword: encryptedCreds.encrypted,
         iv: encryptedCreds.iv,
@@ -389,6 +403,9 @@ export async function POST(req: NextRequest) {
       existingAccount.encryptedPassword = encryptedCreds.encrypted;
       existingAccount.iv = encryptedCreds.iv;
       existingAccount.tag = encryptedCreds.tag;
+      if (resolvedDefaultSymbol) {
+        existingAccount.defaultSymbol = resolvedDefaultSymbol;
+      }
       existingAccount.connectedStrategyId = strategy._id;
       existingAccount.connectedStrategyTitle = strategy.strategyTitle;
       existingAccount.connectedTraderName = strategy.traderName;
@@ -404,6 +421,7 @@ export async function POST(req: NextRequest) {
         accountName: `Account #${mt5Login}`,
         server: mt5Server.trim(),
         login: String(mt5Login).trim(),
+        defaultSymbol: resolvedDefaultSymbol,
         encryptedPassword: encryptedCreds.encrypted,
         iv: encryptedCreds.iv,
         tag: encryptedCreds.tag,
@@ -437,7 +455,7 @@ export async function POST(req: NextRequest) {
         mt5MasterPassword: String(mt5MasterPassword),
         syncKey: fleetSyncKey,
         accountKey: fleetAccountKey,
-        startupSymbol: liveBrokerData.defaultSymbol,
+        startupSymbol: resolvedDefaultSymbol,
       }).catch(() => null);
       if (prov && !prov.skipped) {
         const nextStatus = prov.ok ? prov.status || 'RUNNING' : 'ERROR';

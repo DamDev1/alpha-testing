@@ -434,9 +434,21 @@ export async function createSignalServer(config = {}) {
         const copierUserId = String(body.copierUserId || '').trim();
         const action = String(body.action || '').toUpperCase().trim();
 
-        if (!accountKey || !['CLOSE_TICKET', 'CLOSE_ALL'].includes(action)) {
+        if (!accountKey || !['CLOSE_TICKET', 'CLOSE_ALL', 'CLOSE_STRATEGY'].includes(action)) {
           return sendJson(res, 400, {
-            error: 'accountKey and valid action (CLOSE_TICKET|CLOSE_ALL) are required.',
+            error: 'accountKey and valid action (CLOSE_TICKET|CLOSE_ALL|CLOSE_STRATEGY) are required.',
+          });
+        }
+
+        const strategyId = String(body.strategyId || '').trim();
+        const subscriptionId = String(body.subscriptionId || '').trim();
+        const tickets = Array.isArray(body.tickets)
+          ? body.tickets.map((t) => Math.trunc(Number(t))).filter((t) => Number.isFinite(t) && t > 0)
+          : [];
+
+        if (action === 'CLOSE_STRATEGY' && !strategyId && tickets.length === 0) {
+          return sendJson(res, 400, {
+            error: 'CLOSE_STRATEGY requires a strategyId or at least one ticket.',
           });
         }
 
@@ -446,6 +458,9 @@ export async function createSignalServer(config = {}) {
           copierUserId,
           action,
           ...(body.ticket !== undefined ? { ticket: Number(body.ticket) } : {}),
+          ...(action === 'CLOSE_STRATEGY'
+            ? { strategyId, subscriptionId, ticketsCsv: tickets.join(',') }
+            : {}),
           createdAt: new Date().toISOString(),
         });
 

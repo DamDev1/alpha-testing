@@ -63,8 +63,14 @@ export interface DispatchCopierCommandParams {
   copierUserId: string;
   mt5Login: string;
   mt5Server: string;
-  action: 'CLOSE_TICKET' | 'CLOSE_ALL';
+  action: 'CLOSE_TICKET' | 'CLOSE_ALL' | 'CLOSE_STRATEGY';
   ticket?: number;
+  /** CLOSE_STRATEGY: strategy whose copied positions should be closed. */
+  strategyId?: string;
+  /** CLOSE_STRATEGY: subscription used to attribute realized P&L. */
+  subscriptionId?: string;
+  /** CLOSE_STRATEGY: known copier tickets (from TradeLog) to close. */
+  tickets?: number[];
   waitMs?: number;
 }
 
@@ -447,6 +453,11 @@ export async function dispatchCopierCommand(
         server: String(params.mt5Server).trim(),
         action: params.action,
         ...(params.ticket !== undefined ? { ticket: Number(params.ticket) } : {}),
+        ...(params.strategyId ? { strategyId: params.strategyId } : {}),
+        ...(params.subscriptionId ? { subscriptionId: params.subscriptionId } : {}),
+        ...(params.tickets && params.tickets.length > 0
+          ? { tickets: params.tickets.map((t) => Number(t)) }
+          : {}),
         waitMs,
       }),
     },
@@ -538,6 +549,8 @@ interface ProvisionableMasterDoc {
   userId?: unknown;
   mt5Login: string;
   mt5Server: string;
+  defaultSymbol?: string;
+  ownershipChallenge?: { symbol?: string };
   fleetSyncKey?: string;
   encryptedInvestorPassword?: string;
   iv?: string;
@@ -549,6 +562,7 @@ interface ProvisionableCopierEntry {
   copierUserId: string;
   login: string;
   server: string;
+  defaultSymbol?: string;
   fleetSyncKey?: string;
   encryptedPassword: string;
   iv: string;
@@ -581,6 +595,7 @@ async function provisionMasterDocIfNeeded(
       mt5InvestorPassword: plainPw,
       syncKey,
       traderUserId: doc.userId ? String(doc.userId) : undefined,
+      startupSymbol: doc.defaultSymbol || doc.ownershipChallenge?.symbol,
     });
 
     if (prov.ok && !prov.skipped) {
@@ -634,6 +649,7 @@ async function provisionCopierEntryIfNeeded(
       mt5MasterPassword: plainPw,
       syncKey,
       accountKey,
+      startupSymbol: entry.defaultSymbol,
     });
 
     if (prov.ok && !prov.skipped) {
@@ -701,14 +717,14 @@ export async function bootstrapActiveFleetRooms(): Promise<FleetBootstrapSummary
       iv: { $exists: true, $ne: '' },
       tag: { $exists: true, $ne: '' },
     })
-      .select('userId mt5Login mt5Server fleetSyncKey encryptedInvestorPassword iv tag')
+      .select('userId mt5Login mt5Server defaultSymbol ownershipChallenge fleetSyncKey encryptedInvestorPassword iv tag')
       .lean(),
     CopierAccount.find({
       encryptedPassword: { $exists: true, $ne: '' },
       iv: { $exists: true, $ne: '' },
       tag: { $exists: true, $ne: '' },
     })
-      .select('userId login server fleetSyncKey encryptedPassword iv tag')
+      .select('userId login server defaultSymbol fleetSyncKey encryptedPassword iv tag')
       .lean(),
     Subscription.find({
       status: 'ACTIVE',
@@ -717,7 +733,7 @@ export async function bootstrapActiveFleetRooms(): Promise<FleetBootstrapSummary
       iv: { $exists: true, $ne: '' },
       tag: { $exists: true, $ne: '' },
     })
-      .select('copierUserId mt5Login mt5Server encryptedPassword iv tag')
+      .select('copierUserId mt5Login mt5Server defaultSymbol encryptedPassword iv tag')
       .lean(),
   ]);
 
@@ -737,6 +753,7 @@ export async function bootstrapActiveFleetRooms(): Promise<FleetBootstrapSummary
       copierUserId: String(acc.userId),
       login: acc.login,
       server: acc.server,
+      defaultSymbol: acc.defaultSymbol,
       fleetSyncKey: acc.fleetSyncKey,
       encryptedPassword: acc.encryptedPassword,
       iv: acc.iv,
@@ -746,15 +763,19 @@ export async function bootstrapActiveFleetRooms(): Promise<FleetBootstrapSummary
   for (const sub of activeSubDocs) {
     if (!sub.encryptedPassword || !sub.iv || !sub.tag || !sub.mt5Login || !sub.mt5Server) continue;
     const key = buildFleetAccountKey('COPIER', sub.mt5Login, sub.mt5Server);
-    if (!uniqueCopiers.has(key)) {
+    const existing = uniqueCopiers.get(key);
+    if (!existing) {
       uniqueCopiers.set(key, {
         copierUserId: String(sub.copierUserId),
         login: sub.mt5Login,
         server: sub.mt5Server,
+        defaultSymbol: sub.defaultSymbol,
         encryptedPassword: sub.encryptedPassword,
         iv: sub.iv,
         tag: sub.tag,
       });
+    } else if (!existing.defaultSymbol && sub.defaultSymbol) {
+      existing.defaultSymbol = sub.defaultSymbol;
     }
   }
 
@@ -802,7 +823,7 @@ export async function ensureUserFleetRoomsRunning(
         iv: { $exists: true, $ne: '' },
         tag: { $exists: true, $ne: '' },
       })
-        .select('userId mt5Login mt5Server fleetSyncKey encryptedInvestorPassword iv tag')
+        .select('userId mt5Login mt5Server defaultSymbol ownershipChallenge fleetSyncKey encryptedInvestorPassword iv tag')
         .lean();
 
       for (const s of strategies) {
@@ -818,7 +839,7 @@ export async function ensureUserFleetRoomsRunning(
         iv: { $exists: true, $ne: '' },
         tag: { $exists: true, $ne: '' },
       })
-        .select('userId login server fleetSyncKey encryptedPassword iv tag')
+        .select('userId login server defaultSymbol fleetSyncKey encryptedPassword iv tag')
         .lean(),
       Subscription.find({
         copierUserId: userId,
@@ -828,7 +849,7 @@ export async function ensureUserFleetRoomsRunning(
         iv: { $exists: true, $ne: '' },
         tag: { $exists: true, $ne: '' },
       })
-        .select('copierUserId mt5Login mt5Server encryptedPassword iv tag')
+        .select('copierUserId mt5Login mt5Server defaultSymbol encryptedPassword iv tag')
         .lean(),
     ]);
 
@@ -841,6 +862,7 @@ export async function ensureUserFleetRoomsRunning(
         copierUserId: userId,
         login: acc.login,
         server: acc.server,
+        defaultSymbol: acc.defaultSymbol,
         fleetSyncKey: acc.fleetSyncKey,
         encryptedPassword: acc.encryptedPassword,
         iv: acc.iv,
@@ -850,15 +872,19 @@ export async function ensureUserFleetRoomsRunning(
     for (const sub of activeSubs) {
       if (!sub.encryptedPassword || !sub.iv || !sub.tag) continue;
       const k = buildFleetAccountKey('COPIER', sub.mt5Login, sub.mt5Server);
-      if (!uniqueEntries.has(k)) {
+      const existing = uniqueEntries.get(k);
+      if (!existing) {
         uniqueEntries.set(k, {
           copierUserId: userId,
           login: sub.mt5Login,
           server: sub.mt5Server,
+          defaultSymbol: sub.defaultSymbol,
           encryptedPassword: sub.encryptedPassword,
           iv: sub.iv,
           tag: sub.tag,
         });
+      } else if (!existing.defaultSymbol && sub.defaultSymbol) {
+        existing.defaultSymbol = sub.defaultSymbol;
       }
     }
 

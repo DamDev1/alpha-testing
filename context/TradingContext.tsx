@@ -19,6 +19,11 @@ import {
   useOpenPositions,
 } from '@/lib/queries';
 
+export interface CancelSubscriptionOptions {
+  /** true: close all copied positions at market; false: leave them open for manual management. */
+  closeOpenPositions: boolean;
+}
+
 interface TradingContextType {
   strategies: TraderStrategy[];
   subscriptions: Subscription[];
@@ -106,7 +111,10 @@ interface TradingContextType {
   clearAllNotifications: () => void;
 
   // Subscription Management & Real MT5 Order Closing
-  cancelSubscription: (subscriptionId: string) => Promise<void>;
+  cancelSubscription: (
+    subscriptionId: string,
+    options?: CancelSubscriptionOptions
+  ) => Promise<void>;
   closePosition: (positionId: string) => Promise<void>;
   panicLiquidateAll: () => Promise<void>;
 
@@ -751,7 +759,10 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const cancelSubscription = async (subscriptionId: string) => {
+  const cancelSubscription = async (
+    subscriptionId: string,
+    options: CancelSubscriptionOptions = { closeOpenPositions: false }
+  ) => {
     const targetSub = subscriptions.find((s) => s.id === subscriptionId);
     if (!targetSub) {
       setAlert({
@@ -765,7 +776,10 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'CANCELLED' }),
+        body: JSON.stringify({
+          status: 'CANCELLED',
+          closeOpenPositions: options.closeOpenPositions,
+        }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -783,6 +797,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.list() });
       queryClient.invalidateQueries({ queryKey: queryKeys.strategies.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trades.positions() });
 
       setAlert({
         type: 'warning',

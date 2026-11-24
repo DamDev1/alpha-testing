@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTrading } from '@/context/TradingContext';
-import { Subscription, LotSizingMode } from '@/types';
+import { Subscription, LotSizingMode, OpenTradePosition } from '@/types';
 import { Button, Card, Badge, Modal, ModalFooter, Input } from '@/components/ui';
 import {
   DollarSign,
@@ -13,6 +13,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Sliders,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface MySubscriptionsProps {
@@ -20,8 +21,44 @@ interface MySubscriptionsProps {
 }
 
 export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProps) {
-  const { subscriptions, cancelSubscription, updateSubscriptionRiskSettings } = useTrading();
+  const { subscriptions, openPositions, cancelSubscription, updateSubscriptionRiskSettings } =
+    useTrading();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  // Disconnect confirmation state
+  const [disconnectSub, setDisconnectSub] = useState<Subscription | null>(null);
+  const [closePositionsOnDisconnect, setClosePositionsOnDisconnect] = useState<boolean>(true);
+
+  const disconnectPositions: OpenTradePosition[] = disconnectSub
+    ? openPositions.filter(
+        (p) =>
+          p.subscriptionId === disconnectSub.id ||
+          (!p.subscriptionId &&
+            p.strategyId === disconnectSub.strategyId &&
+            (!p.copierLogin || p.copierLogin === disconnectSub.mt5Login))
+      )
+    : [];
+  const disconnectFloating = disconnectPositions.reduce(
+    (sum, p) => sum + Number(p.floatingProfit || 0),
+    0
+  );
+
+  const openDisconnectModal = (sub: Subscription) => {
+    setClosePositionsOnDisconnect(true);
+    setDisconnectSub(sub);
+  };
+
+  const handleConfirmDisconnect = async () => {
+    if (!disconnectSub) return;
+    const target = disconnectSub;
+    setCancellingId(target.id);
+    try {
+      await cancelSubscription(target.id, { closeOpenPositions: closePositionsOnDisconnect });
+      setDisconnectSub(null);
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
   const pastSubs = subscriptions.filter((s) => s.status !== 'ACTIVE');
@@ -197,17 +234,10 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
                       <button
                         type="button"
                         disabled={cancellingId === sub.id}
-                        onClick={async () => {
-                          setCancellingId(sub.id);
-                          try {
-                            await cancelSubscription(sub.id);
-                          } finally {
-                            setCancellingId(null);
-                          }
-                        }}
+                        onClick={() => openDisconnectModal(sub)}
                         className="px-3 py-1.5 rounded-lg surface-elevated text-theme-muted hover:text-loss text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {cancellingId === sub.id ? 'Cancelling...' : 'Cancel'}
+                        {cancellingId === sub.id ? 'Disconnecting...' : 'Disconnect'}
                       </button>
                     </div>
                   </div>
@@ -394,6 +424,121 @@ export default function MySubscriptions({ onBrowseTraders }: MySubscriptionsProp
             onClick={handleSaveRiskSettings}
           >
             Save Settings
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      {/* ── DISCONNECT CONFIRMATION MODAL ── */}
+      <Modal
+        isOpen={!!disconnectSub}
+        onClose={() => {
+          if (!cancellingId) setDisconnectSub(null);
+        }}
+        title={disconnectSub ? `Disconnect from "${disconnectSub.strategyTitle}"?` : 'Disconnect'}
+        description="New trades from this trader will stop copying immediately."
+      >
+        <div className="space-y-4 py-2 text-xs">
+          {/* Open positions summary */}
+          <div className="surface-elevated rounded-xl p-3 border border-theme-subtle">
+            {disconnectPositions.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-semibold text-theme-primary">
+                    {disconnectPositions.length} open position(s) copied from this strategy
+                  </span>
+                  <span
+                    className={`font-bold font-mono-nums ${
+                      disconnectFloating >= 0 ? 'text-profit' : 'text-loss'
+                    }`}
+                  >
+                    {disconnectFloating >= 0 ? '+' : '-'}${Math.abs(disconnectFloating).toFixed(2)}
+                  </span>
+                </div>
+                <ul className="space-y-1 max-h-40 overflow-y-auto">
+                  {disconnectPositions.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between font-mono-nums">
+                      <span className="text-theme-muted">
+                        {p.symbol} {p.type} {p.lots} lot
+                      </span>
+                      <span className={p.floatingProfit >= 0 ? 'text-profit' : 'text-loss'}>
+                        {p.floatingProfit >= 0 ? '+' : '-'}${Math.abs(p.floatingProfit).toFixed(2)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <span className="text-theme-muted">
+                No open positions detected for this strategy right now. Any copied position found on
+                your MT5 account at disconnect time will still follow your choice below.
+              </span>
+            )}
+          </div>
+
+          {/* Position handling choice */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider block">
+              What should happen to open copied trades?
+            </span>
+            <button
+              type="button"
+              onClick={() => setClosePositionsOnDisconnect(true)}
+              className={`w-full p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                closePositionsOnDisconnect
+                  ? 'badge-profit border-profit'
+                  : 'surface-elevated border-theme-subtle'
+              }`}
+            >
+              <span className="block font-bold text-theme-primary">
+                Close all open positions at market price (Recommended)
+              </span>
+              <span className="text-[10px] text-theme-muted">
+                Safest option. Prevents trades being left without the trader&apos;s exits.
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosePositionsOnDisconnect(false)}
+              className={`w-full p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                !closePositionsOnDisconnect
+                  ? 'badge-profit border-profit'
+                  : 'surface-elevated border-theme-subtle'
+              }`}
+            >
+              <span className="block font-bold text-theme-primary">Keep positions open</span>
+              <span className="text-[10px] text-theme-muted">
+                The trader&apos;s SL/TP changes and closes will no longer apply. You must manage
+                these trades manually on MT5.
+              </span>
+            </button>
+          </div>
+
+          {/* Billing notice */}
+          <div className="rounded-xl p-3 border border-theme-subtle text-[11px] text-theme-muted flex gap-2">
+            <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+            <span>
+              Subscription fees are not pro-rated for voluntary cancellations. Your current
+              subscription period ends now and will not renew.
+            </span>
+          </div>
+        </div>
+
+        <ModalFooter>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!!cancellingId}
+            onClick={() => setDisconnectSub(null)}
+          >
+            Keep Copying
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            isLoading={!!disconnectSub && cancellingId === disconnectSub.id}
+            onClick={handleConfirmDisconnect}
+          >
+            Confirm &amp; Disconnect
           </Button>
         </ModalFooter>
       </Modal>

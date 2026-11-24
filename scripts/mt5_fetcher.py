@@ -3,6 +3,30 @@ import json
 from datetime import datetime, timedelta
 import MetaTrader5 as mt5
 
+def _pick_default_chart_symbol() -> str:
+    """Picks a real broker-supported chart symbol (preserving suffix like EURUSDm / EURUSD.raw)."""
+    try:
+        all_symbols = mt5.symbols_get() or []
+        full_mode = getattr(mt5, 'SYMBOL_TRADE_MODE_FULL', 4)
+        tradable = [s for s in all_symbols if getattr(s, 'trade_mode', full_mode) == full_mode]
+        pool = tradable if tradable else all_symbols
+        for prefix in ("EURUSD", "XAUUSD", "GBPUSD", "BTCUSD"):
+            for s in pool:
+                if s.name.upper() == prefix:
+                    return s.name
+            for s in pool:
+                if s.name.upper().startswith(prefix):
+                    return s.name
+        for s in pool:
+            if getattr(s, 'visible', False):
+                return s.name
+        if pool:
+            return pool[0].name
+    except Exception:
+        pass
+    return "EURUSD"
+
+
 def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Files/MetaTrader 5/terminal64.exe"):
     """
     Connects to an MT5 broker using investor/read-only credentials
@@ -114,6 +138,7 @@ def fetch_mt5_account_data(server, login, password, terminal_path="C:/Program Fi
             "freeMargin": round(float(account_info.margin_free), 2),
             "leverage": account_info.leverage,
             "drawdownPercent": dd_pct,
+            "defaultSymbol": _pick_default_chart_symbol(),
         }
 
         mt5.shutdown()

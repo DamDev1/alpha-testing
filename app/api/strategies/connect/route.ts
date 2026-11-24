@@ -316,6 +316,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const resolvedDefaultSymbol =
+      defaultSymbol || ownershipChallenge?.symbol || existingStrategy?.defaultSymbol;
+
     let savedStrategy;
     const traderUserDoc = user?.userId
       ? await User.findById(user.userId).select('payoutBank payoutAccount').lean()
@@ -340,6 +343,9 @@ export async function POST(req: NextRequest) {
       existingStrategy.description = description || '';
       existingStrategy.mt5Server = resolvedServer;
       existingStrategy.mt5Login = resolvedLogin;
+      if (resolvedDefaultSymbol) {
+        existingStrategy.defaultSymbol = resolvedDefaultSymbol;
+      }
       existingStrategy.monthlyPrice = price;
       existingStrategy.payoutBank = resolvedPayoutBank;
       existingStrategy.payoutAccount = resolvedPayoutAccount;
@@ -393,6 +399,7 @@ export async function POST(req: NextRequest) {
         description: description || '',
         mt5Server: resolvedServer,
         mt5Login: resolvedLogin,
+        defaultSymbol: resolvedDefaultSymbol,
         fleetSyncKey: generateFleetSyncKey(),
         monthlyPrice: price,
         payoutBank: resolvedPayoutBank,
@@ -431,7 +438,7 @@ export async function POST(req: NextRequest) {
           mt5InvestorPassword: plainPassword,
           syncKey: savedStrategy.fleetSyncKey,
           traderUserId: user?.userId,
-          startupSymbol: defaultSymbol,
+          startupSymbol: resolvedDefaultSymbol,
         }).catch(() => null);
         if (prov && !prov.skipped) {
           savedStrategy.fleetNodeId = prov.nodeId;

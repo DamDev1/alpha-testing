@@ -143,6 +143,7 @@ async function handleAdminAction(
               mt5InvestorPassword: plainInvestorPw,
               syncKey: strategy.fleetSyncKey,
               traderUserId: strategy.userId ? String(strategy.userId) : undefined,
+              startupSymbol: strategy.defaultSymbol || strategy.ownershipChallenge?.symbol,
             });
             if (!prov.skipped) {
               strategy.fleetNodeId = prov.nodeId;

@@ -5,6 +5,7 @@ export interface ICopierAccount extends Document {
   accountName?: string;
   server: string;
   login: string;
+  defaultSymbol?: string;
   encryptedPassword?: string;
   iv?: string;
   tag?: string;
@@ -41,6 +42,7 @@ const CopierAccountSchema = new Schema<ICopierAccount>(
     accountName: { type: String, trim: true },
     server: { type: String, required: true, trim: true },
     login: { type: String, required: true, trim: true },
+    defaultSymbol: { type: String, trim: true },
     encryptedPassword: { type: String },
     iv: { type: String },
     tag: { type: String },

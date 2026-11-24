@@ -211,6 +211,7 @@ export async function POST(req: NextRequest) {
           accountName: `Account #${mt5Login}`,
           server: mt5Server.trim(),
           login: String(mt5Login).trim(),
+          ...(liveBrokerData.defaultSymbol ? { defaultSymbol: liveBrokerData.defaultSymbol } : {}),
           encryptedPassword: enc.encrypted,
           iv: enc.iv,
           tag: enc.tag,
@@ -234,6 +235,7 @@ export async function POST(req: NextRequest) {
         $set: {
           mt5Server: mt5Server.trim(),
           mt5Login: String(mt5Login).trim(),
+          ...(liveBrokerData.defaultSymbol ? { defaultSymbol: liveBrokerData.defaultSymbol } : {}),
           encryptedPassword: enc.encrypted,
           iv: enc.iv,
           tag: enc.tag,
@@ -257,7 +259,7 @@ export async function POST(req: NextRequest) {
         mt5MasterPassword: String(mt5MasterPassword),
         syncKey: fleetSyncKey,
         accountKey: fleetAccountKey,
-        startupSymbol: liveBrokerData.defaultSymbol,
+        startupSymbol: liveBrokerData.defaultSymbol || upsertedAcc?.defaultSymbol,
       }).catch(() => null);
       if (prov && !prov.skipped && upsertedAcc) {
         await CopierAccount.findByIdAndUpdate(upsertedAcc._id, {
