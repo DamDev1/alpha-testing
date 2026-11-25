@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
-import ThemeToggle from '@/components/ui/ThemeToggle';
 import TraderSidebar from '@/components/trader/TraderSidebar';
 import CopierSidebar from '@/components/copier/CopierSidebar';
+import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
 import {
   ArrowLeftRight,
+  Bell,
   CandlestickChart,
   ChartNoAxesCombined,
   CircleDollarSign,
@@ -60,8 +61,9 @@ export default function DashboardSidebar({
   setCurrentTab,
 }: SidebarProps) {
   const { user, logout } = useAuth();
-  const { subscriptions, openPositions, strategies, walletBalance } = useTrading();
+  const { subscriptions, openPositions, strategies, walletBalance, notifications } = useTrading();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -79,6 +81,7 @@ export default function DashboardSidebar({
   const activeSubsCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
   const activeTradesCount = openPositions.length;
   const pendingVerificationCount = strategies.filter((s) => s.verifiedStatus === 'PENDING_REVIEW').length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const copierLinks: NavLinkItem[] = [
     { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
@@ -132,7 +135,19 @@ export default function DashboardSidebar({
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
-          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setIsNotificationOpen(true)}
+            aria-label="View notifications"
+            className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer"
+          >
+            <Bell aria-hidden="true" className="size-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-alpha-orange px-1 text-[10px] font-bold text-alpha-navy shadow-xs">
+                {unreadCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
@@ -168,17 +183,14 @@ export default function DashboardSidebar({
                 AlphaSync
               </span>
             </Link>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <ThemeToggle />
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close menu"
-                className="lg:hidden p-1.5 rounded-lg text-alpha-navy/70 hover:bg-alpha-border/50 hover:text-alpha-navy cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+              className="lg:hidden p-1.5 rounded-lg text-alpha-navy/70 hover:bg-alpha-border/50 hover:text-alpha-navy cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
           </div>
 
           <nav aria-label="Dashboard navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 p-3">
@@ -331,6 +343,11 @@ export default function DashboardSidebar({
           })}
         </div>
       </nav>
+
+      <NotificationDrawer
+        isOpen={isNotificationOpen}
+        onClose={() => setIsNotificationOpen(false)}
+      />
     </>
   );
 }

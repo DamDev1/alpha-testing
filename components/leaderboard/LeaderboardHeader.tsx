@@ -116,7 +116,7 @@ export function LeaderboardHeader({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-theme-primary">
-                  AlphaSync Performance Leaderboard
+                  Leaderboard
                 </h1>
                 <Badge variant="profit" size="xs">
                   {currentPeriodLabel}
@@ -151,9 +151,8 @@ export function LeaderboardHeader({
               Top Master ROI
             </span>
             <span
-              className={`text-base font-black block mt-0.5 ${
-                (summary?.bestTraderRoiPercent ?? 0) >= 0 ? 'text-profit' : 'text-loss'
-              }`}
+              className={`text-base font-black block mt-0.5 ${(summary?.bestTraderRoiPercent ?? 0) >= 0 ? 'text-profit' : 'text-loss'
+                }`}
             >
               {formatSignedPercent(summary?.bestTraderRoiPercent ?? 0)}
             </span>
@@ -163,9 +162,8 @@ export function LeaderboardHeader({
               Copier Profits
             </span>
             <span
-              className={`text-base font-black block mt-0.5 ${
-                (summary?.totalCopiedProfitUsd ?? 0) >= 0 ? 'text-profit' : 'text-loss'
-              }`}
+              className={`text-base font-black block mt-0.5 ${(summary?.totalCopiedProfitUsd ?? 0) >= 0 ? 'text-profit' : 'text-loss'
+                }`}
             >
               {formatSignedUsd(summary?.totalCopiedProfitUsd ?? 0)}
             </span>
@@ -199,9 +197,8 @@ export function LeaderboardHeader({
             <div className="text-right">
               <span className="text-[10px] uppercase font-bold text-theme-muted block">ROI</span>
               <span
-                className={`text-sm font-black ${
-                  currentUserRankedTrader.entry.roiPercent >= 0 ? 'text-profit' : 'text-loss'
-                }`}
+                className={`text-sm font-black ${currentUserRankedTrader.entry.roiPercent >= 0 ? 'text-profit' : 'text-loss'
+                  }`}
               >
                 {formatSignedPercent(currentUserRankedTrader.entry.roiPercent)}
               </span>
@@ -211,9 +208,8 @@ export function LeaderboardHeader({
                 Net Profit
               </span>
               <span
-                className={`text-sm font-black ${
-                  currentUserRankedTrader.entry.netProfitUsd >= 0 ? 'text-profit' : 'text-loss'
-                }`}
+                className={`text-sm font-black ${currentUserRankedTrader.entry.netProfitUsd >= 0 ? 'text-profit' : 'text-loss'
+                  }`}
               >
                 {formatSignedUsd(currentUserRankedTrader.entry.netProfitUsd)}
               </span>
@@ -222,7 +218,7 @@ export function LeaderboardHeader({
         </Card>
       )}
 
-      {!isLoading && activeTab === 'COPIERS' && currentUserRankedCopier && (
+      {/* {!isLoading && activeTab === 'COPIERS' && currentUserRankedCopier && (
         <Card
           padding="sm"
           className="border-cyan-500/40 bg-gradient-to-r from-[var(--cyan-tint)] to-transparent flex flex-wrap items-center justify-between gap-3"
@@ -250,9 +246,8 @@ export function LeaderboardHeader({
             <div className="text-right">
               <span className="text-[10px] uppercase font-bold text-theme-muted block">ROI</span>
               <span
-                className={`text-sm font-black ${
-                  currentUserRankedCopier.entry.roiPercent >= 0 ? 'text-profit' : 'text-loss'
-                }`}
+                className={`text-sm font-black ${currentUserRankedCopier.entry.roiPercent >= 0 ? 'text-profit' : 'text-loss'
+                  }`}
               >
                 {formatSignedPercent(currentUserRankedCopier.entry.roiPercent)}
               </span>
@@ -262,16 +257,15 @@ export function LeaderboardHeader({
                 Copied Profit
               </span>
               <span
-                className={`text-sm font-black ${
-                  currentUserRankedCopier.entry.netProfitUsd >= 0 ? 'text-profit' : 'text-loss'
-                }`}
+                className={`text-sm font-black ${currentUserRankedCopier.entry.netProfitUsd >= 0 ? 'text-profit' : 'text-loss'
+                  }`}
               >
                 {formatSignedUsd(currentUserRankedCopier.entry.netProfitUsd)}
               </span>
             </div>
           </div>
         </Card>
-      )}
+      )} */}
     </>
   );
 }

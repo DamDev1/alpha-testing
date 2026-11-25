@@ -148,16 +148,6 @@ export function LeaderboardControls({
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-base sm:text-xs text-theme-primary placeholder:text-theme-muted focus:outline-none focus:border-[var(--profit)] transition-colors"
           />
         </div>
-
-        {activeTab === 'COPIERS' && (
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-theme-muted bg-[var(--bg-elevated)] border border-theme-subtle rounded-xl px-3 py-2">
-            <EyeOff className="w-3.5 h-3.5 text-[var(--cyan)] shrink-0" />
-            <span>
-              Privacy Protected: Copy trader names are masked as{' '}
-              <strong className="text-theme-primary">S***l D. (#4821)</strong>
-            </span>
-          </div>
-        )}
       </div>
     </div>
   );

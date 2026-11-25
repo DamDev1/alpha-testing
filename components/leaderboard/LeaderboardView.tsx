@@ -238,7 +238,6 @@ export default function LeaderboardView() {
             </Card>
           ) : activeTab === 'TRADERS' ? (
             <MasterTradersTab
-              rankedTraders={rankedTraders}
               filteredTraders={filteredTraders}
               normalizedQuery={normalizedQuery}
               metric={metric}
@@ -247,7 +246,6 @@ export default function LeaderboardView() {
             />
           ) : (
             <CopyTradersTab
-              rankedCopiers={rankedCopiers}
               filteredCopiers={filteredCopiers}
               normalizedQuery={normalizedQuery}
               metric={metric}

@@ -17,6 +17,7 @@ import {
   Mail,
   DollarSign,
   AlertCircle,
+  Moon,
 } from 'lucide-react';
 
 function stripPlaceholder(val: string | undefined, isAccount: boolean): string {
@@ -121,7 +122,6 @@ export default function SettingsPage() {
             <span className="text-theme-muted text-xs shrink-0">/</span>
             <span className="text-xs font-bold text-theme-primary truncate">Settings</span>
           </div>
-          <ThemeToggle showLabel className="[&>span]:hidden sm:[&>span]:inline shrink-0" />
         </header>
 
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6">
@@ -219,6 +219,26 @@ export default function SettingsPage() {
                   </div>
                 </div>
               )}
+
+              {/* Appearance */}
+              <div className="pt-4 border-t border-theme-subtle space-y-4">
+                <h2 className="text-sm font-bold text-theme-primary flex items-center gap-2">
+                  <Moon className="w-4 h-4 text-profit" />
+                  <span>Appearance</span>
+                </h2>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 surface-elevated rounded-xl border border-theme-subtle">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-theme-primary block">
+                      Theme Mode
+                    </span>
+                    <span className="text-[11px] text-theme-muted">
+                      Switch between Light Mode and Dark Mode across the dashboard
+                    </span>
+                  </div>
+                  <ThemeToggle showLabel className="shrink-0" />
+                </div>
+              </div>
 
               {/* Notification Toggles */}
               <div className="pt-4 border-t border-theme-subtle space-y-4">

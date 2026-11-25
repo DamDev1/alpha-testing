@@ -50,7 +50,7 @@ export default function TraderPortal() {
               type="button"
               onClick={() => setIsNotificationOpen(true)}
               aria-label="View notifications"
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer shadow-xs"
+              className="relative hidden lg:flex size-9 shrink-0 items-center justify-center rounded-lg border border-alpha-border bg-alpha-white text-alpha-navy transition-colors hover:bg-alpha-border/40 cursor-pointer shadow-xs"
             >
               <Bell aria-hidden="true" className="size-4" />
               {unreadCount > 0 && (
