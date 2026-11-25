@@ -228,7 +228,7 @@ export default function CopierOverview({}: CopierOverviewProps) {
                 Welcome back, {user?.name?.split(' ')[0] || 'Trader'}.
               </h1>
               <p className="text-xs sm:text-sm leading-relaxed text-slate-500">
-                Your capital stays securely in your broker MT5 terminal. Connect your MT5 account, fund your subscription wallet, and mirror audited strategies with 30-Day Win-Guarantee protection.
+                Connect your MT5 account and copy verified traders automatically.
               </p>
             </div>
 

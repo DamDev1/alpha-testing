@@ -297,3 +297,65 @@ export interface PopulatedStrategySummary {
   monthlyPrice?: number;
 }
 
+export type LeaderboardPeriod = 'ALL_TIME' | '30D' | '7D';
+
+export type LeaderboardMetric = 'ROI' | 'PROFIT';
+
+export type LeaderboardTab = 'TRADERS' | 'COPIERS';
+
+export interface TraderLeaderboardEntry {
+  strategyId: string;
+  userId: string;
+  traderName: string;
+  strategyTitle: string;
+  isFeatured: boolean;
+  isVerified: boolean;
+  isCurrentUser: boolean;
+  roiPercent: number;
+  netProfitUsd: number;
+  winRatePercent: number;
+  maxDrawdownPercent: number;
+  totalTrades: number;
+  activeCopiers: number;
+  monthlyPrice: number;
+  joinedAt: string;
+}
+
+export interface CopierLeaderboardTopStrategy {
+  strategyId: string;
+  strategyTitle: string;
+  traderName: string;
+  traderUserId?: string;
+  profitUsd: number;
+}
+
+export interface CopierLeaderboardEntry {
+  copierUserId: string;
+  maskedName: string;
+  handleTag: string;
+  isCurrentUser: boolean;
+  roiPercent: number;
+  netProfitUsd: number;
+  winRatePercent: number;
+  totalCopiedTrades: number;
+  winningTrades: number;
+  activeStrategiesCount: number;
+  topStrategy?: CopierLeaderboardTopStrategy;
+  joinedAt: string;
+}
+
+export interface LeaderboardSummary {
+  totalVerifiedTraders: number;
+  totalActiveCopiers: number;
+  totalCopiedProfitUsd: number;
+  bestTraderRoiPercent: number;
+  bestCopierRoiPercent: number;
+}
+
+export interface LeaderboardResponse {
+  period: LeaderboardPeriod;
+  traders: TraderLeaderboardEntry[];
+  copiers: CopierLeaderboardEntry[];
+  summary: LeaderboardSummary;
+}
+

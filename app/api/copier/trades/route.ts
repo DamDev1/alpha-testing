@@ -6,6 +6,7 @@ import CopierAccount from '@/models/CopierAccount';
 import Subscription from '@/models/Subscription';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
+import { computeTradeProfit } from '@/lib/tradeMath';
 import { closeRealMT5Positions, MT5ClosedPosition } from '@/lib/mt5';
 import {
   dispatchCopierCommand,
@@ -159,38 +160,6 @@ export async function GET(req: NextRequest) {
         .populate('strategyId', 'traderName strategyTitle')
         .lean() as unknown as Promise<PopulatedTradeLog[]>,
     ]);
-
-    // Helper to accurately extract broker profit or compute safe fallback
-    const computeTradeProfit = (log: PopulatedTradeLog): number => {
-      if (log.profit !== undefined && log.profit !== null && !isNaN(Number(log.profit))) {
-        return Number(Number(log.profit).toFixed(2));
-      }
-      if (log.realizedProfit !== undefined && log.realizedProfit !== null && !isNaN(Number(log.realizedProfit))) {
-        return Number(Number(log.realizedProfit).toFixed(2));
-      }
-      const openP = Number(log.openPrice);
-      const closeP = Number(log.closePrice);
-      const lots = Number(log.lots) || 0;
-      // If openPrice or closePrice is 0 or invalid, NEVER subtract 0 from closePrice!
-      if (!openP || openP <= 0 || !closeP || closeP <= 0 || !lots || lots <= 0) {
-        return 0.0;
-      }
-      const dir = log.type === 'BUY' ? 1 : -1;
-      const sym = String(log.symbol || '').toUpperCase();
-      // Crypto (BTC, ETH, etc.): 1 lot = 1 coin
-      if (sym.includes('BTC') || sym.includes('ETH') || sym.includes('SOL') || sym.includes('USDT') || sym.includes('CRYPTO')) {
-        return Number(((closeP - openP) * dir * lots).toFixed(2));
-      }
-      // Standard Forex (EURUSD, GBPUSD, etc.): 1 lot = 100,000 units
-      if (sym.includes('EUR') || sym.includes('GBP') || sym.includes('AUD') || sym.includes('NZD') || sym.includes('USD') || sym.includes('JPY') || sym.includes('CAD') || sym.includes('CHF')) {
-        return Number(((closeP - openP) * dir * lots * 100000).toFixed(2));
-      }
-      // Gold / Metals (XAUUSD): 1 lot = 100 oz
-      if (sym.includes('XAU') || sym.includes('GOLD')) {
-        return Number(((closeP - openP) * dir * lots * 100).toFixed(2));
-      }
-      return Number(((closeP - openP) * dir * lots).toFixed(2));
-    };
 
     let history = closedLogs.map((log) => ({
       id: String(log._id),

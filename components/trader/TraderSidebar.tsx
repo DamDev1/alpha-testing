@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  Trophy,
   UserRound,
   UsersRound,
   X,
@@ -40,6 +41,7 @@ export default function TraderSidebar() {
     { label: 'Overview', href: '/dashboard', icon: Grid2X2 },
     { label: 'My Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
     { label: 'Subscribers', href: '/my-subscribers', icon: UsersRound, badge: activeSubscribersCount },
+    { label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
     { label: 'Earnings & Wallet', href: '/earnings', icon: CircleDollarSign },
     { label: 'Settings', href: '/settings', icon: Settings },
   ];

@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Trophy,
   UserRound,
   UsersRound,
   Wallet,
@@ -34,6 +35,7 @@ export type DashboardTab =
   | 'overview'
   | 'copier-mt5'
   | 'browse'
+  | 'leaderboard'
   | 'subscriptions'
   | 'wallet'
   | 'trades'
@@ -81,6 +83,7 @@ export default function DashboardSidebar({
   const copierLinks: NavLinkItem[] = [
     { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
+    { tab: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
     { tab: 'wallet', label: 'Wallet', href: '/wallet', icon: Wallet, badge: activeSubsCount },
     { tab: 'copier-mt5', label: 'MT5 Accounts', href: '/my-mt5-accounts', icon: Server },
     { tab: 'trades', label: 'Positions', href: '/live-trades', icon: CandlestickChart, badge: activeTradesCount },
@@ -92,6 +95,7 @@ export default function DashboardSidebar({
     { tab: 'overview', label: 'Overview', href: '/dashboard', icon: Grid2X2 },
     { tab: 'setup', label: 'My Strategy', href: '/my-strategy', icon: ChartNoAxesCombined },
     { tab: 'subscribers', label: 'Subscribers', href: '/my-subscribers', icon: UsersRound, badge: activeSubsCount },
+    { tab: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
     { tab: 'earnings', label: 'Earnings', href: '/earnings', icon: CircleDollarSign },
     { tab: 'overview', label: 'Settings', href: '/settings', icon: Settings },
   ];
@@ -102,6 +106,7 @@ export default function DashboardSidebar({
     { tab: 'subscribers', label: 'Copy Traders', href: '/admin/copy-traders', icon: UsersRound },
     { tab: 'overview', label: 'Platform Rules', href: '/admin/rules', icon: Settings },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
+    { tab: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
   ];
 
   const links = isAdmin ? adminLinks : isTrader ? traderLinks : copierLinks;

@@ -17,6 +17,7 @@ import {
   Server,
   Settings,
   Store,
+  Trophy,
   UserRound,
   Wallet,
   X,
@@ -51,6 +52,7 @@ export default function CopierSidebar({
   const copierLinks: CopierNavLinkItem[] = [
     { tab: 'overview', label: 'Home', href: '/dashboard', icon: Grid2X2 },
     { tab: 'browse', label: 'Marketplace', href: '/browse-traders', icon: Store },
+    { tab: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
     { tab: 'wallet', label: 'Wallet', href: '/wallet', icon: Wallet, badge: activeSubsCount },
     { tab: 'copier-mt5', label: 'MT5 Accounts', href: '/my-mt5-accounts', icon: Server },
     { tab: 'trades', label: 'Positions', href: '/live-trades', icon: CandlestickChart, badge: activeTradesCount },
