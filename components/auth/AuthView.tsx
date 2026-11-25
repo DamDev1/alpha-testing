@@ -28,7 +28,11 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace(user.role === 'ADMIN' ? '/admin' : '/dashboard');
+      if (user.role !== 'ADMIN' && user.emailVerified === false) {
+        router.replace('/verify-email');
+      } else {
+        router.replace(user.role === 'ADMIN' ? '/admin' : '/dashboard');
+      }
     }
   }, [user, isLoading, router]);
 
@@ -71,6 +75,11 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
         return;
       }
 
+      if (result.requiresVerification) {
+        router.push('/verify-email');
+        return;
+      }
+
       router.push('/dashboard');
     } else {
       const result = await login(email, password);
@@ -78,6 +87,11 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
 
       if (!result.success) {
         setErrorMessage(result.error || 'Invalid email or password.');
+        return;
+      }
+
+      if (result.requiresVerification) {
+        router.push('/verify-email');
         return;
       }
 
@@ -173,11 +187,7 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
               onPasswordVisibilityChange={() =>
                 setPasswordVisible((visible) => !visible)
               }
-              onForgotPassword={() =>
-                setStatusMessage(
-                  'Please contact support to reset your password.'
-                )
-              }
+              onForgotPassword={() => router.push('/forgot-password')}
               onSubmit={handleSubmit}
             />
 

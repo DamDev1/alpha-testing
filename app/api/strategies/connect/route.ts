@@ -11,6 +11,7 @@ import {
   verifyRealMT5Credentials,
 } from '@/lib/mt5';
 import { dispatchNotification } from '@/lib/notifications';
+import { sendMt5ConnectedEmail } from '@/lib/email';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
 import { formatStrategyDto } from '@/lib/strategyVerification';
 import {
@@ -452,6 +453,8 @@ export async function POST(req: NextRequest) {
     if (user?.userId) {
       await User.findByIdAndUpdate(user.userId, { role: 'TRADER' });
 
+      const didVerifyCredentials = Boolean(mt5InvestorPassword || !existingStrategy);
+
       if (targetStatus === 'PENDING_REVIEW' && !ownershipVerified) {
         await dispatchNotification({
           userId: user.userId,
@@ -459,8 +462,21 @@ export async function POST(req: NextRequest) {
           title: '🔐 Live MT5 Connected — Confirm Account Ownership',
           message: `Your MT5 account ${resolvedServer} (#${resolvedLogin}) is connected ($${balance.toFixed(2)}). Complete the quick MT5 ownership check to begin live verification.`,
           traderName: traderDisplayName,
-          type: 'TRADE_CLOSE',
+          type: 'MT5_CONNECTED',
+          skipEmail: didVerifyCredentials,
         });
+      }
+
+      if (didVerifyCredentials && user.email) {
+        await sendMt5ConnectedEmail({
+          to: user.email,
+          name: traderDisplayName,
+          role: 'TRADER',
+          server: resolvedServer,
+          login: resolvedLogin,
+          balance,
+          strategyTitle,
+        }).catch(() => null);
       }
     }
 

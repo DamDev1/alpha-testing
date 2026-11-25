@@ -7,6 +7,12 @@ export interface IUser extends Document {
   password?: string;
   role: UserRole;
   isSuspended: boolean;
+  emailVerified: boolean;
+  emailVerifiedAt?: Date;
+  emailVerificationOtpHash?: string;
+  emailVerificationExpiresAt?: Date;
+  passwordResetOtpHash?: string;
+  passwordResetExpiresAt?: Date;
   walletBalance: number;
   escrowBalance: number;
   totalWithdrawn: number;
@@ -71,6 +77,29 @@ const UserSchema = new Schema<IUser>(
       type: Boolean,
       default: false,
     },
+    emailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    emailVerifiedAt: {
+      type: Date,
+    },
+    emailVerificationOtpHash: {
+      type: String,
+      select: false,
+    },
+    emailVerificationExpiresAt: {
+      type: Date,
+      select: false,
+    },
+    passwordResetOtpHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
     walletBalance: {
       type: Number,
       default: 0,
@@ -129,6 +158,14 @@ const UserSchema = new Schema<IUser>(
 );
 
 UserSchema.index({ role: 1, createdAt: -1 }, { name: 'user_role_created' });
+
+if (
+  mongoose.models.User &&
+  (!mongoose.models.User.schema.path('emailVerificationOtpHash') ||
+    !mongoose.models.User.schema.path('passwordResetOtpHash'))
+) {
+  delete mongoose.models.User;
+}
 
 const User: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>('User', UserSchema);

@@ -230,6 +230,14 @@ SubscriptionSchema.index(
   { name: 'copier_mt5_active_lookup' }
 );
 
+if (
+  mongoose.models.Subscription &&
+  (!mongoose.models.Subscription.schema.path('defaultSymbol') ||
+    !mongoose.models.Subscription.schema.path('disconnectPositionPolicy'))
+) {
+  delete mongoose.models.Subscription;
+}
+
 const Subscription: Model<ISubscription> =
   mongoose.models.Subscription ||
   mongoose.model<ISubscription>('Subscription', SubscriptionSchema);

@@ -3,6 +3,11 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import { hashPassword, signToken } from '@/lib/auth';
 import { encryptPassword } from '@/lib/crypto';
+import {
+  generateSixDigitOtp,
+  hashOtp,
+  sendVerificationOtpEmail,
+} from '@/lib/email';
 import { UserRole } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -65,14 +70,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Create user in MongoDB
+    const otp = generateSixDigitOtp();
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    // Create user in MongoDB (unverified until 6-digit OTP is confirmed)
     const newUser = await User.create({
       name,
       email: normalizedEmail,
       password: passwordHash,
       role: role as UserRole,
+      emailVerified: false,
+      emailVerificationOtpHash: hashOtp(otp),
+      emailVerificationExpiresAt: otpExpiresAt,
       mt5Account,
     });
+
+    await sendVerificationOtpEmail({
+      to: newUser.email,
+      name: newUser.name,
+      role: newUser.role,
+      otp,
+    }).catch(() => null);
 
     // Generate JWT token
     const token = signToken({
@@ -85,11 +103,13 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json(
       {
         success: true,
+        requiresVerification: true,
         user: {
           id: String(newUser._id),
           name: newUser.name,
           email: newUser.email,
           role: newUser.role,
+          emailVerified: false,
           walletBalance: newUser.walletBalance || 0,
           escrowBalance: newUser.escrowBalance || 0,
           totalWithdrawn: newUser.totalWithdrawn || 0,

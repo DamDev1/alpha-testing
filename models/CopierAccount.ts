@@ -75,6 +75,13 @@ const CopierAccountSchema = new Schema<ICopierAccount>(
 CopierAccountSchema.index({ userId: 1, login: 1, server: 1 }, { unique: true });
 CopierAccountSchema.index({ userId: 1, status: 1 }, { name: 'copier_user_status' });
 
+if (
+  mongoose.models.CopierAccount &&
+  !mongoose.models.CopierAccount.schema.path('defaultSymbol')
+) {
+  delete mongoose.models.CopierAccount;
+}
+
 const CopierAccount: Model<ICopierAccount> =
   mongoose.models.CopierAccount || mongoose.model<ICopierAccount>('CopierAccount', CopierAccountSchema);
 

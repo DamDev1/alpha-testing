@@ -4,12 +4,28 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '@/types';
 import { getQueryClient } from '@/lib/queryClient';
 
+export interface AuthActionResult {
+  success: boolean;
+  role?: UserRole;
+  requiresVerification?: boolean;
+  error?: string;
+}
+
+export interface ResendOtpResult {
+  success: boolean;
+  alreadyVerified?: boolean;
+  message?: string;
+  error?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password?: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>;
-  signup: (data: { name: string; email: string; role: UserRole; password?: string }) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password?: string) => Promise<AuthActionResult>;
+  signup: (data: { name: string; email: string; role: UserRole; password?: string }) => Promise<AuthActionResult>;
+  verifyEmail: (otp: string, email?: string) => Promise<AuthActionResult>;
+  resendVerificationOtp: (email?: string) => Promise<ResendOtpResult>;
   logout: () => Promise<void>;
   updateUserMT5: (server: string, login: string, accountType: 'INVESTOR' | 'MASTER') => void;
   updateUserProfile: (patch: Partial<Pick<User, 'name' | 'payoutBank' | 'payoutAccount'>>) => void;
@@ -87,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string;
     role: UserRole;
     password?: string;
-  }): Promise<{ success: boolean; error?: string }> => {
+  }): Promise<AuthActionResult> => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => {
@@ -130,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         name: data.user.name,
         email: data.user.email,
         role: data.user.role,
+        emailVerified: Boolean(data.user.emailVerified),
         walletBalance: data.user.walletBalance || 0,
         escrowBalance: data.user.escrowBalance || 0,
         totalWithdrawn: data.user.totalWithdrawn || 0,
@@ -138,7 +155,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setUser(newUser);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-      return { success: true };
+      return {
+        success: true,
+        role: newUser.role,
+        requiresVerification: Boolean(data.requiresVerification ?? !newUser.emailVerified),
+      };
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       console.error('[Auth Signup Error]:', err);
@@ -158,7 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (
     email: string,
     password?: string
-  ): Promise<{ success: boolean; role?: UserRole; error?: string }> => {
+  ): Promise<AuthActionResult> => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => {
@@ -203,6 +224,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: data.user.name,
           email: data.user.email,
           role: data.user.role,
+          emailVerified:
+            data.user.role === 'ADMIN' ? true : Boolean(data.user.emailVerified),
           walletBalance: data.user.walletBalance || 0,
           escrowBalance: data.user.escrowBalance || 0,
           totalWithdrawn: data.user.totalWithdrawn || 0,
@@ -216,7 +239,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // ignore
         }
-        return { success: true, role: loggedUser.role };
+        return {
+          success: true,
+          role: loggedUser.role,
+          requiresVerification: Boolean(data.requiresVerification ?? !loggedUser.emailVerified),
+        };
       }
 
       return {
@@ -236,6 +263,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         success: false,
         error: `Connection error: ${errorMsg}. Verify your MONGODB_URI connection.`,
       };
+    }
+  };
+
+  const verifyEmail = async (otp: string, email?: string): Promise<AuthActionResult> => {
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: apiHeaders,
+        body: JSON.stringify({
+          otp: otp.trim(),
+          ...(email ? { email: email.trim().toLowerCase() } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Verification failed.' };
+      }
+      if (data.user) {
+        const verifiedUser: User = {
+          id: data.user.id,
+          name: data.user.name,
+          email: data.user.email,
+          role: data.user.role,
+          emailVerified: true,
+          walletBalance: data.user.walletBalance || 0,
+          escrowBalance: data.user.escrowBalance || 0,
+          totalWithdrawn: data.user.totalWithdrawn || 0,
+          payoutBank: data.user.payoutBank,
+          payoutAccount: data.user.payoutAccount,
+          createdAt: user?.createdAt || new Date().toISOString(),
+          mt5Account: data.user.mt5Account,
+        };
+        setUser(verifiedUser);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(verifiedUser));
+        return { success: true, role: verifiedUser.role };
+      }
+      return { success: true };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: errorMsg || 'Network error while verifying email.' };
+    }
+  };
+
+  const resendVerificationOtp = async (email?: string): Promise<ResendOtpResult> => {
+    try {
+      const res = await fetch('/api/auth/resend-otp', {
+        method: 'POST',
+        headers: apiHeaders,
+        body: JSON.stringify({
+          ...(email ? { email: email.trim().toLowerCase() } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Failed to resend code.' };
+      }
+      return {
+        success: true,
+        alreadyVerified: Boolean(data.alreadyVerified),
+        message: data.message,
+      };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: errorMsg || 'Network error while resending code.' };
     }
   };
 
@@ -292,6 +383,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         signup,
+        verifyEmail,
+        resendVerificationOtp,
         logout,
         updateUserMT5,
         updateUserProfile,

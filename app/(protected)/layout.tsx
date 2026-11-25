@@ -14,11 +14,17 @@ export default function ProtectedLayout({
   const router = useRouter();
   const pathname = usePathname();
 
+  const needsEmailVerification =
+    Boolean(user && user.role !== 'ADMIN' && user.emailVerified === false);
+
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (isLoading) return;
+    if (!user) {
       router.replace(pathname.startsWith('/admin') ? '/admin/login' : '/login');
+    } else if (needsEmailVerification) {
+      router.replace('/verify-email');
     }
-  }, [isLoading, user, router, pathname]);
+  }, [isLoading, user, needsEmailVerification, router, pathname]);
 
   // Show smooth loader while checking auth
   if (isLoading) {
@@ -29,8 +35,8 @@ export default function ProtectedLayout({
     );
   }
 
-  // Not authenticated, hold until redirect completes
-  if (!user) {
+  // Not authenticated or unverified email, hold until redirect completes
+  if (!user || needsEmailVerification) {
     return null;
   }
 

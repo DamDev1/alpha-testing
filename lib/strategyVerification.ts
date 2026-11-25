@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Strategy, { IStrategy } from '@/models/Strategy';
+import User from '@/models/User';
 import { dispatchNotification } from '@/lib/notifications';
+import { sendStrategyDecisionEmail } from '@/lib/email';
 import { PlatformSettingsConfig, ProbationStatus, TraderStrategy } from '@/types';
 
 /**
@@ -60,13 +62,30 @@ export async function forcePromoteOverdueVerifiedStrategies(): Promise<number> {
 
     promotedCount += 1;
     if (updated.userId) {
+      const traderUser = await User.findById(updated.userId)
+        .select('email name')
+        .lean()
+        .catch(() => null);
+      const hasTraderEmail = Boolean(traderUser?.email);
+
       await dispatchNotification({
         userId: String(updated.userId),
+        email: traderUser?.email,
         title: '✅ Strategy Verified & Published!',
         message: `Your strategy "${updated.strategyTitle}" passed live verification and is now published on the Marketplace.`,
         traderName: updated.traderName,
         type: 'VERIFICATION_APPROVED',
+        skipEmail: hasTraderEmail,
       });
+
+      if (traderUser?.email) {
+        await sendStrategyDecisionEmail({
+          to: traderUser.email,
+          name: traderUser.name || updated.traderName,
+          strategyTitle: updated.strategyTitle,
+          approved: true,
+        }).catch(() => null);
+      }
     }
   }
   return promotedCount;

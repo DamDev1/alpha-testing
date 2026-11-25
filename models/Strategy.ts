@@ -281,6 +281,10 @@ StrategySchema.index(
   { name: 'trader_active_strategy_lookup' }
 );
 
+if (mongoose.models.Strategy && !mongoose.models.Strategy.schema.path('defaultSymbol')) {
+  delete mongoose.models.Strategy;
+}
+
 const Strategy: Model<IStrategy> =
   mongoose.models.Strategy || mongoose.model<IStrategy>('Strategy', StrategySchema);
 

@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import { comparePassword, hashPassword, signToken } from '@/lib/auth';
+import {
+  generateSixDigitOtp,
+  hashOtp,
+  sendVerificationOtpEmail,
+} from '@/lib/email';
 
 function safeStringEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -73,6 +78,7 @@ export async function POST(req: NextRequest) {
           name: adminName,
           email: adminEmail,
           role: 'ADMIN',
+          emailVerified: true,
           walletBalance: 0,
           escrowBalance: 0,
           totalWithdrawn: 0,
@@ -132,6 +138,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!user.emailVerified && user.role !== 'ADMIN') {
+      const otp = generateSixDigitOtp();
+      user.emailVerificationOtpHash = hashOtp(otp);
+      user.emailVerificationExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
+      await sendVerificationOtpEmail({
+        to: user.email,
+        name: user.name,
+        role: user.role,
+        otp,
+      }).catch(() => null);
+    }
+
     const token = signToken({
       userId: String(user._id),
       email: user.email,
@@ -139,13 +158,17 @@ export async function POST(req: NextRequest) {
       role: user.role,
     });
 
+    const isEmailVerified = user.role === 'ADMIN' ? true : Boolean(user.emailVerified);
+
     const response = NextResponse.json({
       success: true,
+      requiresVerification: !isEmailVerified,
       user: {
         id: String(user._id),
         name: user.name,
         email: user.email,
         role: user.role,
+        emailVerified: isEmailVerified,
         walletBalance: user.walletBalance || 0,
         escrowBalance: user.escrowBalance || 0,
         totalWithdrawn: user.totalWithdrawn || 0,

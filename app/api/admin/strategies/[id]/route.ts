@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
+import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { decryptPassword } from '@/lib/crypto';
 import { dispatchNotification } from '@/lib/notifications';
+import { sendStrategyDecisionEmail } from '@/lib/email';
 import { triggerStrategyCircuitBreaker } from '@/lib/escrow';
 import {
   deprovisionMasterContainer,
@@ -164,22 +166,42 @@ async function handleAdminAction(
 
     // Send In-App + Email Notification to the Real Trader
     if (strategy.userId) {
+      const traderUser = await User.findById(strategy.userId)
+        .select('email name')
+        .lean()
+        .catch(() => null);
+      const hasTraderEmail = Boolean(traderUser?.email);
+
       if (action === 'APPROVE') {
         await dispatchNotification({
           userId: String(strategy.userId),
+          email: traderUser?.email,
           title: '✅ Real Trader Account Verified & Published!',
           message: `Congratulations! Your live MT5 strategy "${strategy.strategyTitle}" is verified and now live on the Marketplace accepting subscribers under the 30-Day Win-Guarantee.`,
           traderName: strategy.traderName,
           type: 'VERIFICATION_APPROVED',
+          skipEmail: hasTraderEmail,
         });
       } else {
         await dispatchNotification({
           userId: String(strategy.userId),
+          email: traderUser?.email,
           title: '❌ Real Trader Verification Declined',
           message: `Your strategy "${strategy.strategyTitle}" could not be verified: ${strategy.rejectionReason}. Your profile remains unlisted.`,
           traderName: strategy.traderName,
           type: 'VERIFICATION_REJECTED',
+          skipEmail: hasTraderEmail,
         });
+      }
+
+      if (traderUser?.email) {
+        await sendStrategyDecisionEmail({
+          to: traderUser.email,
+          name: traderUser.name || strategy.traderName,
+          strategyTitle: strategy.strategyTitle,
+          approved: action === 'APPROVE',
+          rejectionReason: strategy.rejectionReason,
+        }).catch(() => null);
       }
     }
 

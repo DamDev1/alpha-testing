@@ -38,6 +38,7 @@ export interface User {
   email: string;
   name: string;
   role: UserRole;
+  emailVerified?: boolean;
   createdAt: string;
   isSuspended?: boolean;
   walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only unlocked payouts
@@ -248,6 +249,8 @@ export interface CopyNotification {
     | 'TP_HIT'
     | 'SL_HIT'
     | 'SUB_RENEW'
+    | 'WELCOME'
+    | 'MT5_CONNECTED'
     | 'VERIFICATION_APPROVED'
     | 'VERIFICATION_REJECTED'
     | 'CIRCUIT_BREAKER_PAUSED'

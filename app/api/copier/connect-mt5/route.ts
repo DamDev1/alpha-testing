@@ -6,6 +6,8 @@ import CopierAccount from '@/models/CopierAccount';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
+import { dispatchNotification } from '@/lib/notifications';
+import { sendMt5ConnectedEmail } from '@/lib/email';
 import {
   buildFleetAccountKey,
   generateFleetSyncKey,
@@ -268,6 +270,27 @@ export async function POST(req: NextRequest) {
           fleetStatus: prov.ok ? prov.status || 'RUNNING' : 'ERROR',
         }).catch(() => null);
       }
+    }
+
+    await dispatchNotification({
+      userId: decoded.userId,
+      email: decoded.email,
+      title: '✅ Live MT5 Copier Account Connected',
+      message: `Your MT5 copier account #${mt5Login} on ${mt5Server.trim()} ($${(liveBrokerData.balance || 0).toFixed(2)}) is verified and ready for automated trade copying.`,
+      traderName: 'AlphaSync Copier',
+      type: 'MT5_CONNECTED',
+      skipEmail: Boolean(decoded.email),
+    }).catch(() => null);
+
+    if (decoded.email) {
+      await sendMt5ConnectedEmail({
+        to: decoded.email,
+        name: decoded.name || 'Copy Trader',
+        role: 'COPIER',
+        server: mt5Server.trim(),
+        login: String(mt5Login).trim(),
+        balance: liveBrokerData.balance || 0,
+      }).catch(() => null);
     }
 
     return NextResponse.json({
