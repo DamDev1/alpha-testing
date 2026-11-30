@@ -26,4 +26,4 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 cd /app/worker
-exec wine python server.py
+exec wine "C:\\Python310\\python.exe" -u server.py

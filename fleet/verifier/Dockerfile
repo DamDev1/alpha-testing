@@ -13,26 +13,29 @@ RUN mkdir -p "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5" && \
       cp -a /opt/mt5/terminal/. "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5/"; \
     fi
 
-# Install curl inside container (may already exist from base)
-RUN apt-get update -qq && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# Install curl and unzip
+RUN apt-get update -qq && \
+    apt-get install -y --no-install-recommends curl unzip && \
+    rm -rf /var/lib/apt/lists/*
 
-# Download Windows Python 3.10.11 (best Wine compatibility)
-RUN curl -fsSL "https://www.python.org/ftp/python/3.10.11/python-3.10.11-amd64.exe" \
-      -o /tmp/python-amd64.exe
+# Extract official Windows embeddable Python 3.10.11 directly (no GUI installer needed)
+RUN mkdir -p "${WINEPREFIX}/drive_c/Python310" && \
+    curl -fsSL "https://www.python.org/ftp/python/3.10.11/python-3.10.11-embed-amd64.zip" -o /tmp/python-embed.zip && \
+    unzip -q /tmp/python-embed.zip -d "${WINEPREFIX}/drive_c/Python310" && \
+    rm -f /tmp/python-embed.zip && \
+    sed -i 's/^#import site/import site/' "${WINEPREFIX}/drive_c/Python310/python310._pth"
 
-# Install Python inside Wine (silent install)
-RUN xvfb-run -a wine /tmp/python-amd64.exe /quiet InstallAllUsers=1 PrependPath=1 Include_test=0 ; \
-    wineserver -w ; \
-    rm -f /tmp/python-amd64.exe
+# Install pip using get-pip.py inside Wine
+RUN curl -fsSL "https://bootstrap.pypa.io/get-pip.py" -o "${WINEPREFIX}/drive_c/Python310/get-pip.py" && \
+    xvfb-run -a wine "C:\\Python310\\python.exe" "C:\\Python310\\get-pip.py" --no-warn-script-location && \
+    wineserver -w && \
+    rm -f "${WINEPREFIX}/drive_c/Python310/get-pip.py"
 
-# Upgrade pip
-RUN xvfb-run -a wine python -m pip install --no-cache-dir --upgrade pip ; \
-    wineserver -w
-
-# Install Python dependencies
+# Install Python dependencies and verify imports succeed
 WORKDIR /app/worker
 COPY worker/requirements.txt /app/worker/requirements.txt
-RUN xvfb-run -a wine python -m pip install --no-cache-dir -r /app/worker/requirements.txt ; \
+RUN xvfb-run -a wine "C:\\Python310\\python.exe" -m pip install --no-cache-dir -r /app/worker/requirements.txt && \
+    xvfb-run -a wine "C:\\Python310\\python.exe" -c "import MetaTrader5, pymongo, cryptography, colorama, dotenv; print('VERIFIER_DEPS_OK')" && \
     wineserver -w
 
 COPY worker /app/worker
