@@ -5,6 +5,7 @@ export DISPLAY="${DISPLAY:-:99}"
 export WINEPREFIX="${WINEPREFIX:-/opt/mt5/wineprefix}"
 export EXECUTION_MODE="${EXECUTION_MODE:-fleet}"
 export PORT="${PORT:-8009}"
+export PYTHONUNBUFFERED=1
 
 rm -f /tmp/.X99-lock
 Xvfb "${DISPLAY}" -screen 0 1024x768x16 -nolisten tcp &

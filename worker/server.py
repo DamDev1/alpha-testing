@@ -48,6 +48,16 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == '/health' or url.path == '/':
+            uptime_sec = int(time.time() - START_TIME)
+            execution_mode = os.getenv('EXECUTION_MODE', 'legacy').strip().lower()
+            if execution_mode == 'fleet':
+                self._send_json(200, {
+                    "status": "online",
+                    "mode": "fleet",
+                    "uptimeSeconds": uptime_sec
+                })
+                return
+
             copier_alive = copier_thread is not None and copier_thread.is_alive()
             mt5_ok = copier_alive
             if mt5_engine.MT5_LOCK.acquire(blocking=False):
@@ -58,7 +68,6 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
                     mt5_ok = False
                 finally:
                     mt5_engine.MT5_LOCK.release()
-            uptime_sec = int(time.time() - START_TIME)
             self._send_json(200, {
                 "status": "online" if mt5_ok else "terminal_error",
                 "terminalInitialized": mt5_ok,
@@ -250,11 +259,14 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    allow_reuse_address = True
 
     def server_bind(self):
-        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        except Exception:
+            pass
         super().server_bind()
 
     def handle_error(self, request, client_address):

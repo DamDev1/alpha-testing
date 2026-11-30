@@ -2,6 +2,7 @@ FROM alphasync-mt5-terminal:latest
 
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEDEBUG=-all \
+    PYTHONUNBUFFERED=1 \
     DISPLAY=:99 \
     WINEPREFIX=/opt/mt5/wineprefix \
     WINEARCH=win64
