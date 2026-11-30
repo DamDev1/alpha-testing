@@ -7,7 +7,7 @@ set -euo pipefail
 
 REPO_URL="https://github.com/DamDev1/alpha-testing.git"
 INSTALL_DIR="/opt/alphasync"
-BRANCH="main"
+BRANCH="master"
 
 echo "========================================="
 echo " AlphaSync Fleet — VPS Setup"
