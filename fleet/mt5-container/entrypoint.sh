@@ -10,7 +10,17 @@ fi
 export DISPLAY="${DISPLAY:-:99}"
 export WINEPREFIX="${WINEPREFIX:-/opt/mt5/wineprefix}"
 export MT5_DIR="${MT5_DIR:-/opt/mt5/terminal}"
-export DEFAULT_SYMBOL="${DEFAULT_SYMBOL:-EURUSD}"
+
+# Auto-resolve Exness `m` symbol suffix so MT5 chart sync never times out
+RAW_SYM="${DEFAULT_SYMBOL:-}"
+if [ -z "${RAW_SYM}" ] || [ "$(printf '%s' "${RAW_SYM}" | tr '[:lower:]' '[:upper:]')" = "EURUSD" ]; then
+  if printf '%s' "${MT5_SERVER}" | grep -qi "exness"; then
+    RAW_SYM="EURUSDm"
+  else
+    RAW_SYM="EURUSD"
+  fi
+fi
+export DEFAULT_SYMBOL="${RAW_SYM}"
 
 ROLE_UPPER="$(printf '%s' "${ALPHASYNC_ROLE:-COPIER}" | tr '[:lower:]' '[:upper:]')"
 if [ "${ROLE_UPPER}" = "MASTER" ]; then
@@ -27,7 +37,7 @@ fi
 
 mkdir -p "${MT5_DIR}/MQL5/Experts/AlphaSync" "${MT5_DIR}/MQL5/Presets" "${MT5_DIR}/config"
 
-# Copy pre-compiled EAs if provided via volume or baked path
+# Copy pre-compiled EAs into MT5 portable Experts folder
 if [ -d "/opt/mt5/ea-bin" ]; then
   cp -f /opt/mt5/ea-bin/*.ex5 "${MT5_DIR}/MQL5/Experts/AlphaSync/" 2>/dev/null || true
   cp -f /opt/mt5/ea-bin/*.mq5 "${MT5_DIR}/MQL5/Experts/AlphaSync/" 2>/dev/null || true
@@ -41,22 +51,63 @@ if [ ! -f "${EXPERT_PATH}" ] && [ -f "${SRC_PATH}" ] && [ -f "${MT5_DIR}/MetaEdi
   xvfb-run -a wine "${MT5_DIR}/MetaEditor64.exe" /compile:"Z:${SRC_PATH}" /log || true
 fi
 
-# Materialize runtime startup ini and EA preset securely into container memory/fs
+# Materialize runtime startup INI, EA preset, and common.ini in native UTF-16LE BOM + CRLF
 umask 077
-envsubst < /opt/mt5/mt5-config.ini.tmpl > /tmp/mt5-config.ini
-envsubst < /opt/mt5/ea-params.set.tmpl > "${MT5_DIR}/MQL5/Presets/alphasync.set"
+python3 - <<'PYEOF'
+import os
+from pathlib import Path
 
-# Ensure WebRequest whitelist in MT5 config/common.ini includes SIGNAL_SERVER_URL
-COMMON_INI="${MT5_DIR}/config/common.ini"
-if [ -n "${SIGNAL_SERVER_URL:-}" ]; then
-  if [ ! -f "${COMMON_INI}" ] || ! grep -qF "${SIGNAL_SERVER_URL}" "${COMMON_INI}"; then
-    printf '\r\n[Experts]\r\nAllowLiveTrading=1\r\nAllowDllImport=1\r\nEnabled=1\r\nAccount=0\r\nProfile=0\r\nWebRequest=1\r\nWebRequestUrl=%s\r\n' "${SIGNAL_SERVER_URL}" >> "${COMMON_INI}"
-  fi
-fi
+def write_utf16le(path_str: str, content: str) -> None:
+    normalized = content.replace('\r\n', '\n').replace('\n', '\r\n')
+    Path(path_str).write_bytes(b'\xff\xfe' + normalized.encode('utf-16-le'))
+
+replacements = {
+    '${MT5_LOGIN}': os.environ.get('MT5_LOGIN', ''),
+    '${MT5_PASSWORD}': os.environ.get('MT5_PASSWORD', ''),
+    '${MT5_SERVER}': os.environ.get('MT5_SERVER', ''),
+    '${EA_NAME}': os.environ.get('EA_NAME', 'AlphaSync_Copier'),
+    '${DEFAULT_SYMBOL}': os.environ.get('DEFAULT_SYMBOL', 'EURUSD'),
+    '${SIGNAL_SERVER_URL}': os.environ.get('SIGNAL_SERVER_URL', ''),
+    '${SYNC_KEY}': os.environ.get('SYNC_KEY', ''),
+    '${STRATEGY_ID}': os.environ.get('STRATEGY_ID', ''),
+    '${ACCOUNT_KEY}': os.environ.get('ACCOUNT_KEY', ''),
+    '${COPIER_USER_ID}': os.environ.get('COPIER_USER_ID', ''),
+    '${EA_ALLOW_DEMO}': os.environ.get('EA_ALLOW_DEMO', 'false'),
+}
+
+def render(template_path: str) -> str:
+    text = Path(template_path).read_text(encoding='utf-8')
+    for k, v in replacements.items():
+        text = text.replace(k, v)
+    return text
+
+mt5_dir = os.environ['MT5_DIR']
+write_utf16le('/tmp/mt5-config.ini', render('/opt/mt5/mt5-config.ini.tmpl'))
+write_utf16le(f'{mt5_dir}/MQL5/Presets/alphasync.set', render('/opt/mt5/ea-params.set.tmpl'))
+
+common_ini = '\n'.join([
+    '[Common]',
+    'NewsEnable=0',
+    'MaxBars=5000',
+    '',
+    '[Experts]',
+    'AllowLiveTrading=1',
+    'AllowDllImport=1',
+    'Enabled=1',
+    'Account=0',
+    'Profile=0',
+    'WebRequest=1',
+    f"WebRequestUrl={os.environ.get('SIGNAL_SERVER_URL', '')}",
+    '',
+])
+write_utf16le(f'{mt5_dir}/config/common.ini', common_ini)
+PYEOF
 
 # Start headless Xvfb virtual display
+rm -f /tmp/.X99-lock
 Xvfb "${DISPLAY}" -screen 0 1024x768x16 -nolisten tcp &
 XVFB_PID=$!
+sleep 1
 
 TERM_PID=""
 cleanup() {
@@ -79,11 +130,11 @@ if [ ! -f "${MT5_DIR}/terminal64.exe" ]; then
   exit 1
 fi
 
-echo "[entrypoint] Starting persistent MT5 terminal (${ROLE_UPPER}, login=${MT5_LOGIN}, server=${MT5_SERVER}, ea=${EA_NAME})..."
+echo "[entrypoint] Starting persistent MT5 terminal (${ROLE_UPPER}, login=${MT5_LOGIN}, server=${MT5_SERVER}, symbol=${DEFAULT_SYMBOL}, ea=${EA_NAME})..."
 
 # Self-healing terminal supervisor loop
 while true; do
-  wine "${MT5_DIR}/terminal64.exe" /portable /config:/tmp/mt5-config.ini &
+  wine "${MT5_DIR}/terminal64.exe" /portable /config:"Z:\\tmp\\mt5-config.ini" &
   TERM_PID=$!
   wait "${TERM_PID}" || true
   echo "[entrypoint] terminal64.exe exited; restarting in 5s..."
