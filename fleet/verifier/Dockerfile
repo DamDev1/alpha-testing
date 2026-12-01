@@ -35,14 +35,16 @@ RUN mkdir -p /etc/apt/keyrings && \
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# 1) Initialize a clean Wine prefix FIRST (mscoree=d;mshtml=d skips Mono/Gecko GUI prompts; no xvfb needed here)
+# 1) Initialize a clean Wine prefix FIRST (kill background Wine daemons after init so wineserver -w doesn't hang)
 RUN rm -rf "${WINEPREFIX}" && \
     mkdir -p "${WINEPREFIX}" && \
     ulimit -n 4096 && \
-    WINEDEBUG=err+all timeout 60 wineboot --init && \
-    wineserver -w && \
-    WINEDEBUG=err+all timeout 30 wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f && \
-    wineserver -w
+    (timeout 25 wineboot --init || true) && \
+    (wineserver -k || true) && \
+    test -f "${WINEPREFIX}/system.reg" && \
+    test -f "${WINEPREFIX}/drive_c/windows/system32/kernel32.dll" && \
+    (timeout 20 wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f || true) && \
+    (wineserver -k || true)
 
 # 2) Copy pre-installed MT5 terminal AFTER prefix is initialized
 COPY --from=mt5-base /opt/mt5/terminal /opt/mt5/terminal
@@ -59,17 +61,17 @@ RUN mkdir -p "${WINEPREFIX}/drive_c/Python310" && \
 # 4) Install pip using get-pip.py inside Wine
 RUN curl -fsSL "https://bootstrap.pypa.io/get-pip.py" -o "${WINEPREFIX}/drive_c/Python310/get-pip.py" && \
     ulimit -n 4096 && \
-    timeout 120 xvfb-run -a wine "C:\\Python310\\python.exe" "C:\\Python310\\get-pip.py" --no-warn-script-location && \
-    wineserver -w && \
+    timeout 120 wine "C:\\Python310\\python.exe" "C:\\Python310\\get-pip.py" --no-warn-script-location && \
+    (wineserver -k || true) && \
     rm -f "${WINEPREFIX}/drive_c/Python310/get-pip.py"
 
 # 5) Install Python dependencies and verify imports succeed cleanly
 WORKDIR /app/worker
 COPY worker/requirements.txt /app/worker/requirements.txt
 RUN ulimit -n 4096 && \
-    timeout 180 xvfb-run -a wine "C:\\Python310\\python.exe" -m pip install --no-cache-dir -r /app/worker/requirements.txt && \
-    timeout 60 xvfb-run -a wine "C:\\Python310\\python.exe" -c "import MetaTrader5, pymongo, cryptography, colorama, dotenv; print('VERIFIER_DEPS_OK')" && \
-    wineserver -w
+    timeout 180 wine "C:\\Python310\\python.exe" -m pip install --no-cache-dir -r /app/worker/requirements.txt && \
+    timeout 60 wine "C:\\Python310\\python.exe" -c "import MetaTrader5, pymongo, cryptography, colorama, dotenv; print('VERIFIER_DEPS_OK')" && \
+    (wineserver -k || true)
 
 COPY worker /app/worker
 COPY fleet/verifier/entrypoint.sh /opt/mt5/verifier-entrypoint.sh
