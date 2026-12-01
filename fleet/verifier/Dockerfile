@@ -10,14 +10,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WINEPREFIX=/opt/mt5/wineprefix \
     WINEARCH=win64
 
-# Install Ubuntu 24.04 native Wine 9.0 (supports UCRT fetestexcept out of the box, no third-party WineHQ repo)
+# Install Ubuntu 24.04 native Wine 9.0 WITH recommended libs (fonts, TLS/gnutls, X11/GL needed by terminal64.exe)
 RUN (sed -i 's|http://archive.ubuntu.com/ubuntu|http://de.archive.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://de.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true) && \
     printf 'Acquire::ForceIPv4 "true";\nAcquire::Retries "3";\nAcquire::http::Timeout "20";\n' > /etc/apt/apt.conf.d/99custom && \
     dpkg --add-architecture i386 && \
     apt-get update -qq && \
-    apt-get install -y --no-install-recommends \
+    apt-get install -y \
       ca-certificates \
       curl \
+      fonts-liberation \
       procps \
       unzip \
       xauth \
@@ -29,11 +30,13 @@ RUN (sed -i 's|http://archive.ubuntu.com/ubuntu|http://de.archive.ubuntu.com/ubu
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# 1) Initialize clean Wine 9.0 prefix
+# 1) Initialize clean Wine 9.0 prefix in Windows 10 mode (required by MT5 build 4000+ IPC)
 RUN mkdir -p "${WINEPREFIX}" && \
     ulimit -n 4096 && \
     wineboot --init && \
-    wineserver -w
+    wineserver -w && \
+    wine reg add "HKEY_CURRENT_USER\\Software\\Wine" /v Version /t REG_SZ /d "win10" /f && \
+    (wineserver -k || true)
 
 # 2) Copy pre-installed MT5 terminal from mt5-base
 COPY --from=mt5-base /opt/mt5/terminal /opt/mt5/terminal
