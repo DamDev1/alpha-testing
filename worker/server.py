@@ -8,6 +8,11 @@ import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
+# Ensure script directory is on sys.path (required for Windows embeddable Python)
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 # Ensure UTF-8 stdout/stderr under Windows & Wine (prevents cp1252 UnicodeEncodeError)
 for _stream in (sys.stdout, sys.stderr):
     try:
