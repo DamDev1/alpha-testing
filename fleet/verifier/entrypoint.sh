@@ -7,6 +7,8 @@ export EXECUTION_MODE="${EXECUTION_MODE:-fleet}"
 export PORT="${PORT:-8009}"
 export PYTHONUNBUFFERED=1
 
+ulimit -n 4096 || true
+
 rm -f /tmp/.X99-lock
 Xvfb "${DISPLAY}" -screen 0 1024x768x16 -nolisten tcp &
 XVFB_PID=$!

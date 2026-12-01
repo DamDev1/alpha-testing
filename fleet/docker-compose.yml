@@ -90,6 +90,10 @@ services:
       network: host
     container_name: alphasync-verifier
     restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
     depends_on:
       signal-server:
         condition: service_healthy

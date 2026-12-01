@@ -34,32 +34,38 @@ RUN mkdir -p /etc/apt/keyrings && \
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# Initialize clean Wine prefix, disable winedbg crash-hangs, and copy pre-installed MT5 terminal
-COPY --from=mt5-base /opt/mt5/terminal /opt/mt5/terminal
-RUN mkdir -p "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5" && \
-    cp -a /opt/mt5/terminal/. "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5/" && \
-    xvfb-run -a wineboot --init && \
+# 1) Initialize a clean Wine prefix FIRST (must not exist before wineboot --init; cap ulimit -n to prevent 300s Wine hang)
+RUN rm -rf "${WINEPREFIX}" && \
+    ulimit -n 4096 && \
+    WINEDEBUG=err+all timeout 60 xvfb-run -a wineboot --init && \
     wineserver -w && \
-    xvfb-run -a wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f && \
+    WINEDEBUG=err+all timeout 30 xvfb-run -a wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f && \
     wineserver -w
 
-# Extract official Windows embeddable Python 3.10.11 directly (no GUI installer)
+# 2) Copy pre-installed MT5 terminal AFTER prefix is initialized
+COPY --from=mt5-base /opt/mt5/terminal /opt/mt5/terminal
+RUN mkdir -p "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5" && \
+    cp -a /opt/mt5/terminal/. "${WINEPREFIX}/drive_c/Program Files/MetaTrader 5/"
+
+# 3) Extract official Windows embeddable Python 3.10.11 directly (no GUI installer)
 RUN mkdir -p "${WINEPREFIX}/drive_c/Python310" && \
     curl -fsSL "https://www.python.org/ftp/python/3.10.11/python-3.10.11-embed-amd64.zip" -o /tmp/python-embed.zip && \
     unzip -q /tmp/python-embed.zip -d "${WINEPREFIX}/drive_c/Python310" && \
     rm -f /tmp/python-embed.zip && \
     sed -i 's/^#import site/import site/' "${WINEPREFIX}/drive_c/Python310/python310._pth"
 
-# Install pip using get-pip.py inside Wine
+# 4) Install pip using get-pip.py inside Wine
 RUN curl -fsSL "https://bootstrap.pypa.io/get-pip.py" -o "${WINEPREFIX}/drive_c/Python310/get-pip.py" && \
+    ulimit -n 4096 && \
     timeout 120 xvfb-run -a wine "C:\\Python310\\python.exe" "C:\\Python310\\get-pip.py" --no-warn-script-location && \
     wineserver -w && \
     rm -f "${WINEPREFIX}/drive_c/Python310/get-pip.py"
 
-# Install Python dependencies and verify imports succeed cleanly (with timeout guard)
+# 5) Install Python dependencies and verify imports succeed cleanly
 WORKDIR /app/worker
 COPY worker/requirements.txt /app/worker/requirements.txt
-RUN timeout 180 xvfb-run -a wine "C:\\Python310\\python.exe" -m pip install --no-cache-dir -r /app/worker/requirements.txt && \
+RUN ulimit -n 4096 && \
+    timeout 180 xvfb-run -a wine "C:\\Python310\\python.exe" -m pip install --no-cache-dir -r /app/worker/requirements.txt && \
     timeout 60 xvfb-run -a wine "C:\\Python310\\python.exe" -c "import MetaTrader5, pymongo, cryptography, colorama, dotenv; print('VERIFIER_DEPS_OK')" && \
     wineserver -w
 
