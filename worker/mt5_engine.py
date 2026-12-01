@@ -9,11 +9,11 @@ import config
 MT5_LOCK = threading.RLock()
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
 
-def init_terminal(path=None):
+def init_terminal(path=None, timeout: int = 12000):
     terminal = path or TERMINAL_PATH
     if os.path.exists(terminal):
-        return mt5.initialize(path=terminal)
-    return mt5.initialize()
+        return mt5.initialize(path=terminal, timeout=timeout)
+    return mt5.initialize(timeout=timeout)
 
 def _is_account_hydrated(info) -> bool:
     if info is None:
@@ -51,13 +51,13 @@ def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: s
         return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
     return mt5.initialize(server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
 
-def login_to_mt5(server: str, login: int, password: str, timeout: int = 10000):
+def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
     server_clean = str(server).strip()
     login_id = int(str(login).strip())
     pass_clean = str(password).strip()
 
-    # Fast-path if terminal is already initialized and hydrated on the target account
-    if init_terminal():
+    # Fast-path ONLY if terminal IPC is already live (avoids 60s cold-start wait when no account is logged in yet)
+    if mt5.terminal_info() is not None:
         curr = mt5.account_info()
         if curr and curr.login == login_id and _is_account_hydrated(curr):
             return True, "Already logged in"
@@ -75,10 +75,7 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 10000):
             else:
                 return False, f"MT5 login failed on {server_clean}: {err}"
     else:
-        # Terminal initialize() without credentials failed (e.g. -6 Authorization failed on last GUI account).
-        # Re-initialize directly with this account's credentials instead of aborting.
-        mt5.shutdown()
-        time.sleep(0.3)
+        # Cold start: initialize directly WITH credentials instead of blocking 60s on empty terminal
         logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
         if not logged_in:
             err = mt5.last_error()
