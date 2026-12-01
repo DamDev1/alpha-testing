@@ -34,8 +34,9 @@ RUN mkdir -p /etc/apt/keyrings && \
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# 1) Initialize a clean Wine prefix FIRST (must not exist before wineboot --init; cap ulimit -n to prevent 300s Wine hang)
+# 1) Initialize a clean Wine prefix FIRST (parent /opt/mt5 must exist, empty wineprefix dir, cap ulimit -n to prevent 300s Wine hang)
 RUN rm -rf "${WINEPREFIX}" && \
+    mkdir -p "${WINEPREFIX}" && \
     ulimit -n 4096 && \
     WINEDEBUG=err+all timeout 60 xvfb-run -a wineboot --init && \
     wineserver -w && \
