@@ -87,6 +87,7 @@ services:
     build:
       context: ..
       dockerfile: fleet/verifier/Dockerfile
+      network: host
     container_name: alphasync-verifier
     restart: unless-stopped
     depends_on:

@@ -10,8 +10,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WINEARCH=win64 \
     PATH="/opt/wine-stable/bin:${PATH}"
 
-# Base tools + Xvfb + multi-arch i386 for WineHQ
-RUN dpkg --add-architecture i386 && \
+# Base tools + Xvfb + multi-arch i386 for WineHQ (use fast German mirror + IPv4 + retries)
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/ubuntu/|g; s|http://security.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list && \
+    printf 'Acquire::ForceIPv4 "true";\nAcquire::Retries "3";\nAcquire::http::Timeout "20";\n' > /etc/apt/apt.conf.d/99custom && \
+    dpkg --add-architecture i386 && \
     apt-get update -qq && \
     apt-get install -y --no-install-recommends \
       ca-certificates \
