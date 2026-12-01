@@ -30,12 +30,12 @@ RUN (sed -i 's|http://archive.ubuntu.com/ubuntu|http://de.archive.ubuntu.com/ubu
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# 1) Initialize clean Wine 9.0 prefix in Windows 10 mode (required by MT5 build 4000+ IPC)
+# 1) Initialize clean Wine 9.0 prefix in Windows 10 mode via winecfg (required by MT5 build 4000+)
 RUN mkdir -p "${WINEPREFIX}" && \
     ulimit -n 4096 && \
     wineboot --init && \
     wineserver -w && \
-    wine reg add "HKEY_CURRENT_USER\\Software\\Wine" /v Version /t REG_SZ /d "win10" /f && \
+    winecfg -v=win10 && \
     (wineserver -k || true)
 
 # 2) Copy pre-installed MT5 terminal from mt5-base
