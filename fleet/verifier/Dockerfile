@@ -4,6 +4,7 @@ FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEDEBUG=-all \
+    WINEDLLOVERRIDES="mscoree=d;mshtml=d" \
     PYTHONUNBUFFERED=1 \
     DISPLAY=:99 \
     WINEPREFIX=/opt/mt5/wineprefix \
@@ -34,13 +35,13 @@ RUN mkdir -p /etc/apt/keyrings && \
     rm -rf /var/lib/apt/lists/* && \
     wine --version
 
-# 1) Initialize a clean Wine prefix FIRST (parent /opt/mt5 must exist, empty wineprefix dir, cap ulimit -n to prevent 300s Wine hang)
+# 1) Initialize a clean Wine prefix FIRST (mscoree=d;mshtml=d skips Mono/Gecko GUI prompts; no xvfb needed here)
 RUN rm -rf "${WINEPREFIX}" && \
     mkdir -p "${WINEPREFIX}" && \
     ulimit -n 4096 && \
-    WINEDEBUG=err+all timeout 60 xvfb-run -a wineboot --init && \
+    WINEDEBUG=err+all timeout 60 wineboot --init && \
     wineserver -w && \
-    WINEDEBUG=err+all timeout 30 xvfb-run -a wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f && \
+    WINEDEBUG=err+all timeout 30 wine reg add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Auto /t REG_SZ /d "0" /f && \
     wineserver -w
 
 # 2) Copy pre-installed MT5 terminal AFTER prefix is initialized
