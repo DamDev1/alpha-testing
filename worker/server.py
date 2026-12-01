@@ -8,6 +8,14 @@ import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
+# Ensure UTF-8 stdout/stderr under Windows & Wine (prevents cp1252 UnicodeEncodeError)
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+
 import config
 import event_bus
 import mt5_engine
@@ -261,14 +269,6 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def server_bind(self):
-        try:
-            if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
-                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        except Exception:
-            pass
-        super().server_bind()
-
     def handle_error(self, request, client_address):
         exc_type, _, _ = sys.exc_info()
         if exc_type in (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, TimeoutError):
@@ -281,7 +281,7 @@ def run_server():
     try:
         httpd = QuietThreadingHTTPServer(server_address, WorkerRequestHandler)
     except OSError as bind_err:
-        print(f"⚠️ Port {config.PORT} is already in use ({bind_err}). Another AlphaSync worker is already running — exiting to prevent MT5 terminal contention.")
+        print(f"[Worker] ERROR: Port {config.PORT} bind failed ({bind_err}). Exiting.", flush=True)
         sys.exit(1)
 
     execution_mode = os.getenv('EXECUTION_MODE', 'legacy').strip().lower()
@@ -289,17 +289,17 @@ def run_server():
         try:
             copier_thread = threading.Thread(target=worker_copier.run_worker, daemon=True)
             copier_thread.start()
-            print("✅ AlphaSync Trade Copier 24/7 Engine launched in background thread.")
+            print("[Worker] AlphaSync Trade Copier 24/7 Engine launched in background thread.", flush=True)
         except Exception as e:
-            print(f"⚠️ Could not start background trade copier: {e}")
+            print(f"[Worker] WARNING: Could not start background trade copier: {e}", flush=True)
     else:
-        print("ℹ️ EXECUTION_MODE=fleet active — worker/server.py running in account-verification mode (trade copying handled by MT5 Fleet + Signal Server).")
+        print("[Worker] EXECUTION_MODE=fleet active - running in account-verification mode.", flush=True)
 
-    print(f"🚀 AlphaSync Worker API running on http://0.0.0.0:{config.PORT}")
+    print(f"[Worker] AlphaSync Worker API listening on http://0.0.0.0:{config.PORT}", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n[Worker] Shutting down server...")
+        print("\n[Worker] Shutting down server...", flush=True)
         httpd.server_close()
 
 if __name__ == '__main__':

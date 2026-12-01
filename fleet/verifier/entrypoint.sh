@@ -6,6 +6,8 @@ export WINEPREFIX="${WINEPREFIX:-/opt/mt5/wineprefix}"
 export EXECUTION_MODE="${EXECUTION_MODE:-fleet}"
 export PORT="${PORT:-8009}"
 export PYTHONUNBUFFERED=1
+export PYTHONUTF8=1
+export PYTHONIOENCODING=utf-8
 
 ulimit -n 4096 || true
 
