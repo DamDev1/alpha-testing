@@ -8,11 +8,13 @@ import config
 
 MT5_LOCK = threading.RLock()
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
+USE_PORTABLE = os.getenv("MT5_PORTABLE", "false").strip().lower() in ("1", "true", "yes", "on")
+
 
 def init_terminal(path=None, timeout: int = 12000):
     terminal = path or TERMINAL_PATH
     if os.path.exists(terminal):
-        return mt5.initialize(path=terminal, portable=True, timeout=timeout)
+        return mt5.initialize(path=terminal, **({"portable": True} if USE_PORTABLE else {}), timeout=timeout)
     return mt5.initialize(timeout=timeout)
 
 def _is_account_hydrated(info) -> bool:
@@ -48,7 +50,7 @@ def wait_for_account_sync(login_id: int, timeout_sec: float = 10.0):
 
 def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: str, timeout: int = 15000):
     if os.path.exists(TERMINAL_PATH):
-        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, portable=True, timeout=timeout)
+        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, **({"portable": True} if USE_PORTABLE else {}), timeout=timeout)
     return mt5.initialize(server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
 
 def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
