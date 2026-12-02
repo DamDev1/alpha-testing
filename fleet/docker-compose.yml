@@ -82,9 +82,10 @@ services:
     profiles:
       - build-only
 
-  # Pre-built MetaTrader 5 + Wine + WebView2 + RPyC bridge (:8001) + browser VNC (:3000)
+  # Pre-built MetaTrader 5 + Wine 10.0.0.0 (fixes debugger detection) + RPyC bridge (:8001) + browser VNC (:3000)
   mt5-vnc:
-    image: gmag11/metatrader5_vnc:latest
+    build:
+      context: ./mt5-vnc
     container_name: alphasync-mt5-vnc
     restart: unless-stopped
     environment:

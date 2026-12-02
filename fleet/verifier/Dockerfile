@@ -13,9 +13,9 @@ RUN apt-get update -qq && \
 
 WORKDIR /app/worker
 
-# Install Linux-native dependencies + mt5linux RPyC bridge (connects to gmag11/metatrader5_vnc:8001)
+# Install Linux-native dependencies + rpyc (connects directly to gmag11/metatrader5_vnc:8001)
 RUN pip install --no-cache-dir \
-      "mt5linux>=0.1.9" \
+      "rpyc>=5.3.0,<7.0.0" \
       "numpy<2" \
       "pymongo>=4.6.1" \
       "cryptography>=41.0.7" \
