@@ -51,7 +51,7 @@ class _MT5BridgeProxy:
                         self._conn.close()
                     except Exception:
                         pass
-                import rpyc
+                import rpyc  # type: ignore[import-not-found]
                 self._conn = rpyc.classic.connect(self._host, self._port)
                 self._conn._config['sync_request_timeout'] = 60
                 self._remote_mt5 = self._conn.modules.MetaTrader5

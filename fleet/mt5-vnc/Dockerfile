@@ -13,3 +13,6 @@ RUN mkdir -pm755 /etc/apt/keyrings && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
     wine --version
+
+# Bypass buggy PyPI mt5linux 1.1.1 (SyntaxError on Python 3.11 line 1755) by launching Windows rpyc_classic directly on port 8001
+RUN sed -i 's|python3 -m mt5linux --host 0.0.0.0 -p \$mt5server_port -w \$wine_executable python.exe &|$wine_executable python.exe -m rpyc.cli.rpyc_classic --host 0.0.0.0 -p $mt5server_port \&|g' /Metatrader/start.sh
