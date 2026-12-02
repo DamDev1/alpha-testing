@@ -76,10 +76,13 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
                 return False, f"MT5 login failed on {server_clean}: {err}"
     else:
         # Cold start: initialize directly WITH credentials instead of blocking 60s on empty terminal
+        print(f"[MT5] Initializing terminal for #{login_id} on {server_clean}...", flush=True)
         logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
         if not logged_in:
             err = mt5.last_error()
+            print(f"[MT5] Initialize failed for #{login_id} on {server_clean}: {err}", flush=True)
             return False, f"Failed to initialize MT5 terminal for #{login_id} on {server_clean}: {err}"
+        print(f"[MT5] Initialized OK for #{login_id} on {server_clean}", flush=True)
 
     synced = wait_for_account_sync(login_id, timeout_sec=10.0)
     if synced is None:
