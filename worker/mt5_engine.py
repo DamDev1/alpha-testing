@@ -3,7 +3,7 @@ import time
 import random
 import threading
 from datetime import datetime, timedelta
-import MetaTrader5 as mt5
+from mt5_adapter import mt5, is_bridge_mode
 import config
 
 MT5_LOCK = threading.RLock()
@@ -57,7 +57,12 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
     pass_clean = str(password).strip()
 
     # Fast-path ONLY if terminal IPC is already live (avoids 60s cold-start wait when no account is logged in yet)
-    if mt5.terminal_info() is not None:
+    try:
+        term_info = mt5.terminal_info()
+    except (ConnectionError, OSError, EOFError) as conn_err:
+        return False, f"MT5 bridge is still starting up ({conn_err}). Please wait 30 seconds and try again."
+
+    if term_info is not None:
         curr = mt5.account_info()
         if curr and curr.login == login_id and _is_account_hydrated(curr):
             return True, "Already logged in"

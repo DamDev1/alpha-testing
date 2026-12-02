@@ -64,9 +64,13 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
             uptime_sec = int(time.time() - START_TIME)
             execution_mode = os.getenv('EXECUTION_MODE', 'legacy').strip().lower()
             if execution_mode == 'fleet':
+                from mt5_adapter import is_bridge_mode, check_bridge_tcp
+                bridge_ready = check_bridge_tcp(timeout=1.0) if is_bridge_mode() else True
                 self._send_json(200, {
                     "status": "online",
                     "mode": "fleet",
+                    "bridgeMode": is_bridge_mode(),
+                    "bridgeReady": bridge_ready,
                     "uptimeSeconds": uptime_sec
                 })
                 return
@@ -75,7 +79,7 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
             mt5_ok = copier_alive
             if mt5_engine.MT5_LOCK.acquire(blocking=False):
                 try:
-                    import MetaTrader5 as mt5
+                    from mt5_adapter import mt5
                     mt5_ok = (mt5.terminal_info() is not None) or mt5_engine.init_terminal(config.MT5_TERMINAL_PATH)
                 except Exception:
                     mt5_ok = False
