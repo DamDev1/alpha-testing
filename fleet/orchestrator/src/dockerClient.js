@@ -43,15 +43,6 @@ function sanitizeContainerName(role, accountKey) {
   return `alphasync-${safeRole}-${safeKey}`.slice(0, 60);
 }
 
-function resolveStartupSymbol(spec) {
-  const candidate = spec.startupSymbol ? String(spec.startupSymbol).trim() : '';
-  const isExness = /exness/i.test(String(spec.mt5Server || ''));
-  if ((!candidate || candidate.toUpperCase() === 'EURUSD') && isExness) {
-    return 'EURUSDm';
-  }
-  return candidate || 'EURUSD';
-}
-
 function dockerHttpRequest(endpoint, method, path, bodyObj = null, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
     const payload = bodyObj ? JSON.stringify(bodyObj) : null;
@@ -127,11 +118,9 @@ export function createFleetDriver(options = {}) {
   ).trim();
   const defaultSignalUrl = (
     options.signalServerUrl ||
-    process.env.INTERNAL_SIGNAL_SERVER_URL ||
     process.env.SIGNAL_SERVER_URL ||
     'http://signal-server:8010'
   ).trim();
-  const internalSignalUrl = (process.env.INTERNAL_SIGNAL_SERVER_URL || '').trim();
   const allowDemoMt5 =
     String(options.allowDemoMt5 ?? process.env.ALLOW_DEMO_MT5 ?? 'false').toLowerCase() === 'true';
 
@@ -345,19 +334,16 @@ export function createFleetDriver(options = {}) {
       }
 
       const containerName = sanitizeContainerName(spec.role, spec.accountKey);
-      const resolvedSignalUrl = internalSignalUrl || spec.signalServerUrl || defaultSignalUrl;
-      const startupSymbol = resolveStartupSymbol(spec);
       const envList = [
         `ALPHASYNC_ROLE=${spec.role}`,
         `MT5_LOGIN=${spec.mt5Login}`,
         `MT5_SERVER=${spec.mt5Server}`,
         `MT5_PASSWORD=${spec.mt5Password}`,
-        `SIGNAL_SERVER_URL=${resolvedSignalUrl}`,
+        `SIGNAL_SERVER_URL=${spec.signalServerUrl || defaultSignalUrl}`,
         `SYNC_KEY=${spec.syncKey}`,
         `STRATEGY_ID=${spec.strategyId || ''}`,
         `ACCOUNT_KEY=${spec.accountKey}`,
         `COPIER_USER_ID=${spec.copierUserId || ''}`,
-        `DEFAULT_SYMBOL=${startupSymbol}`,
         `ALLOW_DEMO_MT5=${allowDemoMt5 ? 'true' : 'false'}`,
       ];
 

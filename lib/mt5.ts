@@ -111,23 +111,14 @@ export async function verifyRealMT5Credentials(
 
   // 1. Try MT5 Worker HTTP API first if configured (or default local worker)
   if (workerUrl && workerUrl.trim().length > 0) {
-    const res = await callWorkerPost<MT5VerificationResult>('/api/verify', payload, 45000);
+    const res = await callWorkerPost<MT5VerificationResult>('/api/verify', payload, 14000);
     if (res.ok && res.data) {
       return res.data;
     }
     if (res.data?.error) {
       return res.data;
     }
-    // Never fall back to spawning local `python` when a remote MT5_WORKER_URL is configured
-    // (especially on Vercel/Linux where local Windows MetaTrader5 Python does not exist).
-    const isRemote = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(workerUrl.trim());
-    if (isRemote || process.env.VERCEL) {
-      return {
-        success: false,
-        error: `MT5 verification service unreachable or timed out (${res.networkError || `HTTP ${res.status}`}). Please try again in a moment.`,
-      };
-    }
-    console.warn('Local MT5 Worker verification call failed, falling back to local runner if available:', res.networkError);
+    console.warn('Remote MT5 Worker verification call failed, falling back to local runner if available:', res.networkError);
   }
 
   // 2. Local Python runner fallback (for local Windows development)
@@ -178,7 +169,7 @@ export async function requestMT5OwnershipChallenge(params: {
       login: String(params.login).trim(),
       password: String(params.password).trim(),
     },
-    45000
+    15000
   );
 
   if (res.data) {
@@ -214,7 +205,7 @@ export async function verifyMT5OwnershipChallenge(params: {
       targetPrice: params.targetPrice,
       brokerChallengeTime: params.brokerChallengeTime,
     },
-    45000
+    15000
   );
 
   if (res.data) {

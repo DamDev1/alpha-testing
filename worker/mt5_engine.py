@@ -3,19 +3,17 @@ import time
 import random
 import threading
 from datetime import datetime, timedelta
-from mt5_adapter import mt5, is_bridge_mode
+import MetaTrader5 as mt5
 import config
 
 MT5_LOCK = threading.RLock()
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
-USE_PORTABLE = os.getenv("MT5_PORTABLE", "false").strip().lower() in ("1", "true", "yes", "on")
 
-
-def init_terminal(path=None, timeout: int = 12000):
+def init_terminal(path=None):
     terminal = path or TERMINAL_PATH
     if os.path.exists(terminal):
-        return mt5.initialize(path=terminal, **({"portable": True} if USE_PORTABLE else {}), timeout=timeout)
-    return mt5.initialize(timeout=timeout)
+        return mt5.initialize(path=terminal)
+    return mt5.initialize()
 
 def _is_account_hydrated(info) -> bool:
     if info is None:
@@ -48,23 +46,18 @@ def wait_for_account_sync(login_id: int, timeout_sec: float = 10.0):
         time.sleep(0.2)
     return None
 
-def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: str, timeout: int = 15000):
+def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: str, timeout: int = 10000):
     if os.path.exists(TERMINAL_PATH):
-        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, **({"portable": True} if USE_PORTABLE else {}), timeout=timeout)
+        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
     return mt5.initialize(server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
 
-def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
+def login_to_mt5(server: str, login: int, password: str, timeout: int = 10000):
     server_clean = str(server).strip()
     login_id = int(str(login).strip())
     pass_clean = str(password).strip()
 
-    # Fast-path ONLY if terminal IPC is already live (avoids 60s cold-start wait when no account is logged in yet)
-    try:
-        term_info = mt5.terminal_info()
-    except (ConnectionError, OSError, EOFError) as conn_err:
-        return False, f"MT5 bridge is still starting up ({conn_err}). Please wait 30 seconds and try again."
-
-    if term_info is not None:
+    # Fast-path if terminal is already initialized and hydrated on the target account
+    if init_terminal():
         curr = mt5.account_info()
         if curr and curr.login == login_id and _is_account_hydrated(curr):
             return True, "Already logged in"
@@ -82,14 +75,14 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 15000):
             else:
                 return False, f"MT5 login failed on {server_clean}: {err}"
     else:
-        # Cold start: initialize directly WITH credentials instead of blocking 60s on empty terminal
-        print(f"[MT5] Initializing terminal for #{login_id} on {server_clean}...", flush=True)
+        # Terminal initialize() without credentials failed (e.g. -6 Authorization failed on last GUI account).
+        # Re-initialize directly with this account's credentials instead of aborting.
+        mt5.shutdown()
+        time.sleep(0.3)
         logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
         if not logged_in:
             err = mt5.last_error()
-            print(f"[MT5] Initialize failed for #{login_id} on {server_clean}: {err}", flush=True)
             return False, f"Failed to initialize MT5 terminal for #{login_id} on {server_clean}: {err}"
-        print(f"[MT5] Initialized OK for #{login_id} on {server_clean}", flush=True)
 
     synced = wait_for_account_sync(login_id, timeout_sec=10.0)
     if synced is None:

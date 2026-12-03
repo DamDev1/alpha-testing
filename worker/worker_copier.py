@@ -5,7 +5,7 @@ import signal
 import threading
 from datetime import datetime, timezone, timedelta
 from pymongo import MongoClient
-from mt5_adapter import mt5
+import MetaTrader5 as mt5
 from colorama import init, Fore, Style
 
 import config
