@@ -59,7 +59,7 @@ function wrapEmailLayout(params: {
       </div>
       <hr style="border: none; border-top: 1px solid #1e293b; margin: 24px 0 16px 0;" />
       <p style="font-size: 11px; line-height: 1.5; color: #64748b; margin: 0;">
-        AlphaSync Automated MT5 Copy Trading &bull; Live Verified Traders &bull; 30-Day Win-Guarantee Escrow
+        AlphaSync Automated MT5 Copy Trading &bull; Live Verified Traders
       </p>
     </div>
   `;
@@ -220,7 +220,7 @@ export async function sendWelcomeEmail(params: {
     : `
       <ul style="padding-left: 18px; margin: 12px 0 18px 0; color: #cbd5e1;">
         <li style="margin-bottom: 6px;">Connect your MT5 account to prepare automated execution.</li>
-        <li style="margin-bottom: 6px;">Browse verified traders and pick a strategy backed by the 30-Day Win-Guarantee.</li>
+        <li style="margin-bottom: 6px;">Browse verified traders and pick a strategy that fits your risk goals.</li>
         <li>Configure your lot multiplier, max open trades, and equity stop floor.</li>
       </ul>
     `;

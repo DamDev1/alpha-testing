@@ -10,7 +10,6 @@ import {
   Clock,
   ExternalLink,
   Percent,
-  RotateCcw,
   Server,
   Sliders,
   UserCheck,
@@ -20,16 +19,12 @@ import {
 interface ActiveSubscriptionsListProps {
   subscriptions: Subscription[];
   walletBalance: number;
-  claimingSubId: string | null;
-  onClaimRefund: (sub: Subscription) => void;
   onEditRisk: (sub: Subscription) => void;
 }
 
 export function ActiveSubscriptionsList({
   subscriptions,
   walletBalance,
-  claimingSubId,
-  onClaimRefund,
   onEditRisk,
 }: ActiveSubscriptionsListProps) {
   return (
@@ -47,7 +42,6 @@ export function ActiveSubscriptionsList({
         <div className="grid grid-cols-1 gap-3.5">
           {subscriptions.map((sub) => {
             const isProportional = sub.lotSizingMode !== 'FIXED';
-            const isEscrowLocked = !sub.escrowStatus || sub.escrowStatus === 'LOCKED';
 
             return (
               <Card key={sub.id} hoverable padding="sm" className="sm:p-5 shadow-sm space-y-3.5">
@@ -153,22 +147,6 @@ export function ActiveSubscriptionsList({
                       <span>Inspect</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </Link>
-
-                    {isEscrowLocked && (
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        isLoading={claimingSubId === sub.id}
-                        onClick={() => onClaimRefund(sub)}
-                        leftIcon={<RotateCcw className="w-3.5 h-3.5 text-warning" />}
-                        className="col-span-2 sm:col-span-1 justify-center"
-                      >
-                        <span className="sm:hidden">Claim Refund (${sub.monthlyPrice})</span>
-                        <span className="hidden sm:inline">
-                          Trader Didn&apos;t Win (Refund ${sub.monthlyPrice} to Wallet)
-                        </span>
-                      </Button>
-                    )}
                   </div>
                 </div>
               </Card>
@@ -187,7 +165,7 @@ export function ActiveSubscriptionsList({
             <p className="text-xs text-theme-muted max-w-md mx-auto">
               {walletBalance > 0
                 ? `You have $${walletBalance.toFixed(2)} in your wallet. Pick a verified trader to start copying.`
-                : 'Browse verified traders and start copying with 30-day win-guarantee protection.'}
+                : 'Browse verified traders and start copying with full risk controls.'}
             </p>
           </div>
           <Link

@@ -13,7 +13,6 @@ import {
   ArrowRight,
   Zap,
   CheckCircle2,
-  Shield,
   Sliders,
   AlertTriangle,
   ChevronLeft,
@@ -396,12 +395,6 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         <span className="text-theme-muted">Wallet Balance After Payment:</span>
                         <span className="font-mono-nums font-bold text-profit">
                           ${((walletBalance || 0) - strategy.monthlyPrice).toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl surface-card text-[11px] text-theme-muted flex items-start gap-2 mt-2">
-                        <Shield className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-                        <span>
-                          <strong>30-Day Win Guarantee:</strong> If {strategy.traderName} does not win within 30 days, 100% of this fee is refunded to your wallet.
                         </span>
                       </div>
                     </div>

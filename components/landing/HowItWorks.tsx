@@ -36,7 +36,7 @@ const copierSteps: StepItem[] = [
     number: '03',
     title: 'Start copying',
     description:
-      'Choose a strategy, set your risk preferences and start copying, backed by our 30-day win guarantee.',
+      'Choose a strategy, set your risk preferences and start copying automatically.',
     Icon: Settings2,
   },
 ];

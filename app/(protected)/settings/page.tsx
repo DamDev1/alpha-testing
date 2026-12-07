@@ -196,7 +196,7 @@ export default function SettingsPage() {
                       <span>Payout Bank Account</span>
                     </h2>
                     <p className="text-[11px] text-theme-muted mt-0.5">
-                      Subscriber earnings released from escrow are transferred to this bank account when you request a withdrawal.
+                      Subscriber earnings are transferred to this bank account when you request a withdrawal.
                     </p>
                   </div>
 

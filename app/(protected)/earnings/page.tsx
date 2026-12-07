@@ -120,7 +120,7 @@ export default function EarningsPage() {
                   </Badge>
                 </div>
                 <p className="text-xs text-theme-muted mt-0.5">
-                  Earnings from subscribers who copy your strategy when you deliver a winning 30-day cycle.
+                  Earnings from subscribers who copy your strategy, credited directly to your Trader Wallet.
                 </p>
               </div>
             </div>
@@ -131,7 +131,7 @@ export default function EarningsPage() {
               leftIcon={<Download className="w-3.5 h-3.5" />}
               className="w-full sm:w-auto shrink-0"
             >
-              Withdraw Unlocked Payout (${walletBalance.toFixed(2)})
+              Withdraw Earnings (${walletBalance.toFixed(2)})
             </Button>
           </Card>
 

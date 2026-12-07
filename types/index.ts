@@ -41,8 +41,8 @@ export interface User {
   emailVerified?: boolean;
   createdAt: string;
   isSuspended?: boolean;
-  walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only unlocked payouts
-  escrowBalance?: number; // Copier: Active 30-day protected fees | Trader: Locked 30-day subscriber fees
+  walletBalance?: number; // Copier: Fund-only subscription credits | Trader: Withdraw-only earnings
+  escrowBalance?: number; // Legacy escrow field retained for backward compatibility
   totalWithdrawn?: number;
   payoutBank?: string;
   payoutAccount?: string;

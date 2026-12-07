@@ -4,7 +4,6 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Strategy from '@/models/Strategy';
 import Subscription from '@/models/Subscription';
-import TradeLog from '@/models/TradeLog';
 import PayoutRequest from '@/models/PayoutRequest';
 import WalletTransaction from '@/models/WalletTransaction';
 import { getPlatformSettings } from '@/models/PlatformSettings';
@@ -103,10 +102,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, amount, subscriptionId, didTraderWin, reason } = body;
 
-    // SETTLE 30-DAY WIN-GUARANTEE ESCROW
+    // ADMIN SUBSCRIPTION REFUND / LEGACY SETTLEMENT
     if (action === 'SETTLE_30D_CYCLE') {
       if (!subscriptionId || !mongoose.Types.ObjectId.isValid(String(subscriptionId))) {
         return NextResponse.json({ error: 'Valid Subscription ID is required' }, { status: 400 });
+      }
+
+      if (payload.role !== 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Forbidden: Only Admin can process subscription refunds.' },
+          { status: 403 }
+        );
       }
 
       const sub = await Subscription.findById(String(subscriptionId)).lean();
@@ -114,63 +120,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
       }
 
-      const isAdmin = payload.role === 'ADMIN';
-      const isOwningCopier = String(sub.copierUserId) === payload.userId;
-
-      if (!isAdmin && !isOwningCopier) {
-        return NextResponse.json(
-          { error: 'Forbidden: Only Admin or the subscribing Copy Trader can claim a guarantee refund.' },
-          { status: 403 }
-        );
-      }
-
-      let resolvedDidWin = Boolean(didTraderWin);
-      if (!isAdmin) {
-        // Copiers can only claim a no-win guarantee refund after the 30-day cycle ends with <= 0 net profit
-        resolvedDidWin = false;
-
-        if (sub.expiryDate && new Date() < new Date(sub.expiryDate)) {
-          return NextResponse.json(
-            {
-              error: `30-day win-guarantee period has not ended yet (ends ${new Date(sub.expiryDate).toLocaleDateString()}).`,
-            },
-            { status: 400 }
-          );
-        }
-
-        const closedAgg = await TradeLog.aggregate([
-          {
-            $match: {
-              subscriptionId: sub._id,
-              status: 'CLOSED',
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              netProfit: {
-                $sum: {
-                  $ifNull: ['$profit', { $ifNull: ['$realizedProfit', 0] }],
-                },
-              },
-            },
-          },
-        ]);
-
-        const netProfit = Number(closedAgg?.[0]?.netProfit || 0);
-        if (netProfit > 0.01) {
-          return NextResponse.json(
-            {
-              error: `This strategy finished your cycle in net profit (+$${netProfit.toFixed(2)}) and is not eligible for a no-win guarantee refund.`,
-            },
-            { status: 400 }
-          );
-        }
-      }
-
       const result = await settleSubscriptionGuarantee(
         String(subscriptionId),
-        resolvedDidWin,
+        Boolean(didTraderWin),
         reason
       );
 

@@ -32,7 +32,7 @@ export function WalletBalanceCard({
             </Badge>
           </div>
           <p className="text-xs text-theme-muted mt-1 leading-relaxed">
-            Fund your wallet to copy verified traders with 30-day win-guarantee protection.
+            Fund your wallet to pay for Sync Agents and copy verified traders.
           </p>
         </div>
       </div>
@@ -59,7 +59,7 @@ export function WalletBalanceCard({
             {activeCount} {activeCount === 1 ? 'Trader' : 'Traders'}
           </span>
           <span className="text-[10px] text-profit font-sans font-semibold block mt-0.5 truncate">
-            30D win guarantee
+            Monthly plans
           </span>
         </div>
       </div>

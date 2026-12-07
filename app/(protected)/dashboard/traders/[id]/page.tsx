@@ -275,7 +275,6 @@ function TraderProfileContent({ paramsPromise }: { paramsPromise: Promise<{ id: 
                     ${trader.monthlyPrice}
                   </span>
                   <span className="text-xs text-theme-muted"> /mo</span>
-                  <span className="text-[10px] text-profit font-semibold block">30-Day Win-Guarantee</span>
                 </div>
 
                 <Button

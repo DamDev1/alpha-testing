@@ -49,7 +49,7 @@ export default function BrowseTraders({ onSubscribe }: BrowseTradersProps) {
           Browse Verified Traders
         </h1>
         <p className="text-sm text-alpha-navy/70 mt-1">
-          Inspect live-verified MT5 master traders and subscribe with 30-day win protection.
+          Inspect live-verified MT5 master traders and subscribe with custom risk controls.
         </p>
       </div>
 

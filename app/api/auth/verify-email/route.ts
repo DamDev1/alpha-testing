@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
         message:
           user.role === 'TRADER'
             ? 'Your email is verified! Connect your live MT5 account via read-only investor credentials to start verification.'
-            : 'Your email is verified! Connect your MT5 copier account and follow verified traders with the 30-Day Win-Guarantee.',
+            : 'Your email is verified! Connect your MT5 copier account and start following verified traders.',
         traderName: 'AlphaSync Team',
         type: 'WELCOME',
         skipEmail: true,

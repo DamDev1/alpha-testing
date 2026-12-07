@@ -177,7 +177,7 @@ async function handleAdminAction(
           userId: String(strategy.userId),
           email: traderUser?.email,
           title: '✅ Real Trader Account Verified & Published!',
-          message: `Congratulations! Your live MT5 strategy "${strategy.strategyTitle}" is verified and now live on the Marketplace accepting subscribers under the 30-Day Win-Guarantee.`,
+          message: `Congratulations! Your live MT5 strategy "${strategy.strategyTitle}" is verified and now live on the Marketplace accepting subscribers.`,
           traderName: strategy.traderName,
           type: 'VERIFICATION_APPROVED',
           skipEmail: hasTraderEmail,

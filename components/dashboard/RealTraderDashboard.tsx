@@ -752,7 +752,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
                 <span>Connected Copy Traders ({myActiveSubscribers.length})</span>
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Capital mirroring your trades under the 30-Day Win-Guarantee.
+                Copy traders actively mirroring your verified strategy.
               </p>
             </div>
             <Link

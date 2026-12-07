@@ -314,7 +314,7 @@ export async function POST(req: NextRequest) {
         platformFee,
         traderPayout,
         status: 'ACTIVE',
-        escrowStatus: 'LOCKED',
+        escrowStatus: 'RELEASED_TO_TRADER',
         cycleNetProfit: 0,
         startDate,
         expiryDate,
@@ -340,11 +340,15 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Lock Real Trader payout in 30-Day Escrow Balance until cycle completes profitably
+    // Credit Real Trader payout directly to withdrawable Trader Wallet balance
+    let updatedTraderWalletBalance = traderPayout;
     if (strategy.userId) {
-      await User.findByIdAndUpdate(strategy.userId, {
-        $inc: { escrowBalance: traderPayout },
-      });
+      const updatedTrader = await User.findByIdAndUpdate(
+        strategy.userId,
+        { $inc: { walletBalance: traderPayout } },
+        { new: true }
+      ).lean();
+      updatedTraderWalletBalance = updatedTrader?.walletBalance ?? traderPayout;
     }
 
     // Record Copy Trader Wallet Debit
@@ -360,17 +364,16 @@ export async function POST(req: NextRequest) {
       status: 'COMPLETED',
     });
 
-    // Record Real Trader Escrow Credit
+    // Record Real Trader Direct Wallet Credit
     if (strategy.userId) {
-      const updatedTrader = await User.findById(strategy.userId).lean();
       await WalletTransaction.create({
         userId: String(strategy.userId),
         userRole: 'TRADER',
         type: 'SUBSCRIBER_EARNING',
         direction: 'CREDIT',
         amount: traderPayout,
-        balanceAfter: updatedTrader?.escrowBalance || traderPayout,
-        description: `Escrowed subscriber payout from ${strategy.strategyTitle} (MT5 #${mt5Login})`,
+        balanceAfter: updatedTraderWalletBalance,
+        description: `Subscriber payout from ${strategy.strategyTitle} (MT5 #${mt5Login})`,
         reference: `TRADER-EARN-${String(subscription._id)}`,
         status: 'COMPLETED',
       });
@@ -380,8 +383,8 @@ export async function POST(req: NextRequest) {
     await dispatchNotification({
       userId: user.userId,
       email: user.email,
-      title: '🛡️ Subscription Active (30-Day Win-Guarantee Protected)',
-      message: `Your $${monthlyPrice.toFixed(2)} subscription to ${strategy.traderName} is now locked in 30-Day Escrow. If ${strategy.traderName} does not win over the next 30 days, 100% of your fee is refunded to your Subscription Wallet!`,
+      title: '🛡️ Subscription Active',
+      message: `Your $${monthlyPrice.toFixed(2)} subscription to ${strategy.traderName} (${strategy.strategyTitle}) is now active for 30 days on MT5 #${mt5Login}.`,
       traderName: strategy.traderName,
       type: 'SUB_RENEW',
       profit: monthlyPrice,
@@ -390,8 +393,8 @@ export async function POST(req: NextRequest) {
     if (strategy.userId) {
       await dispatchNotification({
         userId: String(strategy.userId),
-        title: '🎉 New Subscriber Connected (Escrow Locked)',
-        message: `A new copy trader subscribed to "${strategy.strategyTitle}". $${traderPayout.toFixed(2)} has been placed in your 30-Day Escrow Wallet and will unlock for withdrawal when you finish the 1-month cycle in profit.`,
+        title: '🎉 New Subscriber Connected',
+        message: `A new copy trader subscribed to "${strategy.strategyTitle}". $${traderPayout.toFixed(2)} has been credited to your Trader Wallet.`,
         traderName: strategy.traderName,
         type: 'SUB_RENEW',
         profit: traderPayout,

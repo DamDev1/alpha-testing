@@ -23,7 +23,6 @@ export default function WalletView() {
     walletBalance,
     walletHistory,
     fundCopierWallet,
-    settleSubscriptionGuaranteeCycle,
     updateSubscriptionRiskSettings,
     refreshData,
   } = useTrading();
@@ -50,8 +49,6 @@ export default function WalletView() {
       }
     }
   }, []);
-
-  const [claimingSubId, setClaimingSubId] = useState<string | null>(null);
 
   // Edit risk settings modal
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
@@ -170,21 +167,6 @@ export default function WalletView() {
     }, 1200);
   };
 
-  const handleClaimNoWinRefund = async (sub: Subscription) => {
-    setClaimingSubId(sub.id);
-    try {
-      await settleSubscriptionGuaranteeCycle(
-        sub.id,
-        false,
-        `${sub.traderName} did not win during the 30-day guarantee period — fully refunded to your wallet`
-      );
-    } catch {
-      // handled by context alert
-    } finally {
-      setClaimingSubId(null);
-    }
-  };
-
   const openEditModal = (sub: Subscription) => {
     setEditingSub(sub);
     setEditMode(sub.lotSizingMode || 'PROPORTIONAL');
@@ -267,8 +249,6 @@ export default function WalletView() {
           <ActiveSubscriptionsList
             subscriptions={activeSubs}
             walletBalance={walletBalance}
-            claimingSubId={claimingSubId}
-            onClaimRefund={(sub) => void handleClaimNoWinRefund(sub)}
             onEditRisk={openEditModal}
           />
 

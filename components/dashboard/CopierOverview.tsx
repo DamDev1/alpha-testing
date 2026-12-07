@@ -52,7 +52,7 @@ const onboardingSteps = [
     step: '03',
     title: 'Start copying with control',
     description:
-      'Set custom lot sizing, emergency equity floor, and mirror trades with 30-Day Win-Guarantee protection.',
+      'Set custom lot sizing, emergency equity floor, and mirror verified trades automatically.',
     Icon: ShieldCheck,
     active: false,
     href: '/wallet',
@@ -466,8 +466,8 @@ export default function CopierOverview({}: CopierOverviewProps) {
           </div>
 
           <div className="mt-5 border-t border-alpha-border pt-4 flex items-center justify-between text-xs">
-            <span className="text-slate-500">30-Day Win-Guarantee:</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400">Active Protection</span>
+            <span className="text-slate-500">Billing Cycle:</span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">Monthly (30 Days)</span>
           </div>
         </div>
 

@@ -41,7 +41,7 @@ export function WalletHistorySection({
               <span>Wallet History ({walletHistory.length})</span>
             </h3>
             <p className="text-[11px] text-theme-muted mt-0.5">
-              Deposits, subscription payments, and guarantee refunds.
+              Deposits, subscription payments, Sync Agent fees, and refunds.
             </p>
           </div>
         </div>

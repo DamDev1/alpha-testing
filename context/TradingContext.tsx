@@ -541,7 +541,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     setAlert({
       type: 'error',
       message:
-        'Strategy auto-paused and removed from Browse Traders! Active copiers in their 30-day guarantee window have been refunded to their wallets.',
+        'Strategy auto-paused and removed from Browse Traders! Active copiers have been refunded to their wallets.',
     });
   };
 
@@ -614,7 +614,7 @@ export function TradingProvider({ children }: { children: React.ReactNode }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const msg = data.error || 'Failed to settle 30-day guarantee cycle';
+      const msg = data.error || 'Failed to settle subscription refund';
       setAlert({ type: 'error', message: msg });
       throw new Error(msg);
     }

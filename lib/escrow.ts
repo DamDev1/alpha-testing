@@ -62,17 +62,17 @@ export async function triggerStrategyCircuitBreaker(
   strategy.isPublic = false;
   strategy.rejectionReason = reason;
 
-  // Find all active subscriptions in their 30-day escrow window
+  // Find all active subscriptions on this strategy
   const activeSubs = await Subscription.find({
     strategyId: strategy._id,
     status: 'ACTIVE',
   });
-  const lockedSubs = activeSubs.filter((s) => !s.escrowStatus || s.escrowStatus === 'LOCKED');
+  const refundableSubs = activeSubs.filter((s) => s.escrowStatus !== 'REFUNDED_TO_COPIER');
 
   let refundedCount = 0;
   let totalRefundedUsd = 0;
 
-  for (const sub of lockedSubs) {
+  for (const sub of refundableSubs) {
     const refundAmount = sub.monthlyPrice || 0;
     const traderLockedCut = sub.traderPayout || Number((refundAmount * 0.9).toFixed(2));
 
@@ -119,7 +119,7 @@ export async function triggerStrategyCircuitBreaker(
   // Notify Fleet Orchestrator & Signal Server so paused master & idle copier containers stop
   if (isFleetExecutionEnabled()) {
     await deprovisionMasterContainer(strategy.mt5Login, strategy.mt5Server).catch(() => null);
-    for (const sub of lockedSubs) {
+    for (const sub of refundableSubs) {
       await syncFleetCopierConfig({
         copierUserId: String(sub.copierUserId),
         mt5Login: sub.mt5Login,
@@ -139,7 +139,7 @@ export async function triggerStrategyCircuitBreaker(
     await dispatchNotification({
       userId: String(strategy.userId),
       title: '⚠️ Strategy Auto-Paused by Risk Circuit Breaker',
-      message: `Your strategy "${strategy.strategyTitle}" was automatically paused and unlisted from Browse Traders (${reason}). ${refundedCount} active subscriber(s) in their 30-day guarantee window were refunded ($${totalRefundedUsd.toFixed(2)}).`,
+      message: `Your strategy "${strategy.strategyTitle}" was automatically paused and unlisted from Browse Traders (${reason}). ${refundedCount} active subscriber(s) were refunded ($${totalRefundedUsd.toFixed(2)}).`,
       traderName: strategy.traderName,
       type: 'CIRCUIT_BREAKER_PAUSED',
     });
@@ -149,9 +149,7 @@ export async function triggerStrategyCircuitBreaker(
 }
 
 /**
- * Evaluates a single subscription's 1-Month (30-Day) Win-Guarantee cycle:
- * - If `didTraderWin === false`: Refunds 100% of `monthlyPrice` to the Copy Trader's Wallet; Trader gets $0.
- * - If `didTraderWin === true`: Releases `traderPayout` from Trader's `escrowBalance` to Trader's withdrawable `walletBalance`.
+ * Settles a subscription refund (Admin manual refund) or releases any legacy escrow lock.
  */
 export async function settleSubscriptionGuarantee(
   subscriptionId: string,
@@ -163,31 +161,43 @@ export async function settleSubscriptionGuarantee(
   amount: number;
   message: string;
 }> {
-  const sub = await Subscription.findOneAndUpdate(
-    {
-      _id: subscriptionId,
-      $or: [{ escrowStatus: 'LOCKED' }, { escrowStatus: { $exists: false } }],
+  const updatePayload = {
+    $set: {
+      escrowStatus: didTraderWin ? ('RELEASED_TO_TRADER' as const) : ('REFUNDED_TO_COPIER' as const),
+      ...(didTraderWin
+        ? {}
+        : {
+            status: 'REFUNDED' as const,
+            refundedAt: new Date(),
+            refundReason: reason || 'Subscription fee refunded to Copy Trader Wallet',
+          }),
     },
-    {
-      $set: {
-        escrowStatus: didTraderWin ? 'RELEASED_TO_TRADER' : 'REFUNDED_TO_COPIER',
-        ...(didTraderWin
-          ? {}
-          : {
-              status: 'REFUNDED',
-              refundedAt: new Date(),
-              refundReason: reason || 'Trader did not finish the 30-day cycle in net profit',
-            }),
-      },
-    },
-    { new: true }
-  );
+  };
+
+  const sub = didTraderWin
+    ? await Subscription.findOneAndUpdate(
+        {
+          _id: subscriptionId,
+          $or: [{ escrowStatus: 'LOCKED' }, { escrowStatus: { $exists: false } }],
+        },
+        updatePayload,
+        { new: true }
+      )
+    : await Subscription.findOneAndUpdate(
+        {
+          _id: subscriptionId,
+          status: { $ne: 'REFUNDED' },
+          escrowStatus: { $ne: 'REFUNDED_TO_COPIER' },
+        },
+        updatePayload,
+        { new: true }
+      );
   if (!sub) {
     const existing = await Subscription.findById(subscriptionId).lean();
     if (!existing) {
       throw new Error('Subscription not found');
     }
-    throw new Error(`This subscription escrow has already been settled (${existing.escrowStatus}).`);
+    throw new Error(`This subscription has already been settled (${existing.escrowStatus || existing.status}).`);
   }
 
   const strategy = await Strategy.findById(sub.strategyId);
@@ -196,8 +206,8 @@ export async function settleSubscriptionGuarantee(
   const traderCut = sub.traderPayout || Number((fullFee * 0.9).toFixed(2));
 
   if (!didTraderWin) {
-    // TRADER DID NOT WIN IN 30 DAYS -> REFUND COPY TRADER WALLET
-    const refundNote = sub.refundReason || 'Trader did not finish the 30-day cycle in net profit';
+    // REFUND COPY TRADER WALLET
+    const refundNote = sub.refundReason || 'Subscription fee refunded to Copy Trader Wallet';
 
     // Atomically credit Copy Trader Wallet (fund-only balance to subscribe to another trader)
     const copier = await User.findByIdAndUpdate(
@@ -252,8 +262,8 @@ export async function settleSubscriptionGuarantee(
     await dispatchNotification({
       userId: String(sub.copierUserId),
       email: sub.copierEmail,
-      title: '💰 30-Day Win-Guarantee Refunded to Your Wallet',
-      message: `${sub.traderName} did not win during your 30-day cycle (${refundNote}). $${fullFee.toFixed(2)} has been refunded to your Subscription Wallet so you can subscribe to another verified trader!`,
+      title: '💰 Subscription Refunded to Your Wallet',
+      message: `Your subscription to ${sub.traderName} (${refundNote}) has been refunded. $${fullFee.toFixed(2)} has been credited back to your Subscription Wallet.`,
       traderName: sub.traderName,
       type: 'ESCROW_REFUNDED',
       profit: fullFee,
@@ -263,8 +273,8 @@ export async function settleSubscriptionGuarantee(
     if (traderUserId) {
       await dispatchNotification({
         userId: String(traderUserId),
-        title: '❌ 30-Day Subscriber Fee Refunded (No Win)',
-        message: `Subscriber #${String(sub.copierUserId).slice(-6)} was refunded $${fullFee.toFixed(2)} from escrow because the 30-day cycle did not close in profit.`,
+        title: '❌ Subscriber Refunded',
+        message: `Subscriber #${String(sub.copierUserId).slice(-6)} was refunded $${fullFee.toFixed(2)} (${refundNote}).`,
         traderName: sub.traderName,
         type: 'ESCROW_REFUNDED',
       });
@@ -274,7 +284,7 @@ export async function settleSubscriptionGuarantee(
       success: true,
       outcome: 'REFUNDED_TO_COPIER',
       amount: fullFee,
-      message: `$${fullFee.toFixed(2)} has been refunded to the Copy Trader's Wallet under the 30-Day Win-Guarantee.`,
+      message: `$${fullFee.toFixed(2)} has been refunded to the Copy Trader's Wallet.`,
     };
   } else {
     // TRADER WON THE 30-DAY CYCLE -> RELEASE ESCROW LOCK WITHOUT DOUBLE-CREDITING WALLET
