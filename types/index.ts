@@ -78,6 +78,7 @@ export interface WalletTransactionItem {
     | 'REFUND'
     | 'SUBSCRIBER_EARNING'
     | 'SUBSCRIBER_REFUND_DEDUCTION'
+    | 'AGENT_PURCHASE'
     | 'WITHDRAWAL_REQUEST'
     | 'WITHDRAWAL_PAID'
     | 'WITHDRAWAL_REJECTED';
@@ -90,6 +91,15 @@ export interface WalletTransactionItem {
   createdAt: string;
 }
 
+export interface SyncAgentItem {
+  id: string;
+  label: string;
+  status: 'ACTIVE' | 'EXPIRED';
+  priceUsd: number;
+  startDate: string;
+  expiryDate: string;
+}
+
 export interface PlatformSettingsConfig {
   platformFeePercent: number;
   maxCopiersPerTrader: number;
@@ -99,6 +109,7 @@ export interface PlatformSettingsConfig {
   autoApproveAfterHours: number;
   minTrades90Days?: number;
   usdToNgnRate?: number;
+  syncAgentMonthlyPrice?: number;
 }
 
 export interface ClosedTrade {

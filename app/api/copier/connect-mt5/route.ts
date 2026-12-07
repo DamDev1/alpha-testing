@@ -3,6 +3,8 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Subscription from '@/models/Subscription';
 import CopierAccount from '@/models/CopierAccount';
+import { getActiveSyncAgentCount } from '@/models/SyncAgent';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
@@ -154,6 +156,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await connectToDatabase();
+
+    // Enforce 0-free Sync Agent requirement before dialing broker if this is a brand-new MT5 account
+    const existingPair = await CopierAccount.findOne({
+      userId: decoded.userId,
+      login: String(mt5Login).trim(),
+      server: mt5Server.trim(),
+    })
+      .select('_id')
+      .lean();
+
+    if (!existingPair) {
+      const [activeAgentsCount, currentCount, settings] = await Promise.all([
+        getActiveSyncAgentCount(decoded.userId),
+        CopierAccount.countDocuments({ userId: decoded.userId }),
+        getPlatformSettings(),
+      ]);
+      const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
+      if (currentCount >= activeAgentsCount) {
+        return NextResponse.json(
+          {
+            error:
+              activeAgentsCount === 0
+                ? `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before connecting an MT5 account.`
+                : `All ${activeAgentsCount} Sync Agent${activeAgentsCount === 1 ? ' is' : 's are'} currently in use. Buy another Sync Agent ($${agentPrice.toFixed(2)}/month) to connect another MT5 account.`,
+            upgradeRequired: true,
+            agentRequired: true,
+            agentPrice,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     // STRICT BROKER VALIDATION: Test credentials live on MT5 broker terminal
     const liveBrokerData = await verifyRealMT5Credentials(
       mt5Server,
@@ -171,8 +207,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    await connectToDatabase();
 
     // Encrypt master password
     const enc = encryptPassword(String(mt5MasterPassword));

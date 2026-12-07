@@ -25,6 +25,7 @@ export default function AdminPlatformRulesPage() {
     minProbationTrades: 3,
     minProbationGainPercent: 10,
     autoApproveAfterHours: 24,
+    syncAgentMonthlyPrice: 10,
   });
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
@@ -238,6 +239,22 @@ export default function AdminPlatformRulesPage() {
                       setSettings((s) => ({
                         ...s,
                         autoApproveAfterHours: Number(e.target.value),
+                      }))
+                    }
+                  />
+
+                  <Input
+                    label="Sync Agent Monthly Price ($)"
+                    type="number"
+                    min="1"
+                    max="500"
+                    step="0.5"
+                    required
+                    value={String(settings.syncAgentMonthlyPrice ?? 10)}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        syncAgentMonthlyPrice: Number(e.target.value),
                       }))
                     }
                   />

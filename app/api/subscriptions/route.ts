@@ -4,6 +4,7 @@ import Subscription from '@/models/Subscription';
 import Strategy from '@/models/Strategy';
 import User from '@/models/User';
 import CopierAccount from '@/models/CopierAccount';
+import { getActiveSyncAgentCount } from '@/models/SyncAgent';
 import WalletTransaction from '@/models/WalletTransaction';
 import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
@@ -175,6 +176,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Enforce Sync Agent ownership unconditionally before dialing broker or charging wallet (0 free Sync Agents)
+    const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
+    const [existingAccount, maxAllowed, currentCount] = await Promise.all([
+      CopierAccount.findOne({
+        userId: user.userId,
+        login: String(mt5Login).trim(),
+        server: mt5Server.trim(),
+      }),
+      getActiveSyncAgentCount(user.userId),
+      CopierAccount.countDocuments({ userId: user.userId }),
+    ]);
+
+    if (maxAllowed === 0) {
+      return NextResponse.json(
+        {
+          error: `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying a strategy.`,
+          upgradeRequired: true,
+          agentRequired: true,
+          agentPrice,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!existingAccount && currentCount >= maxAllowed) {
+      return NextResponse.json(
+        {
+          error: `All ${maxAllowed} Sync Agent${maxAllowed === 1 ? ' is' : 's are'} in use. Buy another Sync Agent ($${agentPrice.toFixed(2)}/month) or select one of your connected accounts.`,
+          upgradeRequired: true,
+          agentRequired: true,
+          agentPrice,
+        },
+        { status: 403 }
+      );
+    }
+
     // STRICT BROKER AUTHENTICATION FOR COPIER:
     // Only real, verified credentials can connect!
     const liveBrokerData = await verifyRealMT5Credentials(
@@ -192,28 +229,6 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       );
-    }
-
-    // Check CopierAccount capacity (enforce standard limit of 3 accounts)
-    const existingAccount = await CopierAccount.findOne({
-      userId: user.userId,
-      login: String(mt5Login).trim(),
-      server: mt5Server.trim(),
-    });
-
-    if (!existingAccount) {
-      const userDoc = (await User.findById(user.userId).lean()) as { maxAccountsLimit?: number } | null;
-      const maxAllowed = userDoc?.maxAccountsLimit || 3;
-      const currentCount = await CopierAccount.countDocuments({ userId: user.userId });
-      if (currentCount >= maxAllowed) {
-        return NextResponse.json(
-          {
-            error: `You have reached your limit of ${maxAllowed} MT5 copier accounts. Please upgrade your plan to connect more accounts or use one of your existing accounts.`,
-            upgradeRequired: true,
-          },
-          { status: 403 }
-        );
-      }
     }
 
     // Dynamic Platform Fee & Trader Payout calculation from Admin PlatformSettings

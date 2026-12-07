@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useCopierAccounts, queryKeys } from '@/lib/queries';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Modal } from '@/components/ui';
+import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
 import DashboardSidebar from '@/components/dashboard/Sidebar';
+import { SyncAgentItem } from '@/types';
 import {
   Server,
   Plus,
@@ -14,7 +16,7 @@ import {
   AlertCircle,
   RefreshCw,
   Lock,
-  Sparkles,
+  Bot,
   ChevronRight,
 } from 'lucide-react';
 
@@ -40,7 +42,9 @@ export default function MyMT5AccountsPage() {
 
   const { data, isLoading: loading, refetch } = useCopierAccounts();
   const accounts = (data?.accounts || []) as CopierAccountItem[];
-  const maxAllowed = data?.maxAllowed || 3;
+  const maxAllowed = data?.maxAllowed ?? 0;
+  const agentPrice = data?.agentPrice ?? 10;
+  const agents = (data?.agents || []) as SyncAgentItem[];
   const [refreshing, setRefreshing] = useState(false);
 
   const handleManualRefresh = async () => {
@@ -59,8 +63,9 @@ export default function MyMT5AccountsPage() {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
-  // Upgrade modal state
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  // Buy / Renew Sync Agent modal state
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [renewTarget, setRenewTarget] = useState<SyncAgentItem | null>(null);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,9 +92,10 @@ export default function MyMT5AccountsPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        if (data.upgradeRequired) {
+        if (data.upgradeRequired || data.agentRequired) {
           setShowAddModal(false);
-          setShowUpgradeModal(true);
+          setRenewTarget(null);
+          setShowAgentModal(true);
         }
         setFormError(data.error || 'Failed to connect MT5 account.');
         setSubmitting(false);
@@ -173,33 +179,82 @@ export default function MyMT5AccountsPage() {
               </div>
             </div>
 
-            {/* Account Slots & Upgrade CTA */}
+            {/* Sync Agents & Buy CTA */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 border-t md:border-t-0 md:border-l border-theme-subtle pt-4 md:pt-0 md:pl-6 shrink-0">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs uppercase font-extrabold text-theme-muted">Account Slots</span>
+                  <span className="text-xs uppercase font-extrabold text-theme-muted">Sync Agents</span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-nums bg-profit/15 text-profit border border-profit/30">
-                    {accountCount} / {maxAllowed} Used
+                    {accountCount} / {maxAllowed} Active
                   </span>
                 </div>
                 {/* Progress bar */}
                 <div className="w-full sm:w-36 h-2 rounded-full bg-[var(--bg-elevated)] mt-1.5 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-profit to-cyan transition-all"
-                    style={{ width: `${Math.min(100, (accountCount / maxAllowed) * 100)}%` }}
+                    style={{
+                      width: `${maxAllowed > 0 ? Math.min(100, (accountCount / maxAllowed) * 100) : 0}%`,
+                    }}
                   />
                 </div>
               </div>
 
               <button
-                onClick={() => setShowUpgradeModal(true)}
+                onClick={() => {
+                  setRenewTarget(null);
+                  setShowAgentModal(true);
+                }}
                 className="w-full sm:w-auto px-3.5 py-2 rounded-xl surface-elevated text-xs font-bold text-cyan hover:bg-cyan/10 border border-cyan/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Upgrade Limit</span>
+                <Bot className="w-3.5 h-3.5" />
+                <span>Buy Sync Agent (${agentPrice.toFixed(0)}/mo)</span>
               </button>
             </div>
           </div>
+
+          {/* ── ACTIVE & EXPIRED SYNC AGENTS STRIP ── */}
+          {agents.length > 0 && (
+            <div className="surface-card rounded-2xl p-4 border border-theme-subtle flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-theme-primary">
+                <Bot className="w-4 h-4 text-cyan shrink-0" />
+                <span>Your Sync Agent Licenses ({agents.filter((a) => a.status === 'ACTIVE').length} Active)</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {agents.map((ag) => {
+                  const isActive = ag.status === 'ACTIVE';
+                  return (
+                    <div
+                      key={ag.id}
+                      className={`px-3 py-1.5 rounded-xl border text-[11px] flex items-center gap-2 ${
+                        isActive
+                          ? 'bg-profit/10 border-profit/30 text-theme-primary'
+                          : 'bg-loss/10 border-loss/30 text-loss'
+                      }`}
+                    >
+                      <span className="font-bold">{ag.label}</span>
+                      <span className="text-theme-muted font-mono-nums">
+                        {isActive ? 'Exp ' : 'Expired '}
+                        {new Date(ag.expiryDate).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenewTarget(ag);
+                          setShowAgentModal(true);
+                        }}
+                        className="font-bold text-cyan hover:underline cursor-pointer"
+                      >
+                        Renew
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* ── ACCOUNTS GRID ── */}
           {loading ? (
@@ -281,7 +336,7 @@ export default function MyMT5AccountsPage() {
                 </Link>
               ))}
 
-              {/* Add Account Card (Slot Available) */}
+              {/* Add Account Card (Sync Agent Available) */}
               {canAddMore && (
                 <button
                   type="button"
@@ -293,10 +348,10 @@ export default function MyMT5AccountsPage() {
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-theme-primary">
-                      Connect Another MT5 Account
+                      Connect MT5 Account
                     </h2>
-                    <p className="text-xs text-theme-muted mt-1 max-w-[200px] mx-auto">
-                      Slot {accountCount + 1} of {maxAllowed} available. Link another account to copy a different trader.
+                    <p className="text-xs text-theme-muted mt-1 max-w-[210px] mx-auto">
+                      Sync Agent {accountCount + 1} of {maxAllowed} ready. Link an MT5 account to copy a Real Trader.
                     </p>
                   </div>
                   <span className="text-xs font-extrabold text-profit mt-1">
@@ -305,7 +360,7 @@ export default function MyMT5AccountsPage() {
                 </button>
               )}
 
-              {/* Upgrade Slot Locked Card (If at max limit) */}
+              {/* Buy Sync Agent Card (0 Free Agents — Must Purchase Before Connecting) */}
               {!canAddMore && (
                 <div className="surface-card rounded-2xl p-6 border border-theme-subtle bg-[var(--bg-surface)]/60 text-center flex flex-col items-center justify-center gap-3 min-h-[260px]">
                   <div className="w-12 h-12 rounded-2xl bg-warning/10 text-warning flex items-center justify-center">
@@ -313,18 +368,27 @@ export default function MyMT5AccountsPage() {
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-theme-primary">
-                      Account Limit Reached (3/3)
+                      {maxAllowed === 0
+                        ? 'No Active Sync Agents (0/0)'
+                        : `All Sync Agents In Use (${accountCount}/${maxAllowed})`}
                     </h2>
-                    <p className="text-xs text-theme-muted mt-1 max-w-[220px] mx-auto">
-                      You are using all 3 standard copier accounts. Upgrade to Pro to connect up to 10 accounts.
+                    <p className="text-xs text-theme-muted mt-1 max-w-[230px] mx-auto">
+                      {maxAllowed === 0
+                        ? `Buy a Sync Agent ($${agentPrice.toFixed(0)}/mo) to run your MT5 account 24/7 in the cloud.`
+                        : `Each Sync Agent runs 1 MT5 account. Buy another Sync Agent ($${agentPrice.toFixed(0)}/mo) to connect more.`}
                     </p>
                   </div>
                   <button
-                    onClick={() => setShowUpgradeModal(true)}
+                    onClick={() => {
+                      setRenewTarget(null);
+                      setShowAgentModal(true);
+                    }}
                     className="px-4 py-2 rounded-xl btn-cta text-xs font-bold cursor-pointer shadow-md inline-flex items-center gap-1.5"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Upgrade Account Limit ($15/mo)
+                    <Bot className="w-3.5 h-3.5" />
+                    {maxAllowed === 0
+                      ? `Buy Sync Agent ($${agentPrice.toFixed(0)}/mo)`
+                      : `Buy Another Agent ($${agentPrice.toFixed(0)}/mo)`}
                   </button>
                 </div>
               )}
@@ -427,71 +491,21 @@ export default function MyMT5AccountsPage() {
         </div>
       </Modal>
 
-      {/* ── MODAL: UPGRADE LIMITS ── */}
-      <Modal
-        isOpen={showUpgradeModal}
-        onClose={() => setShowUpgradeModal(false)}
-        size="sm"
-        className="text-center"
-      >
-        <div className="space-y-5 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center mx-auto">
-            <Sparkles className="w-6 h-6" />
-          </div>
-
-          <div>
-            <h3 className="text-xl font-black text-theme-primary">
-              Upgrade to Pro Multi-Copier
-            </h3>
-            <p className="text-xs text-theme-muted mt-1.5 max-w-xs mx-auto">
-              Connect and manage up to 10 MT5 accounts simultaneously across different brokers and strategies.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl surface-elevated border border-cyan-500/20 text-left space-y-2.5">
-            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-              <span>Up to 10 Simultaneous MT5 Accounts</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-              <span>Independent Risk Controls & Multipliers per Account</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-theme-primary font-bold">
-              <CheckCircle2 className="w-4 h-4 text-profit shrink-0" />
-              <span>Priority Support</span>
-            </div>
-          </div>
-
-          <div className="py-2">
-            <div className="flex items-baseline justify-center gap-1">
-              <span className="text-3xl font-black text-theme-primary font-mono-nums">$15</span>
-              <span className="text-xs text-theme-muted font-bold">/ month</span>
-            </div>
-            <span className="text-[10px] text-theme-muted block mt-0.5">Cancel anytime.</span>
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-center gap-2.5">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setShowUpgradeModal(false)}
-              className="w-full sm:w-auto"
-            >
-              Maybe Later
-            </Button>
-            <Button
-              type="button"
-              variant="cyan"
-              leftIcon={<Sparkles className="w-3.5 h-3.5" />}
-              disabled
-              className="w-full sm:w-auto"
-            >
-              Pro Plan Coming Soon
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* ── MODAL: BUY / RENEW MONTHLY SYNC AGENT ── */}
+      <BuySyncAgentModal
+        isOpen={showAgentModal}
+        onClose={() => {
+          setShowAgentModal(false);
+          setRenewTarget(null);
+        }}
+        agentPrice={agentPrice}
+        renewTarget={renewTarget}
+        onPurchased={() => {
+          if (!renewTarget) {
+            setShowAddModal(true);
+          }
+        }}
+      />
     </div>
   );
 }

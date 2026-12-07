@@ -11,6 +11,7 @@ export interface IPlatformSettings extends Document {
   autoApproveAfterHours: number;
   minTrades90Days: number;
   usdToNgnRate: number;
+  syncAgentMonthlyPrice: number;
   updatedAt: Date;
 }
 
@@ -25,6 +26,7 @@ const PlatformSettingsSchema = new Schema<IPlatformSettings>(
     autoApproveAfterHours: { type: Number, default: 24, min: 1, max: 168 },
     minTrades90Days: { type: Number, default: 3, min: 1, max: 500 },
     usdToNgnRate: { type: Number, default: 1600, min: 100 },
+    syncAgentMonthlyPrice: { type: Number, default: 10, min: 1, max: 500 },
   },
   { timestamps: true }
 );
@@ -47,6 +49,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
         autoApproveAfterHours: 24,
         minTrades90Days: 3,
         usdToNgnRate: 1600,
+        syncAgentMonthlyPrice: 10,
       });
     }
     return {
@@ -58,6 +61,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       autoApproveAfterHours: doc.autoApproveAfterHours ?? 24,
       minTrades90Days: doc.minProbationTrades ?? doc.minTrades90Days ?? 3,
       usdToNgnRate: doc.usdToNgnRate || 1600,
+      syncAgentMonthlyPrice: doc.syncAgentMonthlyPrice ?? 10,
     };
   } catch {
     return {
@@ -69,6 +73,7 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       autoApproveAfterHours: 24,
       minTrades90Days: 3,
       usdToNgnRate: 1600,
+      syncAgentMonthlyPrice: 10,
     };
   }
 }

@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import { TraderStrategy, LotSizingMode } from '@/types';
 import { useCopierAccounts } from '@/lib/queries';
+import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
 import { Button } from '@/components/ui';
 import {
   X,
@@ -19,6 +20,7 @@ import {
   AlertCircle,
   Wallet,
   Lock,
+  Bot,
 } from 'lucide-react';
 
 interface SubscribeDrawerProps {
@@ -62,10 +64,15 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   const [linking, setLinking] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [isBuyAgentOpen, setIsBuyAgentOpen] = useState(false);
 
   // Auto-cached copier accounts via TanStack Query
-  const { data: accountsData } = useCopierAccounts();
+  const { data: accountsData, isLoading: accountsLoading, refetch: refetchAccounts } = useCopierAccounts();
   const savedAccounts = useMemo(() => accountsData?.accounts || [], [accountsData?.accounts]);
+  const maxAgents = typeof accountsData?.maxAllowed === 'number' ? accountsData.maxAllowed : 0;
+  const agentPrice = accountsData?.agentPrice ?? 10;
+  const missingActiveAgent = !accountsLoading && accountsData !== undefined && maxAgents === 0;
+  const canAddNewAccount = savedAccounts.length < maxAgents;
   const [selectedAccountId, setSelectedAccountId] = useState<string>('new');
   const [maxCopiersPerTrader, setMaxCopiersPerTrader] = useState<number>(5);
 
@@ -105,8 +112,18 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   const hasEnoughWalletBalance = (walletBalance || 0) >= strategy.monthlyPrice;
   const deficit = Math.max(0, strategy.monthlyPrice - (walletBalance || 0));
 
-  // Step 1: Proceed with Wallet Checkout (Strictly blocked if balance is insufficient)
+  // Step 1: Proceed with Wallet Checkout (Strictly blocked if no Sync Agent or balance is insufficient)
   const handleProceedToMT5 = () => {
+    if (accountsLoading) {
+      setErrorMsg('Checking your Sync Agent status. Please wait a moment.');
+      return;
+    }
+    if (maxAgents === 0) {
+      setErrorMsg(
+        `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any strategy.`
+      );
+      return;
+    }
     if (isFullCapacity) {
       setErrorMsg(`This strategy has reached its ${maxCopiersPerTrader}-copier maximum capacity.`);
       return;
@@ -124,6 +141,18 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
 
   // Step 2: Finalize MT5 Linking & Activate Subscription (Deducts from Wallet)
   const handleCompleteSubscription = async () => {
+    if (accountsLoading || maxAgents === 0) {
+      setErrorMsg(
+        `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any strategy.`
+      );
+      return;
+    }
+    if (selectedAccountId === 'new' && !canAddNewAccount) {
+      setErrorMsg(
+        `All ${maxAgents} Sync Agent${maxAgents === 1 ? ' is' : 's are'} in use. Select one of your connected accounts or buy another Sync Agent.`
+      );
+      return;
+    }
     if (!hasEnoughWalletBalance) {
       setErrorMsg(
         `Insufficient Subscription Wallet balance ($${walletBalance.toFixed(2)} available; $${strategy.monthlyPrice} required). Please fund your wallet first.`
@@ -183,7 +212,8 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md p-0 sm:p-4 animate-fade-in">
+    <>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md p-0 sm:p-4 animate-fade-in">
       <div className="w-full sm:max-w-lg surface-card rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-theme-primary border border-theme-subtle animate-fade-in-up max-h-[92dvh] pb-[env(safe-area-inset-bottom)]">
 
         {/* ── HEADER ── */}
@@ -266,6 +296,30 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
             {step === 1 && (
               <div className="flex-1 min-h-0 p-4 sm:p-5 space-y-4 overflow-y-auto text-xs animate-fade-in">
                 
+                {/* Sync Agent Guardrail if Copier has 0 active Sync Agents */}
+                {missingActiveAgent && (
+                  <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2.5 text-xs">
+                    <div className="flex items-start gap-2.5">
+                      <Bot className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-theme-primary">Active Sync Agent Required</p>
+                        <p className="text-[11px] text-theme-muted leading-relaxed">
+                          You must have an active monthly Sync Agent (<strong>${agentPrice.toFixed(2)}/30 days</strong>) before you can copy any trader strategy.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsBuyAgentOpen(true)}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-alpha-orange text-alpha-navy font-bold text-xs hover:bg-alpha-orange/90 transition-colors cursor-pointer shadow-xs"
+                    >
+                      <Bot className="w-4 h-4" />
+                      <span>Buy Sync Agent (${agentPrice.toFixed(2)}/mo)</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
                 {/* Copier Capacity Guardrail Notification if Full */}
                 {isFullCapacity && (
                   <div className="p-3.5 rounded-xl badge-loss flex items-center gap-2.5 text-xs font-semibold">
@@ -377,18 +431,32 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   )}
                 </div>
 
-                {/* Action Button: Disabled if insufficient balance or full capacity */}
+                {/* Action Button: Disabled if no Sync Agent, insufficient balance, or full capacity */}
                 <div className="pt-2">
                   <Button
                     type="button"
                     variant="primary"
                     size="lg"
                     onClick={handleProceedToMT5}
-                    disabled={!hasEnoughWalletBalance || isFullCapacity}
-                    icon={hasEnoughWalletBalance ? <ArrowRight className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                    className={`w-full ${!hasEnoughWalletBalance ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    disabled={accountsLoading || maxAgents === 0 || !hasEnoughWalletBalance || isFullCapacity}
+                    icon={
+                      !accountsLoading && maxAgents > 0 && hasEnoughWalletBalance ? (
+                        <ArrowRight className="w-4 h-4" />
+                      ) : (
+                        <Lock className="w-4 h-4" />
+                      )
+                    }
+                    className={`w-full ${
+                      accountsLoading || maxAgents === 0 || !hasEnoughWalletBalance ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
                   >
-                    {hasEnoughWalletBalance ? `Proceed` : `Insufficient Balance`}
+                    {accountsLoading
+                      ? 'Checking Sync Agent...'
+                      : maxAgents === 0
+                        ? 'Sync Agent Required'
+                        : hasEnoughWalletBalance
+                          ? 'Proceed'
+                          : 'Insufficient Balance'}
                   </Button>
                 </div>
               </div>
@@ -423,11 +491,11 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                   </p>
                 </div>
 
-                {/* Account Selection from Multi-Account Slots */}
+                {/* Account Selection from Sync Agents */}
                 {savedAccounts.length > 0 && (
                   <div className="surface-elevated rounded-2xl p-3.5 border border-theme-subtle space-y-2">
                     <label className="text-[10px] uppercase font-semibold text-theme-muted block">
-                      Select Destination Account ({savedAccounts.length}/3 Connected)
+                      Select Destination Account ({savedAccounts.length}/{maxAgents} Sync Agents)
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {savedAccounts.map((acc) => (
@@ -453,7 +521,7 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                         </button>
                       ))}
 
-                      {savedAccounts.length < 3 && (
+                      {canAddNewAccount && (
                         <button
                           type="button"
                           onClick={() => {
@@ -469,10 +537,30 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                           }`}
                         >
                           <span className="font-bold text-theme-primary text-xs">+ Connect New Account</span>
-                          <span className="text-[10px] text-theme-muted block">Slot {savedAccounts.length + 1} of 3</span>
+                          <span className="text-[10px] text-theme-muted block">
+                            Sync Agent {savedAccounts.length + 1} of {maxAgents}
+                          </span>
                         </button>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {selectedAccountId === 'new' && !canAddNewAccount && (
+                  <div className="p-3.5 rounded-xl border border-warning/30 bg-warning/10 text-xs space-y-2">
+                    <div className="font-bold text-warning">
+                      Sync Agent Required (${agentPrice.toFixed(0)}/month)
+                    </div>
+                    <p className="text-theme-muted leading-relaxed">
+                      You have 0 free Sync Agents available to connect a new MT5 account. Buy a Sync Agent first on your MT5 Accounts page.
+                    </p>
+                    <Link
+                      href="/my-mt5-accounts"
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1.5 font-bold text-cyan hover:underline"
+                    >
+                      Go to Buy Sync Agent (${agentPrice.toFixed(0)}/mo) →
+                    </Link>
                   </div>
                 )}
 
@@ -665,7 +753,16 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
                     variant="primary"
                     size="md"
                     onClick={handleCompleteSubscription}
-                    disabled={linking || !hasEnoughWalletBalance || !server.trim() || !login.trim() || !password.trim()}
+                    disabled={
+                      linking ||
+                      accountsLoading ||
+                      maxAgents === 0 ||
+                      (selectedAccountId === 'new' && !canAddNewAccount) ||
+                      !hasEnoughWalletBalance ||
+                      !server.trim() ||
+                      !login.trim() ||
+                      !password.trim()
+                    }
                     isLoading={linking}
                     icon={!linking ? <Zap className="w-3.5 h-3.5" /> : undefined}
                     className="w-full sm:flex-1"
@@ -680,5 +777,16 @@ export default function SubscribeDrawer({ strategy, isOpen, onClose, onSuccess }
         )}
       </div>
     </div>
+
+      <BuySyncAgentModal
+        isOpen={isBuyAgentOpen}
+        onClose={() => setIsBuyAgentOpen(false)}
+        agentPrice={agentPrice}
+        onPurchased={() => {
+          setErrorMsg('');
+          refetchAccounts();
+        }}
+      />
+    </>
   );
 }

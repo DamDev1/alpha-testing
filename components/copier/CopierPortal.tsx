@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTrading } from '@/context/TradingContext';
@@ -16,9 +16,11 @@ import MyTrades from '@/components/dashboard/MyTrades';
 import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
 import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
+import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
 import {
   AlertCircle,
   Bell,
+  Bot,
   CheckCircle2,
   Compass,
   Info,
@@ -29,13 +31,24 @@ import {
 export default function CopierPortal() {
   const router = useRouter();
   const { alert, clearAlert, notifications } = useTrading();
-  const { data: accountsData } = useCopierAccounts();
+  const { data: accountsData, isLoading: accountsLoading, refetch: refetchAccounts } = useCopierAccounts();
   const accounts = accountsData?.accounts || [];
+  const maxAgents = typeof accountsData?.maxAllowed === 'number' ? accountsData.maxAllowed : 0;
+  const agentPrice = accountsData?.agentPrice ?? 10;
 
   const [currentTab, setCurrentTab] = useState<DashboardTab>('overview');
   const [selectedStrategy, setSelectedStrategy] = useState<TraderStrategy | null>(null);
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [isAgentModalOpen, setIsAgentModalOpen] = useState(false);
+  const hasPromptedAgentRef = useRef(false);
+
+  useEffect(() => {
+    if (!accountsLoading && accountsData !== undefined && maxAgents === 0 && !hasPromptedAgentRef.current) {
+      hasPromptedAgentRef.current = true;
+      setIsAgentModalOpen(true);
+    }
+  }, [accountsLoading, accountsData, maxAgents]);
 
   useEffect(() => {
     if (currentTab === 'copier-mt5') {
@@ -107,6 +120,27 @@ export default function CopierPortal() {
           </div>
         </header>
 
+        {/* Sync Agent Required Notice Banner */}
+        {!accountsLoading && accountsData !== undefined && maxAgents === 0 && (
+          <div className="px-4 pt-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-7xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-alpha-navy dark:text-amber-100 shadow-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Bot className="size-4 text-amber-500 shrink-0" />
+                <span className="min-w-0 break-words font-medium">
+                  <strong>Sync Agent Required:</strong> Get an active monthly Sync Agent (${agentPrice.toFixed(2)}/mo) before connecting an MT5 account or copying any strategy.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAgentModalOpen(true)}
+                className="shrink-0 rounded-lg bg-alpha-orange px-3.5 py-1.5 text-xs font-bold text-alpha-navy hover:bg-alpha-orange/90 transition-colors cursor-pointer shadow-xs"
+              >
+                Get Sync Agent (${agentPrice.toFixed(2)}/mo)
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* System Alert Banner */}
         {alert && (
           <div className="px-4 pt-4 sm:px-6 lg:px-8">
@@ -176,6 +210,16 @@ export default function CopierPortal() {
       <NotificationDrawer
         isOpen={isNotificationOpen}
         onClose={() => setIsNotificationOpen(false)}
+      />
+
+      {/* Sync Agent Required Prompt Modal */}
+      <BuySyncAgentModal
+        isOpen={isAgentModalOpen}
+        onClose={() => setIsAgentModalOpen(false)}
+        agentPrice={agentPrice}
+        onPurchased={() => {
+          refetchAccounts();
+        }}
       />
 
       {/* Live Replication Toast */}

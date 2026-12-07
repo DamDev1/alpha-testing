@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { OpenTradePosition, TradeHistoryItem } from '@/types';
+import { OpenTradePosition, SyncAgentItem, TradeHistoryItem } from '@/types';
 import { queryKeys } from './keys';
 
 export interface ConnectedCopierTraderInfo {
@@ -59,7 +59,9 @@ export function useCopierAccounts() {
       const data = await res.json();
       return {
         accounts: (data.accounts || []) as CopierAccountItem[],
-        maxAllowed: (data.maxAllowed || 3) as number,
+        maxAllowed: (typeof data.maxAllowed === 'number' ? data.maxAllowed : 0) as number,
+        agentPrice: (typeof data.agentPrice === 'number' ? data.agentPrice : 10) as number,
+        agents: (data.agents || []) as SyncAgentItem[],
       };
     },
     staleTime: 5 * 60 * 1000,
@@ -183,6 +185,39 @@ export function useUpdateCopierAccount(accountId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.detail(accountId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.list() });
+    },
+  });
+}
+
+// ── BUY OR RENEW A MONTHLY SYNC AGENT ──
+export function useBuySyncAgent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload?: { action?: 'BUY' | 'RENEW'; agentId?: string }) => {
+      const res = await fetch('/api/copier/agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || { action: 'BUY' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || 'Failed to purchase Sync Agent') as Error & {
+          insufficientBalance?: boolean;
+        };
+        err.insufficientBalance = Boolean(data.insufficientBalance);
+        throw err;
+      }
+      return data as {
+        success: boolean;
+        walletBalance: number;
+        activeCount: number;
+        agents: SyncAgentItem[];
+        message: string;
+      };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
     },
   });
 }

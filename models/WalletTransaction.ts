@@ -6,6 +6,7 @@ export type WalletTransactionType =
   | 'REFUND'
   | 'SUBSCRIBER_EARNING'
   | 'SUBSCRIBER_REFUND_DEDUCTION'
+  | 'AGENT_PURCHASE'
   | 'WITHDRAWAL_REQUEST'
   | 'WITHDRAWAL_PAID'
   | 'WITHDRAWAL_REJECTED';
@@ -35,6 +36,7 @@ const WalletTransactionSchema: Schema<IWalletTransaction> = new Schema(
         'REFUND',
         'SUBSCRIBER_EARNING',
         'SUBSCRIBER_REFUND_DEDUCTION',
+        'AGENT_PURCHASE',
         'WITHDRAWAL_REQUEST',
         'WITHDRAWAL_PAID',
         'WITHDRAWAL_REJECTED',

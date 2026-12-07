@@ -292,6 +292,10 @@ export async function POST(req: NextRequest) {
         168,
         Math.max(1, Number(body.autoApproveAfterHours ?? 24))
       );
+      const syncAgentMonthlyPrice = Math.min(
+        500,
+        Math.max(1, Number(body.syncAgentMonthlyPrice ?? 10))
+      );
 
       const updated = await PlatformSettings.findOneAndUpdate(
         { key: 'GLOBAL' },
@@ -304,6 +308,7 @@ export async function POST(req: NextRequest) {
           minProbationGainPercent,
           autoApproveAfterHours,
           minTrades90Days: minProbationTrades,
+          syncAgentMonthlyPrice,
         },
         { upsert: true, new: true }
       );
@@ -318,6 +323,7 @@ export async function POST(req: NextRequest) {
           minProbationGainPercent: updated.minProbationGainPercent,
           autoApproveAfterHours: updated.autoApproveAfterHours,
           minTrades90Days: updated.minProbationTrades,
+          syncAgentMonthlyPrice: updated.syncAgentMonthlyPrice ?? 10,
         },
         message: 'Global platform rules updated and saved to MongoDB.',
       });

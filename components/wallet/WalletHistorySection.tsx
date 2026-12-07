@@ -20,6 +20,9 @@ function getTxBadgeProps(tx: WalletTransactionItem): {
   if (tx.type === 'REFUND') {
     return { variant: 'cyan', label: 'REFUND CREDIT' };
   }
+  if (tx.type === 'AGENT_PURCHASE') {
+    return { variant: 'cyan', label: 'SYNC AGENT' };
+  }
   return { variant: 'neutral', label: 'SUBSCRIPTION FEE' };
 }
 

@@ -3,6 +3,8 @@ import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
 import Subscription, { ISubscription } from '@/models/Subscription';
 import CopierAccount from '@/models/CopierAccount';
+import { getActiveSyncAgentCount, getUserSyncAgentsSummary } from '@/models/SyncAgent';
+import { getPlatformSettings } from '@/models/PlatformSettings';
 import { verifyToken } from '@/lib/auth';
 import { encryptPassword, decryptPassword } from '@/lib/crypto';
 import { verifyRealMT5Credentials } from '@/lib/mt5';
@@ -36,7 +38,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const maxAllowed = (user as { maxAccountsLimit?: number }).maxAccountsLimit || 3;
+    const [agentSummary, settings] = await Promise.all([
+      getUserSyncAgentsSummary(decoded.userId),
+      getPlatformSettings(),
+    ]);
+    const maxAllowed = agentSummary.activeCount;
+    const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
 
     // 1. Fetch user's copier accounts
     let accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
@@ -251,6 +258,8 @@ export async function GET(req: NextRequest) {
       count: enriched.length,
       maxAllowed,
       canAddMore: enriched.length < maxAllowed,
+      agentPrice,
+      agents: agentSummary.agents,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch MT5 accounts';
@@ -281,15 +290,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const maxAllowed = (user as { maxAccountsLimit?: number }).maxAccountsLimit || 3;
-    const currentCount = await CopierAccount.countDocuments({ userId: decoded.userId });
+    const [activeAgentsCount, settings, currentCount] = await Promise.all([
+      getActiveSyncAgentCount(decoded.userId),
+      getPlatformSettings(),
+      CopierAccount.countDocuments({ userId: decoded.userId }),
+    ]);
+    const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
 
-    // GUARDRAIL: Strictly enforce max 3 accounts unless upgraded
-    if (currentCount >= maxAllowed) {
+    // GUARDRAIL: 0 free Sync Agents — require an active monthly Sync Agent ($10/mo) per MT5 account
+    if (currentCount >= activeAgentsCount) {
       return NextResponse.json(
         {
-          error: `Account limit reached (${maxAllowed} accounts maximum). Please upgrade your subscription plan to connect more MT5 accounts.`,
+          error:
+            activeAgentsCount === 0
+              ? `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before connecting an MT5 account.`
+              : `All ${activeAgentsCount} Sync Agent${activeAgentsCount === 1 ? ' is' : 's are'} currently in use. Buy another Sync Agent ($${agentPrice.toFixed(2)}/month) to connect more MT5 accounts.`,
           upgradeRequired: true,
+          agentRequired: true,
+          agentPrice,
         },
         { status: 403 }
       );
