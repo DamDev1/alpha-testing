@@ -1,9 +1,14 @@
 'use client';
 
-import React from 'react';
-import { Button, Input, Modal, ModalFooter } from '@/components/ui';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Percent, Sliders, X } from 'lucide-react';
 import { LotSizingMode, Subscription } from '@/types';
-import { CheckCircle2, Percent, Sliders } from 'lucide-react';
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 interface RiskControlsModalProps {
   subscription: Subscription | null;
@@ -38,130 +43,221 @@ export function RiskControlsModal({
   saveSuccess,
   onSave,
 }: RiskControlsModalProps) {
-  return (
-    <Modal
-      isOpen={!!subscription}
-      onClose={onClose}
-      title="Configure Copier Risk"
-      description={
-        subscription
-          ? `Customizing execution rules for ${subscription.traderName} (${subscription.strategyTitle})`
-          : undefined
-      }
-    >
-      <div className="space-y-4 py-2">
-        <div className="space-y-2">
-          <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted block">
-            Lot Sizing Mode
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onEditModeChange('PROPORTIONAL')}
-              className={`p-3 rounded-xl border text-left text-xs transition-all cursor-pointer ${
-                editMode === 'PROPORTIONAL'
-                  ? 'border-profit bg-profit/10 text-theme-primary font-bold shadow-sm'
-                  : 'border-theme-subtle surface-elevated text-theme-muted'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-profit mb-1">
-                <Percent className="w-3.5 h-3.5" />
-                Proportional (Recommended)
-              </div>
-              <p className="text-[11px] text-theme-muted leading-relaxed">
-                Auto-scales lot size based on your balance relative to the master trader.
-              </p>
-            </button>
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
 
-            <button
-              type="button"
-              onClick={() => onEditModeChange('FIXED')}
-              className={`p-3 rounded-xl border text-left text-xs transition-all cursor-pointer ${
-                editMode === 'FIXED'
-                  ? 'border-profit bg-profit/10 text-theme-primary font-bold shadow-sm'
-                  : 'border-theme-subtle surface-elevated text-theme-muted'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan mb-1">
-                <Sliders className="w-3.5 h-3.5" />
-                Fixed Lot Size
-              </div>
-              <p className="text-[11px] text-theme-muted leading-relaxed">
-                Copies all mirrored trades at a fixed lot volume regardless of master size.
-              </p>
-            </button>
-          </div>
-        </div>
+  useEffect(() => {
+    if (!subscription) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [subscription, onClose]);
 
-        {editMode === 'PROPORTIONAL' ? (
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs">
-              <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
-                Lot Multiplier
-              </label>
-              <span className="font-mono-nums font-black text-profit">{editMultiplier}x</span>
-            </div>
-            <input
-              type="range"
-              min="0.25"
-              max="3.0"
-              step="0.25"
-              value={editMultiplier}
-              onChange={(e) => onEditMultiplierChange(parseFloat(e.target.value))}
-              className="w-full accent-[var(--profit)]"
-            />
-            <div className="flex justify-between text-[10px] text-theme-muted font-mono-nums">
-              <span>0.25x (Safe)</span>
-              <span>1.0x (Standard)</span>
-              <span>3.0x (Aggressive)</span>
-            </div>
-          </div>
-        ) : (
-          <Input
-            label="Fixed Volume (Lots)"
-            type="number"
-            step="0.01"
-            min="0.01"
-            max="10.0"
-            value={editFixedLot}
-            onChange={(e) => onEditFixedLotChange(parseFloat(e.target.value) || 0.01)}
-          />
-        )}
+  if (!mounted) return null;
 
-        <Input
-          label="Emergency Equity Floor ($)"
-          helperText="Halts copying if account equity drops below"
-          type="number"
-          step="50"
-          min="0"
-          value={editEquityStop}
-          onChange={(e) => onEditEquityStopChange(parseFloat(e.target.value) || 0)}
-        />
-
-        <Input
-          label="Maximum Simultaneous Open Trades"
-          helperText={`${editMaxTrades} Trades max`}
-          type="number"
-          min="1"
-          max="20"
-          value={editMaxTrades}
-          onChange={(e) => onEditMaxTradesChange(parseInt(e.target.value, 10) || 1)}
-        />
-      </div>
-
-      <ModalFooter>
-        <Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          className="w-full sm:w-auto"
-          onClick={onSave}
-          leftIcon={saveSuccess ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined}
+  return createPortal(
+    <AnimatePresence>
+      {subscription && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="risk-controls-title"
+          className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6"
         >
-          {saveSuccess ? 'Saved!' : 'Save Risk Controls'}
-        </Button>
-      </ModalFooter>
-    </Modal>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-[#111614]/55 backdrop-blur-xs"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-[28px] border border-[#E7E1D3] bg-[#FAF7F0] text-[#111614] shadow-2xl"
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-[#EAE4D7] bg-white px-6 py-5 shrink-0">
+              <div>
+                <h3
+                  id="risk-controls-title"
+                  className="font-display text-lg font-extrabold text-[#111614]"
+                >
+                  Copy risk settings
+                </h3>
+                <p className="mt-0.5 text-xs text-[#6B726D]">
+                  Copying {subscription.traderName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="flex size-8 items-center justify-center rounded-full bg-[#FAF7F0] text-[#5F6862] hover:bg-[#EFEAE0] hover:text-[#111614] cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="space-y-4 overflow-y-auto p-6 text-xs">
+              <div className="space-y-2">
+                <label className="block text-[11px] font-bold text-[#5F6862]">
+                  Lot sizing mode
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onEditModeChange('PROPORTIONAL')}
+                    className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                      editMode === 'PROPORTIONAL'
+                        ? 'border-[#0B5B37] bg-[#EBF5EF]'
+                        : 'border-[#E7E1D3] bg-white hover:border-[#0B5B37]/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-extrabold text-[#0B5B37]">
+                      <Percent className="size-3.5" />
+                      <span>Proportional</span>
+                    </div>
+                    <p className="mt-1 text-[10.5px] leading-relaxed text-[#6B726D]">
+                      Scales with your MT5 balance automatically.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onEditModeChange('FIXED')}
+                    className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                      editMode === 'FIXED'
+                        ? 'border-[#0B5B37] bg-[#EBF5EF]'
+                        : 'border-[#E7E1D3] bg-white hover:border-[#0B5B37]/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-extrabold text-[#111614]">
+                      <Sliders className="size-3.5 text-[#0B5B37]" />
+                      <span>Fixed lot</span>
+                    </div>
+                    <p className="mt-1 text-[10.5px] leading-relaxed text-[#6B726D]">
+                      Always uses the exact lot size you choose.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {editMode === 'PROPORTIONAL' ? (
+                <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#111614]">Lot multiplier</span>
+                    <span className="font-mono-nums text-sm font-extrabold text-[#0B5B37]">
+                      {editMultiplier}x
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.25"
+                    max="3.0"
+                    step="0.25"
+                    value={editMultiplier}
+                    onChange={(e) => onEditMultiplierChange(parseFloat(e.target.value))}
+                    className="w-full accent-[#0B5B37]"
+                  />
+                  <div className="flex justify-between font-mono-nums text-[10.5px] text-[#7A827D]">
+                    <span>0.25x safe</span>
+                    <span>1.0x match</span>
+                    <span>3.0x high</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#111614]">
+                    Fixed lot volume
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max="10.0"
+                    value={editFixedLot}
+                    onChange={(e) =>
+                      onEditFixedLotChange(parseFloat(e.target.value) || 0.01)
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block font-bold text-[#111614]">
+                  Emergency equity stop ($ USD)
+                </label>
+                <input
+                  type="number"
+                  step="50"
+                  min="0"
+                  value={editEquityStop}
+                  onChange={(e) =>
+                    onEditEquityStopChange(parseFloat(e.target.value) || 0)
+                  }
+                  className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:outline-none"
+                />
+                <p className="text-[11px] text-[#7A827D]">
+                  Pauses new trades if your MT5 equity drops below this amount.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block font-bold text-[#111614]">
+                  Max open trades at once
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={editMaxTrades}
+                  onChange={(e) =>
+                    onEditMaxTradesChange(parseInt(e.target.value, 10) || 1)
+                  }
+                  className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="h-11 w-full rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#111614] hover:bg-[#F4EFE4] sm:w-auto cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={onSave}
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white hover:bg-[#09472B] sm:w-auto cursor-pointer"
+                >
+                  {saveSuccess && <CheckCircle2 className="size-3.5" />}
+                  <span>{saveSuccess ? 'Saved!' : 'Save settings'}</span>
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
