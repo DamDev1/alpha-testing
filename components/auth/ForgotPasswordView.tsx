@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -18,6 +20,8 @@ import AuthMarketingPanel from './AuthMarketingPanel';
 import OtpCodeInput from './OtpCodeInput';
 
 type ResetStep = 'request' | 'reset' | 'done';
+
+const easeCurve = [0.22, 1, 0.36, 1] as const;
 
 export default function ForgotPasswordView() {
   const router = useRouter();
@@ -164,240 +168,337 @@ export default function ForgotPasswordView() {
     }
   }
 
+  const stepIndex = step === 'request' ? 1 : step === 'reset' ? 2 : 3;
+
   return (
-    <div className="flex min-h-screen w-full overflow-x-clip flex-col bg-alpha-border/35 text-alpha-navy antialiased lg:flex-row lg:bg-alpha-white">
-      <AuthMarketingPanel />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-[#FAF7F0] text-[#111614] antialiased selection:bg-[#FACC15]/40 selection:text-[#111614] lg:flex-row">
+        <AuthMarketingPanel />
 
-      <main className="flex min-h-screen w-full min-w-0 overflow-x-clip flex-1 flex-col justify-between bg-alpha-border/35 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[calc(4.5rem+env(safe-area-inset-top))] sm:px-6 lg:w-[54%] lg:bg-alpha-border/25 lg:px-14 lg:py-10 xl:w-[56%] xl:px-20">
-        <AuthHeader />
+        <main className="flex min-h-screen w-full min-w-0 flex-1 flex-col justify-between bg-[#FAF7F0] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[calc(4.5rem+env(safe-area-inset-top))] sm:px-6 lg:w-[54%] lg:px-14 lg:py-8 xl:w-[55%] xl:px-20">
+          <AuthHeader />
 
-        <div className="mx-auto my-auto w-full max-w-[420px] py-2 lg:max-w-[440px]">
-          <div className="rounded-xl border border-alpha-border bg-alpha-white p-5 shadow-sm sm:p-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-            <div className="mb-5">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-alpha-border bg-alpha-white px-3 py-1 text-[11px] font-semibold text-alpha-navy shadow-xs">
-                <KeyRound aria-hidden="true" className="size-3.5 text-alpha-orange" />
-                <span>Account Recovery</span>
+          <div className="mx-auto my-auto w-full max-w-[430px] py-4">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: easeCurve }}
+              className="rounded-3xl border border-[#E6E2D8] bg-white p-6 shadow-[0_18px_50px_-24px_rgba(17,22,20,0.14)] sm:p-8"
+            >
+              {/* Recovery Pill + Step Indicator */}
+              <div className="mb-5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-3 py-1 text-[11px] font-bold text-[#111614]">
+                  <KeyRound aria-hidden="true" className="size-3.5 text-[#0B5B37]" />
+                  <span>Account Recovery</span>
+                </span>
+
+                <div className="flex items-center gap-1.5" aria-label={`Step ${stepIndex} of 3`}>
+                  {[1, 2, 3].map((n) => (
+                    <span
+                      key={n}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        n === stepIndex
+                          ? 'w-6 bg-[#0B5B37]'
+                          : n < stepIndex
+                            ? 'w-2.5 bg-[#F7C948]'
+                            : 'w-2.5 bg-[#E6E2D8]'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
 
-              <h2 className="text-2xl font-semibold tracking-tight text-alpha-black">
-                {step === 'request'
-                  ? 'Forgot your password?'
-                  : step === 'reset'
-                  ? 'Enter reset code'
-                  : 'Password updated'}
-              </h2>
-              <p className="mt-1.5 text-sm text-alpha-navy/75">
-                {step === 'request' ? (
-                  'Enter the email linked to your Copy Trader or Real Trader account and we will send a 6-digit recovery code.'
-                ) : step === 'reset' ? (
-                  <>
-                    Enter the 6-digit code sent to{' '}
-                    <span className="font-semibold text-alpha-black">{email}</span> along with your
-                    new password.
-                  </>
-                ) : (
-                  'Your password has been changed. Redirecting you to Sign In...'
+              {/* Heading */}
+              <div className="mb-5">
+                <h2 className="text-2xl font-black tracking-tight text-[#111614]">
+                  {step === 'request'
+                    ? 'Forgot your password?'
+                    : step === 'reset'
+                      ? 'Enter reset code'
+                      : 'Password updated'}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#525B56] sm:text-sm">
+                  {step === 'request' ? (
+                    'Enter the email linked to your Copier or Leader account and we will send a 6-digit recovery code.'
+                  ) : step === 'reset' ? (
+                    <>
+                      Enter the 6-digit code sent to{' '}
+                      <span className="font-bold text-[#111614]">{email}</span> along with your
+                      new password.
+                    </>
+                  ) : (
+                    'Your password has been updated. Redirecting you to Log in...'
+                  )}
+                </p>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {errorMessage && (
+                  <motion.div
+                    key="forgot-error"
+                    role="alert"
+                    initial={{ opacity: 0, y: -6, height: 0 }}
+                    animate={{ opacity: 1, y: 0, height: 'auto' }}
+                    exit={{ opacity: 0, y: -6, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="mb-4 overflow-hidden"
+                  >
+                    <div className="flex items-start gap-2 rounded-2xl border border-[#F3C5C5] bg-[#FDF1F1] px-3.5 py-2.5 text-xs font-semibold text-[#991B1B]">
+                      <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  </motion.div>
                 )}
-              </p>
-            </div>
+              </AnimatePresence>
 
-            {errorMessage && (
-              <p
-                role="alert"
-                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-              >
-                {errorMessage}
-              </p>
-            )}
-
-            {statusMessage && (
-              <p
-                role="status"
-                aria-live="polite"
-                className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
-              >
-                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                <span>{statusMessage}</span>
-              </p>
-            )}
-
-            {step === 'request' && (
-              <form className="flex flex-col gap-4" onSubmit={handleRequestSubmit}>
-                <div>
-                  <label
-                    htmlFor="forgot-email"
-                    className="mb-1.5 block text-sm font-semibold text-alpha-black"
+              <AnimatePresence initial={false}>
+                {statusMessage && (
+                  <motion.div
+                    key="forgot-status"
+                    role="status"
+                    aria-live="polite"
+                    initial={{ opacity: 0, y: -6, height: 0 }}
+                    animate={{ opacity: 1, y: 0, height: 'auto' }}
+                    exit={{ opacity: 0, y: -6, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="mb-4 overflow-hidden"
                   >
-                    Email address
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-alpha-navy/50"
-                    />
-                    <input
-                      id="forgot-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="alex.morgan@example.com"
+                    <div className="flex items-start gap-2 rounded-2xl border border-[#CFE3D6] bg-[#E3F1E8] px-3.5 py-2.5 text-xs font-semibold text-[#0B5B37]">
+                      <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span>{statusMessage}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {step === 'request' && (
+                  <motion.form
+                    key="step-request"
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.25, ease: easeCurve }}
+                    className="flex flex-col gap-4"
+                    onSubmit={handleRequestSubmit}
+                  >
+                    <div>
+                      <label
+                        htmlFor="forgot-email"
+                        className="mb-1.5 block text-xs font-bold text-[#111614]"
+                      >
+                        Email address
+                      </label>
+                      <div className="relative">
+                        <Mail
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#7A827D]"
+                        />
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="alex.morgan@example.com"
+                          disabled={isSubmitting}
+                          className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 pl-10 pr-3.5 text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+
+                    <motion.button
+                      type="submit"
                       disabled={isSubmitting}
-                      className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white pl-9 pr-3 text-sm text-alpha-black shadow-sm outline-none focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-base font-semibold text-alpha-navy shadow-sm transition-colors hover:bg-alpha-orange/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                >
-                  {isSubmitting ? 'Sending Code...' : 'Send Reset Code'}
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </button>
-              </form>
-            )}
-
-            {step === 'reset' && (
-              <form className="flex flex-col gap-4" onSubmit={handleResetSubmit}>
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-alpha-black">
-                      6-Digit Security Code
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStep('request');
-                        setOtp('');
-                        setErrorMessage('');
-                        setStatusMessage('');
-                      }}
-                      className="text-xs font-medium text-alpha-navy underline-offset-2 hover:underline cursor-pointer"
+                      whileHover={isSubmitting ? undefined : { y: -1 }}
+                      whileTap={isSubmitting ? undefined : { scale: 0.985 }}
+                      className="group mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0B5B37] px-6 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09472B] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer"
                     >
-                      Change email
-                    </button>
-                  </div>
-                  <OtpCodeInput
-                    value={otp}
-                    onChange={setOtp}
-                    disabled={isSubmitting}
-                    idPrefix="reset-otp"
-                  />
-                </div>
+                      <span>{isSubmitting ? 'Sending Code...' : 'Send Reset Code'}</span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      />
+                    </motion.button>
+                  </motion.form>
+                )}
 
-                <div>
-                  <label
-                    htmlFor="reset-new-password"
-                    className="mb-1.5 block text-sm font-semibold text-alpha-black"
+                {step === 'reset' && (
+                  <motion.form
+                    key="step-reset"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.25, ease: easeCurve }}
+                    className="flex flex-col gap-4"
+                    onSubmit={handleResetSubmit}
                   >
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="reset-new-password"
-                      type={passwordVisible ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      minLength={6}
-                      required
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="At least 6 characters"
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#111614]">
+                          6-Digit Security Code
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep('request');
+                            setOtp('');
+                            setErrorMessage('');
+                            setStatusMessage('');
+                          }}
+                          className="text-xs font-semibold text-[#0B5B37] underline-offset-2 hover:underline cursor-pointer"
+                        >
+                          Change email
+                        </button>
+                      </div>
+                      <OtpCodeInput
+                        value={otp}
+                        onChange={setOtp}
+                        disabled={isSubmitting}
+                        idPrefix="reset-otp"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reset-new-password"
+                        className="mb-1.5 block text-xs font-bold text-[#111614]"
+                      >
+                        New password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="reset-new-password"
+                          type={passwordVisible ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          minLength={6}
+                          required
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="At least 6 characters"
+                          disabled={isSubmitting}
+                          className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 pl-3.5 pr-11 font-mono text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:font-sans placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
+                        />
+                        <button
+                          type="button"
+                          aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                          onClick={() => setPasswordVisible((v) => !v)}
+                          className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#6B726D] transition-colors hover:bg-[#EFEADE] hover:text-[#111614] cursor-pointer"
+                        >
+                          {passwordVisible ? (
+                            <EyeOff aria-hidden="true" className="size-[18px]" />
+                          ) : (
+                            <Eye aria-hidden="true" className="size-[18px]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reset-confirm-password"
+                        className="mb-1.5 block text-xs font-bold text-[#111614]"
+                      >
+                        Confirm new password
+                      </label>
+                      <input
+                        id="reset-confirm-password"
+                        type={passwordVisible ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        minLength={6}
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter your new password"
+                        disabled={isSubmitting}
+                        className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 px-3.5 font-mono text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:font-sans placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
+                      />
+                    </div>
+
+                    <motion.button
+                      type="submit"
                       disabled={isSubmitting}
-                      className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white pl-3 pr-11 font-mono text-sm text-alpha-black shadow-sm outline-none focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy"
-                    />
-                    <button
-                      type="button"
-                      aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-                      onClick={() => setPasswordVisible((v) => !v)}
-                      className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
+                      whileHover={isSubmitting ? undefined : { y: -1 }}
+                      whileTap={isSubmitting ? undefined : { scale: 0.985 }}
+                      className="group mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0B5B37] px-6 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09472B] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer"
                     >
-                      {passwordVisible ? (
-                        <EyeOff aria-hidden="true" className="size-[18px]" />
-                      ) : (
-                        <Eye aria-hidden="true" className="size-[18px]" />
-                      )}
-                    </button>
-                  </div>
-                </div>
+                      <span>{isSubmitting ? 'Updating Password...' : 'Reset Password'}</span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      />
+                    </motion.button>
 
-                <div>
-                  <label
-                    htmlFor="reset-confirm-password"
-                    className="mb-1.5 block text-sm font-semibold text-alpha-black"
+                    <div className="text-center">
+                      <button
+                        type="button"
+                        disabled={cooldownSec > 0 || isResending}
+                        onClick={handleResendCode}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5B37] hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw
+                          aria-hidden="true"
+                          className={`size-3.5 ${isResending ? 'animate-spin' : ''}`}
+                        />
+                        {cooldownSec > 0
+                          ? `Resend code in ${cooldownSec}s`
+                          : isResending
+                            ? 'Sending...'
+                            : 'Resend reset code'}
+                      </button>
+                    </div>
+                  </motion.form>
+                )}
+
+                {step === 'done' && (
+                  <motion.div
+                    key="step-done"
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.35, ease: easeCurve }}
+                    className="space-y-4 pt-1 text-center"
                   >
-                    Confirm New Password
-                  </label>
-                  <input
-                    id="reset-confirm-password"
-                    type={passwordVisible ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    minLength={6}
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter your new password"
-                    disabled={isSubmitting}
-                    className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 font-mono text-sm text-alpha-black shadow-sm outline-none focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy"
-                  />
-                </div>
+                    <motion.div
+                      initial={{ scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 20 }}
+                      className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#E3F1E8] text-[#0B5B37]"
+                    >
+                      <CheckCircle2 className="size-7" />
+                    </motion.div>
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-base font-semibold text-alpha-navy shadow-sm transition-colors hover:bg-alpha-orange/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.98 }}>
+                      <Link
+                        href="/login"
+                        className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0B5B37] px-6 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09472B]"
+                      >
+                        <span>Continue to Log in</span>
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                        />
+                      </Link>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="mt-5 text-center">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#525B56] transition-colors hover:text-[#0B5B37] sm:text-sm"
                 >
-                  {isSubmitting ? 'Updating Password...' : 'Reset Password'}
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </button>
-
-                <div className="text-center">
-                  <button
-                    type="button"
-                    disabled={cooldownSec > 0 || isResending}
-                    onClick={handleResendCode}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-alpha-navy hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                  >
-                    <RefreshCw
-                      aria-hidden="true"
-                      className={`size-3.5 ${isResending ? 'animate-spin' : ''}`}
-                    />
-                    {cooldownSec > 0
-                      ? `Resend code in ${cooldownSec}s`
-                      : isResending
-                      ? 'Sending...'
-                      : 'Resend reset code'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {step === 'done' && (
-              <Link
-                href="/login"
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-base font-semibold text-alpha-navy shadow-sm transition-colors hover:bg-alpha-orange/90"
-              >
-                Continue to Sign In
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            )}
-
-            <div className="mt-5 text-center">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-alpha-navy/75 hover:text-alpha-black hover:underline"
-              >
-                <ArrowLeft aria-hidden="true" className="size-4" />
-                Back to Sign In
-              </Link>
-            </div>
+                  <ArrowLeft aria-hidden="true" className="size-4" />
+                  <span>Back to Log in</span>
+                </Link>
+              </div>
+            </motion.div>
           </div>
-        </div>
 
-        <div className="hidden lg:block" />
-      </main>
-    </div>
+          <div className="hidden lg:block" />
+        </main>
+      </div>
+    </MotionConfig>
   );
 }
