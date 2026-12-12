@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { SelectedAuthRole } from './RoleSelector';
 
@@ -33,8 +34,8 @@ export default function AuthForm({
       ? 'Creating Account...'
       : 'Signing In...'
     : registering
-    ? `Create ${role === 'copier' ? 'Copier' : 'Trader'} Account`
-    : 'Sign In';
+      ? `Create ${role === 'copier' ? 'Copier' : 'Leader'} Account`
+      : 'Log in';
 
   function handlePasswordChange(event: React.ChangeEvent<HTMLInputElement>) {
     const { value } = event.target;
@@ -50,35 +51,39 @@ export default function AuthForm({
     password.length === 0
       ? 0
       : password.length < 6
-      ? 1
-      : password.length < 10
-      ? 2
-      : password.length < 12
-      ? 3
-      : /[A-Z]/.test(password) && /[0-9]/.test(password)
-      ? 4
-      : 3;
+        ? 1
+        : password.length < 10
+          ? 2
+          : password.length < 12
+            ? 3
+            : /[A-Z]/.test(password) && /[0-9]/.test(password)
+              ? 4
+              : 3;
 
   const strengthLabel =
     password.length === 0
-      ? 'Standard Security'
+      ? 'At least 6 characters'
       : password.length < 6
-      ? 'Too Short'
-      : password.length < 10
-      ? 'Moderate'
-      : password.length < 12
-      ? 'Strong'
-      : strength === 4
-      ? 'Very Strong'
-      : 'Strong';
+        ? 'Too short'
+        : password.length < 10
+          ? 'Moderate'
+          : strength === 4
+            ? 'Very strong'
+            : 'Strong';
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+    <motion.form
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      className="flex flex-col gap-4"
+      onSubmit={onSubmit}
+    >
       {registering && (
         <div>
           <label
             htmlFor="auth-full-name"
-            className="mb-1.5 block text-sm font-semibold text-alpha-black"
+            className="mb-1.5 block text-xs font-bold text-[#111614]"
           >
             Full name
           </label>
@@ -90,7 +95,7 @@ export default function AuthForm({
             placeholder="Alex Morgan"
             required
             disabled={isSubmitting}
-            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
+            className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 px-3.5 text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
           />
         </div>
       )}
@@ -98,7 +103,7 @@ export default function AuthForm({
       <div>
         <label
           htmlFor="auth-email"
-          className="mb-1.5 block text-sm font-semibold text-alpha-black"
+          className="mb-1.5 block text-xs font-bold text-[#111614]"
         >
           Email address
         </label>
@@ -110,7 +115,7 @@ export default function AuthForm({
           placeholder="alex.morgan@example.com"
           required
           disabled={isSubmitting}
-            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white px-3 text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy disabled:opacity-50 motion-reduce:transition-none sm:px-4"
+          className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 px-3.5 text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
         />
       </div>
 
@@ -118,7 +123,7 @@ export default function AuthForm({
         <div className="mb-1.5 flex items-center justify-between gap-3">
           <label
             htmlFor="auth-password"
-            className="text-sm font-semibold text-alpha-black"
+            className="text-xs font-bold text-[#111614]"
           >
             Password
           </label>
@@ -126,7 +131,7 @@ export default function AuthForm({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="py-1 text-xs font-medium text-alpha-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange cursor-pointer"
+              className="py-0.5 text-xs font-semibold text-[#0B5B37] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] cursor-pointer"
             >
               Forgot password?
             </button>
@@ -149,14 +154,14 @@ export default function AuthForm({
             minLength={passwordMinimumLength}
             required
             disabled={isSubmitting}
-            className="h-11 w-full rounded-lg border border-alpha-border bg-alpha-white pl-3 pr-11 font-mono text-base sm:text-sm text-alpha-black shadow-sm outline-none transition-all placeholder:font-sans placeholder:text-alpha-navy/40 focus:border-alpha-navy focus:ring-1 focus:ring-alpha-navy motion-reduce:transition-none sm:pl-4"
+            className="h-11 w-full rounded-xl border border-[#DFD9CB] bg-[#FAF7F0]/70 pl-3.5 pr-11 font-mono text-base sm:text-sm text-[#111614] outline-none transition-all placeholder:font-sans placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:ring-2 focus:ring-[#0B5B37]/15 disabled:opacity-50"
           />
           <button
             type="button"
             aria-label={passwordVisible ? 'Hide password' : 'Show password'}
             aria-pressed={passwordVisible}
             onClick={onPasswordVisibilityChange}
-            className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded text-alpha-navy/60 transition-colors hover:text-alpha-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none cursor-pointer"
+            className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#6B726D] transition-colors hover:bg-[#EFEADE] hover:text-[#111614] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] cursor-pointer"
           >
             {passwordVisible ? (
               <EyeOff aria-hidden="true" className="size-[18px]" />
@@ -165,53 +170,46 @@ export default function AuthForm({
             )}
           </button>
         </div>
-        <p className="mt-1 text-xs text-alpha-navy/60">
-          {passwordLengthMessage}
-        </p>
+
         {registering && (
-          <>
-            <div className="mt-2 flex flex-col gap-1 pt-1 md:hidden">
-              <div className="flex w-full items-center gap-1.5">
-                {[1, 2, 3, 4].map((level) => (
-                  <span
-                    key={level}
-                    className={`h-1 flex-1 rounded-full transition-colors motion-reduce:transition-none ${
-                      strength >= level ? 'bg-alpha-navy' : 'bg-alpha-border'
-                    }`}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/50">
-                  Entropy Score
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-alpha-navy/70">
-                  {strengthLabel}
-                </span>
-              </div>
+          <div className="mt-2.5 space-y-1.5">
+            <div className="flex w-full items-center gap-1.5">
+              {[1, 2, 3, 4].map((level) => (
+                <span
+                  key={level}
+                  className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                    strength >= level
+                      ? strength <= 1
+                        ? 'bg-[#DC2626]'
+                        : strength === 2
+                          ? 'bg-[#F7C948]'
+                          : 'bg-[#0B5B37]'
+                      : 'bg-[#EAE4D7]'
+                  }`}
+                />
+              ))}
             </div>
-            <div className="mt-2 hidden items-center justify-between gap-3 text-xs text-alpha-navy/70 md:flex">
-              <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-alpha-orange" />
-                Entropy: {strengthLabel}
-              </span>
-              <span className="font-mono text-[11px] text-alpha-navy/50">
-                Min 6 chars
-              </span>
+            <div className="flex items-center justify-between text-[11px] text-[#6B726D]">
+              <span className="font-medium">{strengthLabel}</span>
+              <span className="font-mono">Min 6 chars</span>
             </div>
-          </>
+          </div>
         )}
       </div>
 
-      <button
+      <motion.button
         type="submit"
         disabled={isSubmitting}
-        className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-base font-semibold text-alpha-navy shadow-sm transition-colors hover:bg-alpha-orange/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none cursor-pointer"
+        whileHover={isSubmitting ? undefined : { y: -1 }}
+        whileTap={isSubmitting ? undefined : { scale: 0.985 }}
+        className="group mt-1.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0B5B37] px-6 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09472B] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer"
       >
-        {submitLabel}
-        <ArrowRight aria-hidden="true" className="size-4" />
-      </button>
-    </form>
+        <span>{submitLabel}</span>
+        <ArrowRight
+          aria-hidden="true"
+          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+        />
+      </motion.button>
+    </motion.form>
   );
 }
-

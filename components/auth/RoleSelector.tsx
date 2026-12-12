@@ -1,11 +1,15 @@
+'use client';
+
 import React from 'react';
-import { Layers3, LineChart, LucideIcon } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Bot, Check, LineChart, LucideIcon } from 'lucide-react';
 
 export type SelectedAuthRole = 'copier' | 'trader';
 
 interface RoleOption {
   id: SelectedAuthRole;
   label: string;
+  badge: string;
   description: string;
   Icon: LucideIcon;
 }
@@ -14,13 +18,15 @@ const roles: RoleOption[] = [
   {
     id: 'copier',
     label: 'Copier',
-    description: 'I want to follow and copy traders.',
-    Icon: Layers3,
+    badge: '$10/mo agent',
+    description: 'Follow verified leaders automatically.',
+    Icon: Bot,
   },
   {
     id: 'trader',
-    label: 'Trader',
-    description: 'I want to share my trading strategy.',
+    label: 'Leader',
+    badge: 'Keep 90%',
+    description: 'Share your MT5 strategy & earn.',
     Icon: LineChart,
   },
 ];
@@ -33,66 +39,75 @@ export default function RoleSelector({
   selectedRole: SelectedAuthRole;
 }) {
   return (
-    <fieldset className="mb-5 transition-all duration-200 lg:mb-6 motion-reduce:transition-none">
-      <legend className="mb-2 text-xs font-medium text-alpha-navy/70">
-        <span className="lg:hidden">Select your execution profile</span>
-        <span className="hidden text-[11px] font-semibold uppercase tracking-wider lg:inline">
-          Account Function
-        </span>
+    <fieldset className="mb-5">
+      <legend className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#5E6761]">
+        Choose your account type
       </legend>
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 lg:gap-3">
-        {roles.map(({ description, Icon, id, label }) => {
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+        {roles.map(({ badge, description, Icon, id, label }) => {
           const selected = selectedRole === id;
 
           return (
-            <button
+            <motion.button
               key={id}
               type="button"
               role="radio"
               aria-checked={selected}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
               onClick={() => onSelect(id)}
-              className={`relative flex min-h-[112px] flex-col justify-between rounded-lg bg-alpha-white p-3 text-left shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange motion-reduce:transition-none lg:h-28 lg:min-h-0 lg:rounded-xl lg:p-3.5 cursor-pointer ${
+              className={`relative flex min-h-[108px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5B37] cursor-pointer ${
                 selected
-                  ? 'outline outline-2 outline-alpha-navy lg:border-2 lg:border-alpha-navy lg:bg-alpha-border/30 lg:outline-none'
-                  : 'outline outline-1 outline-alpha-border hover:bg-alpha-border/30 lg:border lg:border-alpha-border lg:hover:bg-alpha-white lg:outline-none'
+                  ? 'border-[#0B5B37] bg-[#E3F1E8]/55 shadow-xs'
+                  : 'border-[#E6E2D8] bg-[#FAF7F0]/60 hover:border-[#C8C2B3] hover:bg-white'
               }`}
             >
-              <span className="flex w-full items-start justify-between">
+              <span className="flex w-full items-center justify-between gap-2">
                 <span
-                  className={`flex size-7 items-center justify-center rounded ${
+                  className={`flex size-8 items-center justify-center rounded-xl transition-colors ${
                     selected
-                      ? 'rounded-lg bg-alpha-navy text-alpha-white lg:rounded lg:bg-alpha-navy'
-                      : 'rounded-lg bg-alpha-border/60 text-alpha-navy lg:rounded lg:bg-alpha-border/60'
+                      ? 'bg-[#0B5B37] text-[#F7C948]'
+                      : 'bg-white text-[#111614] border border-[#E6E2D8]'
                   }`}
                 >
                   <Icon aria-hidden="true" className="size-4" />
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex size-4 items-center justify-center rounded-full ${
+                  className={`flex size-5 items-center justify-center rounded-full border transition-colors ${
                     selected
-                      ? 'border-0 bg-alpha-navy lg:border-2 lg:border-alpha-navy lg:bg-alpha-white'
-                      : 'border-0 bg-alpha-border lg:border lg:border-alpha-border lg:bg-alpha-white'
+                      ? 'border-[#0B5B37] bg-[#0B5B37] text-white'
+                      : 'border-[#D5CFC2] bg-white'
                   }`}
                 >
-                  {selected && (
-                    <span className="size-1.5 rounded-full bg-alpha-white lg:size-2 lg:bg-alpha-navy" />
-                  )}
+                  {selected && <Check className="size-3 stroke-[3]" />}
                 </span>
               </span>
-              <span>
-                <span className="mb-1 block text-sm font-semibold leading-none text-alpha-black">
-                  {label}
+
+              <span className="mt-2.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-sm font-extrabold text-[#111614]">
+                    {label}
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
+                      selected
+                        ? 'bg-[#F7C948] text-[#111614]'
+                        : 'bg-[#ECE7DA] text-[#525B56]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
                 </span>
-                <span className="block text-xs leading-tight text-alpha-navy/70">
+                <span className="mt-1 block text-[11px] leading-snug text-[#525B56]">
                   {description}
                 </span>
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
     </fieldset>
   );
 }
-
