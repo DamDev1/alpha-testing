@@ -159,7 +159,7 @@ export function useCreateCopierAccount() {
   });
 }
 
-// ── UPDATE COPIER ACCOUNT CREDENTIALS ──
+// ── UPDATE COPIER ACCOUNT CREDENTIALS & RISK CONTROLS ──
 export function useUpdateCopierAccount(accountId: string) {
   const queryClient = useQueryClient();
 
@@ -169,6 +169,11 @@ export function useUpdateCopierAccount(accountId: string) {
       mt5Server?: string;
       mt5Login?: string;
       mt5MasterPassword?: string;
+      lotSizingMode?: 'PROPORTIONAL' | 'FIXED';
+      lotMultiplier?: number;
+      lotSize?: number;
+      emergencyStopEquity?: number;
+      maxOpenTrades?: number;
     }) => {
       const res = await fetch(`/api/copier/accounts/${encodeURIComponent(accountId)}`, {
         method: 'PUT',
@@ -178,13 +183,14 @@ export function useUpdateCopierAccount(accountId: string) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to update credentials.');
+        throw new Error(data.error || 'Failed to update agent settings.');
       }
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.detail(accountId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.list() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all });
     },
   });
 }

@@ -1,20 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, use, Suspense } from 'react';
+import React, { useState, use, Suspense } from 'react';
 import Link from 'next/link';
 import { MotionConfig, motion } from 'framer-motion';
 import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
 import CopierTopNav from '@/components/copier/CopierTopNav';
+import {
+  EditAgentModal,
+  EditAgentSavePayload,
+  EditAgentTab,
+} from '@/components/copier/EditAgentModal';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
 import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
-import { Modal, Spinner } from '@/components/ui';
+import { PholloLoader, Spinner } from '@/components/ui';
 import {
   Activity,
   AlertCircle,
   ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
-  CheckCircle2,
   Clock,
   Eye,
   Layers,
@@ -46,25 +50,19 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
   const [refreshing, setRefreshing] = useState(false);
   const [filterScope, setFilterScope] = useState<'alphasync' | 'all'>('alphasync');
 
-  // Edit credentials modal
+  // Edit agent modal (Risk & Lot Size + MT5 Account)
   const [isEditing, setIsEditing] = useState(false);
-  const [editServer, setEditServer] = useState('');
-  const [editLogin, setEditLogin] = useState('');
-  const [editPassword, setEditPassword] = useState('');
-  const [editName, setEditName] = useState('');
+  const [editInitialTab, setEditInitialTab] = useState<EditAgentTab>('risk');
   const editSubmitting = updateMutation.isPending;
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
-  useEffect(() => {
-    if (account) {
-      queueMicrotask(() => {
-        setEditServer(account.server || '');
-        setEditLogin(account.login || '');
-        setEditName(account.accountName || '');
-      });
-    }
-  }, [account]);
+  const openEditModal = (tab: EditAgentTab) => {
+    setEditError('');
+    setEditSuccess('');
+    setEditInitialTab(tab);
+    setIsEditing(true);
+  };
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
@@ -72,25 +70,18 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
     setRefreshing(false);
   };
 
-  const handleUpdateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveAgent = async (payload: EditAgentSavePayload) => {
     setEditError('');
     setEditSuccess('');
 
     try {
-      await updateMutation.mutateAsync({
-        accountName: editName.trim(),
-        mt5Server: editServer.trim(),
-        mt5Login: editLogin.trim(),
-        mt5MasterPassword: editPassword.trim() || undefined,
-      });
+      await updateMutation.mutateAsync(payload);
 
-      setEditSuccess('Account credentials updated!');
+      setEditSuccess('Agent settings saved!');
       setTimeout(() => {
         setIsEditing(false);
-        setEditPassword('');
         setEditSuccess('');
-      }, 900);
+      }, 850);
     } catch (err: unknown) {
       setEditError(err instanceof Error ? err.message : 'Network error.');
     }
@@ -174,10 +165,11 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
-            onClick={() => setIsEditing(true)}
-            className="inline-flex h-10 items-center rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white transition-colors hover:bg-[#09472B] cursor-pointer"
+            onClick={() => openEditModal(account.connectedTrader?.traderName ? 'risk' : 'mt5')}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white transition-colors hover:bg-[#09472B] cursor-pointer"
           >
-            Edit MT5 credentials
+            <Sliders className="size-3.5" />
+            <span>Edit agent</span>
           </motion.button>
         </div>
       </div>
@@ -281,17 +273,27 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           </div>
 
           {account.connectedTrader?.expiryDate ? (
-            <div className="text-left sm:text-right">
-              <span className="block text-[11px] font-medium text-[#6B726D]">
-                Subscription active until
-              </span>
-              <span className="font-mono-nums text-xs font-extrabold text-[#111614]">
-                {new Date(account.connectedTrader.expiryDate).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-              </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-left sm:text-right">
+                <span className="block text-[11px] font-medium text-[#6B726D]">
+                  Subscription active until
+                </span>
+                <span className="font-mono-nums text-xs font-extrabold text-[#111614]">
+                  {new Date(account.connectedTrader.expiryDate).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => openEditModal('risk')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F7C948] px-4 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#EFC03B] cursor-pointer"
+              >
+                <Sliders className="size-3.5" />
+                <span>Adjust risk</span>
+              </button>
             </div>
           ) : (
             <Link
@@ -304,41 +306,73 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="flex items-center gap-3 rounded-2xl bg-[#FAF7F0] p-3.5 text-xs">
-            <Sliders className="size-4 shrink-0 text-[#0B5B37]" />
-            <div>
-              <span className="block text-[11px] font-medium text-[#6B726D]">Lot sizing</span>
-              <span className="font-mono-nums font-extrabold text-[#111614]">
-                {account.connectedTrader?.lotSizingMode === 'FIXED'
-                  ? `Fixed ${account.connectedTrader.lotSize} lots`
-                  : `Proportional (${account.connectedTrader?.lotMultiplier || 1.0}x)`}
-              </span>
+          <button
+            type="button"
+            onClick={() => openEditModal('risk')}
+            disabled={!account.connectedTrader?.traderName}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-transparent bg-[#FAF7F0] p-3.5 text-left text-xs transition-colors hover:border-[#0B5B37]/30 disabled:cursor-default disabled:hover:border-transparent cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <Sliders className="size-4 shrink-0 text-[#0B5B37]" />
+              <div>
+                <span className="block text-[11px] font-medium text-[#6B726D]">Lot sizing</span>
+                <span className="font-mono-nums font-extrabold text-[#111614]">
+                  {account.connectedTrader?.lotSizingMode === 'FIXED'
+                    ? `Fixed ${account.connectedTrader.lotSize} lots`
+                    : `Proportional (${account.connectedTrader?.lotMultiplier || 1.0}x)`}
+                </span>
+              </div>
             </div>
-          </div>
+            {account.connectedTrader?.traderName && (
+              <span className="text-[11px] font-bold text-[#0B5B37]">Edit</span>
+            )}
+          </button>
 
-          <div className="flex items-center gap-3 rounded-2xl bg-[#FAF7F0] p-3.5 text-xs">
-            <ShieldCheck className="size-4 shrink-0 text-[#9A6B16]" />
-            <div>
-              <span className="block text-[11px] font-medium text-[#6B726D]">
-                Equity stop floor
-              </span>
-              <span className="font-mono-nums font-extrabold text-[#111614]">
-                ${account.connectedTrader?.emergencyStopEquity || 10}
-              </span>
+          <button
+            type="button"
+            onClick={() => openEditModal('risk')}
+            disabled={!account.connectedTrader?.traderName}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-transparent bg-[#FAF7F0] p-3.5 text-left text-xs transition-colors hover:border-[#0B5B37]/30 disabled:cursor-default disabled:hover:border-transparent cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="size-4 shrink-0 text-[#9A6B16]" />
+              <div>
+                <span className="block text-[11px] font-medium text-[#6B726D]">
+                  Equity stop floor
+                </span>
+                <span className="font-mono-nums font-extrabold text-[#111614]">
+                  {(account.connectedTrader?.emergencyStopEquity ?? 0) > 0
+                    ? `$${(account.connectedTrader?.emergencyStopEquity ?? 0).toFixed(2)}`
+                    : 'Off ($0)'}
+                </span>
+              </div>
             </div>
-          </div>
+            {account.connectedTrader?.traderName && (
+              <span className="text-[11px] font-bold text-[#0B5B37]">Edit</span>
+            )}
+          </button>
 
-          <div className="flex items-center gap-3 rounded-2xl bg-[#FAF7F0] p-3.5 text-xs">
-            <Activity className="size-4 shrink-0 text-[#0B5B37]" />
-            <div>
-              <span className="block text-[11px] font-medium text-[#6B726D]">
-                Max open trades
-              </span>
-              <span className="font-mono-nums font-extrabold text-[#111614]">
-                {account.connectedTrader?.maxOpenTrades || 3} concurrent
-              </span>
+          <button
+            type="button"
+            onClick={() => openEditModal('risk')}
+            disabled={!account.connectedTrader?.traderName}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-transparent bg-[#FAF7F0] p-3.5 text-left text-xs transition-colors hover:border-[#0B5B37]/30 disabled:cursor-default disabled:hover:border-transparent cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <Activity className="size-4 shrink-0 text-[#0B5B37]" />
+              <div>
+                <span className="block text-[11px] font-medium text-[#6B726D]">
+                  Max open trades
+                </span>
+                <span className="font-mono-nums font-extrabold text-[#111614]">
+                  {account.connectedTrader?.maxOpenTrades || 3} concurrent
+                </span>
+              </div>
             </div>
-          </div>
+            {account.connectedTrader?.traderName && (
+              <span className="text-[11px] font-bold text-[#0B5B37]">Edit</span>
+            )}
+          </button>
         </div>
       </section>
 
@@ -574,99 +608,17 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
         )}
       </section>
 
-      {/* Edit Credentials Modal */}
-      <Modal
+      {/* Edit Agent Modal (Risk Controls + MT5 Credentials) */}
+      <EditAgentModal
         isOpen={isEditing}
+        initialTab={editInitialTab}
         onClose={() => setIsEditing(false)}
-        title={`Update Account #${account.login}`}
-        className="bg-[#FAF7F0] border-[#E7E1D3] text-[#111614]"
-      >
-        <form onSubmit={handleUpdateAccount} className="space-y-4 text-xs">
-          {editError && (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#F5C6C2] bg-[#FDF1F1] p-3 font-semibold text-[#C93B2B]">
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{editError}</span>
-            </div>
-          )}
-
-          {editSuccess && (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#BFE3CE] bg-[#E5F4EC] p-3 font-semibold text-[#0B5B37]">
-              <CheckCircle2 className="size-4 shrink-0" />
-              <span>{editSuccess}</span>
-            </div>
-          )}
-
-          <div>
-            <label className="mb-1.5 block font-bold text-[#111614]">
-              Account nickname
-            </label>
-            <input
-              type="text"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block font-bold text-[#111614]">
-              MT5 broker server
-            </label>
-            <input
-              type="text"
-              required
-              value={editServer}
-              onChange={(e) => setEditServer(e.target.value)}
-              className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block font-bold text-[#111614]">
-                Account login ID
-              </label>
-              <input
-                type="text"
-                required
-                value={editLogin}
-                onChange={(e) => setEditLogin(e.target.value)}
-                className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm text-[#111614] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block font-bold text-[#111614]">
-                Trading password (optional)
-              </label>
-              <input
-                type="password"
-                value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
-                placeholder="Leave blank to keep existing"
-                className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => setIsEditing(false)}
-              className="h-11 w-full rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#111614] hover:bg-[#F4EFE4] sm:w-auto cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={editSubmitting}
-              className="h-11 w-full rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white hover:bg-[#09472B] disabled:opacity-60 sm:w-auto cursor-pointer"
-            >
-              {editSubmitting ? 'Saving...' : 'Save updates'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        account={account}
+        isSaving={editSubmitting}
+        errorMsg={editError}
+        successMsg={editSuccess}
+        onSave={(payload) => void handleSaveAgent(payload)}
+      />
     </div>
   );
 }
@@ -680,14 +632,7 @@ export default function AccountDetailPage({ params }: PageProps) {
         <CopierTopNav onOpenNotifications={() => setIsNotificationOpen(true)} />
 
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-16 lg:px-8">
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center gap-3 rounded-3xl border border-[#E7E1D3] bg-white p-16 text-xs text-[#6B726D]">
-                <Spinner size="md" />
-                <span>Loading account...</span>
-              </div>
-            }
-          >
+          <Suspense fallback={<PholloLoader fullScreen={false} />}>
             <AccountDetailsContent paramsPromise={params} />
           </Suspense>
         </main>

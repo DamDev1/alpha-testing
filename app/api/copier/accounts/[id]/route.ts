@@ -72,25 +72,34 @@ export async function GET(req: NextRequest, context: RouteContext) {
       maxOpenTrades: number;
       expiryDate: Date;
     } | null = null;
-    if (account.connectedSubscriptionId) {
-      const sub = await Subscription.findById(account.connectedSubscriptionId)
-        .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
-        .lean();
-      if (sub) {
-        const stratSummary = sub.strategyId as unknown as PopulatedStrategySummary | null;
-        connectedTrader = {
-          subscriptionId: String(sub._id),
-          strategyId: String(stratSummary?._id || sub.strategyId),
-          traderName: stratSummary?.traderName || sub.traderName,
-          strategyTitle: stratSummary?.strategyTitle || sub.strategyTitle,
-          lotSizingMode: sub.lotSizingMode || 'PROPORTIONAL',
-          lotMultiplier: sub.lotMultiplier || 1.0,
-          lotSize: sub.lotSize || 0.05,
-          emergencyStopEquity: sub.emergencyStopEquity || 10,
-          maxOpenTrades: sub.maxOpenTrades || 3,
-          expiryDate: sub.expiryDate,
-        };
-      }
+    const linkedSub = account.connectedSubscriptionId
+      ? await Subscription.findById(account.connectedSubscriptionId)
+          .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
+          .lean()
+      : await Subscription.findOne({
+          copierUserId: decoded.userId,
+          status: 'ACTIVE',
+          mt5Login: account.login,
+          mt5Server: account.server,
+        })
+          .sort({ createdAt: -1 })
+          .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
+          .lean();
+
+    if (linkedSub) {
+      const stratSummary = linkedSub.strategyId as unknown as PopulatedStrategySummary | null;
+      connectedTrader = {
+        subscriptionId: String(linkedSub._id),
+        strategyId: String(stratSummary?._id || linkedSub.strategyId),
+        traderName: stratSummary?.traderName || linkedSub.traderName,
+        strategyTitle: stratSummary?.strategyTitle || linkedSub.strategyTitle,
+        lotSizingMode: linkedSub.lotSizingMode || 'PROPORTIONAL',
+        lotMultiplier: linkedSub.lotMultiplier || 1.0,
+        lotSize: linkedSub.lotSize || 0.05,
+        emergencyStopEquity: linkedSub.emergencyStopEquity ?? 0,
+        maxOpenTrades: linkedSub.maxOpenTrades || 3,
+        expiryDate: linkedSub.expiryDate,
+      };
     }
 
     // 2. Fetch live metrics from snapshot
@@ -317,7 +326,70 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     }
 
     const body = await req.json();
-    const { mt5Server, mt5Login, mt5MasterPassword, accountName } = body;
+    const {
+      mt5Server,
+      mt5Login,
+      mt5MasterPassword,
+      accountName,
+      lotSizingMode,
+      lotMultiplier,
+      lotSize,
+      emergencyStopEquity,
+      maxOpenTrades,
+    } = body;
+
+    // Validate optional risk controls before touching DB
+    const riskUpdates: Record<string, unknown> = {};
+    if (lotSizingMode !== undefined) {
+      if (lotSizingMode !== 'PROPORTIONAL' && lotSizingMode !== 'FIXED') {
+        return NextResponse.json(
+          { error: 'Invalid lot sizing mode. Must be PROPORTIONAL or FIXED.' },
+          { status: 400 }
+        );
+      }
+      riskUpdates.lotSizingMode = lotSizingMode;
+    }
+    if (lotMultiplier !== undefined) {
+      const parsedMult = Number(lotMultiplier);
+      if (!Number.isFinite(parsedMult) || parsedMult < 0.05 || parsedMult > 5.0) {
+        return NextResponse.json(
+          { error: 'Lot multiplier must be between 0.05x and 5.0x.' },
+          { status: 400 }
+        );
+      }
+      riskUpdates.lotMultiplier = Number(parsedMult.toFixed(2));
+    }
+    if (lotSize !== undefined) {
+      const parsedLot = Number(lotSize);
+      if (!Number.isFinite(parsedLot) || parsedLot < 0.01 || parsedLot > 50.0) {
+        return NextResponse.json(
+          { error: 'Fixed lot size must be between 0.01 and 50.0 lots.' },
+          { status: 400 }
+        );
+      }
+      riskUpdates.lotSize = Number(parsedLot.toFixed(2));
+    }
+    if (emergencyStopEquity !== undefined) {
+      const parsedStop = Number(emergencyStopEquity);
+      if (!Number.isFinite(parsedStop) || parsedStop < 0) {
+        return NextResponse.json(
+          { error: 'Equity stop floor must be $0 or greater.' },
+          { status: 400 }
+        );
+      }
+      riskUpdates.emergencyStopEquity = Number(parsedStop.toFixed(2));
+    }
+    if (maxOpenTrades !== undefined) {
+      const parsedMax = Math.round(Number(maxOpenTrades));
+      if (!Number.isFinite(parsedMax) || parsedMax < 1 || parsedMax > 50) {
+        return NextResponse.json(
+          { error: 'Max open trades must be between 1 and 50.' },
+          { status: 400 }
+        );
+      }
+      riskUpdates.maxOpenTrades = parsedMax;
+    }
+    const hasRiskUpdates = Object.keys(riskUpdates).length > 0;
 
     await connectToDatabase();
     const account = await CopierAccount.findOne({ _id: id, userId: decoded.userId });
@@ -385,7 +457,24 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 
     await account.save();
 
-    if (mt5Server && mt5Login && mt5MasterPassword) {
+    if (hasRiskUpdates) {
+      await Subscription.updateMany(
+        {
+          copierUserId: decoded.userId,
+          status: 'ACTIVE',
+          $or: [
+            ...(account.connectedSubscriptionId ? [{ _id: account.connectedSubscriptionId }] : []),
+            { mt5Login: account.login, mt5Server: account.server },
+            { mt5Login: previousLogin, mt5Server: previousServer },
+          ],
+        },
+        { $set: riskUpdates }
+      );
+    }
+
+    const didChangeCredentials = Boolean(mt5Server && mt5Login && mt5MasterPassword);
+
+    if (didChangeCredentials || hasRiskUpdates) {
       const accountKey = buildFleetAccountKey('COPIER', account.login, account.server);
       const syncKey = account.fleetSyncKey || generateFleetSyncKey();
       if (!account.fleetSyncKey) {
@@ -393,7 +482,10 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         await account.save().catch(() => null);
       }
 
-      if (account.login !== previousLogin || account.server !== previousServer) {
+      if (
+        didChangeCredentials &&
+        (account.login !== previousLogin || account.server !== previousServer)
+      ) {
         await deprovisionCopierContainerIfIdle({
           copierUserId: decoded.userId,
           mt5Login: previousLogin,
@@ -416,7 +508,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
           mt5Server: account.server,
         }).catch(() => null);
 
-        if (isFleetExecutionEnabled()) {
+        if (didChangeCredentials && isFleetExecutionEnabled()) {
           const prov = await provisionCopierContainer({
             copierUserId: decoded.userId,
             mt5Login: account.login,
