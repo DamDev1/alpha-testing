@@ -749,7 +749,7 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
 
         {/* ── MOBILE STICKY BOTTOM COPY BAR (Copy Traders only — sits cleanly above mobile nav) ── */}
         {isCopier && (
-          <div className="fixed inset-x-0 bottom-[60px] z-30 border-t border-[#EAE4D7] bg-[#FAF7F0]/95 px-4 py-3 backdrop-blur-md md:hidden">
+          <div className="fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-30 border-t border-[#EAE4D7] bg-[#FAF7F0] px-4 py-3 md:hidden">
             <motion.button
               type="button"
               whileTap={canSubscribeNow ? { scale: 0.98 } : undefined}

@@ -16,7 +16,7 @@ export default function LandingPage() {
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#FAF7F0] text-[#111614] antialiased selection:bg-[#FACC15]/40 selection:text-[#111614]">
         <LandingHeader />
-        <main>
+        <main className="overflow-x-clip">
           <HeroSection />
           <HowItWorks />
           <UserTypesSection />

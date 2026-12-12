@@ -180,10 +180,10 @@ html {
     "Segoe UI",
     sans-serif;
   color: var(--text-secondary);
-  background-color: var(--bg-base);
+  background-color: #FAF7F0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 @layer base {
@@ -203,10 +203,10 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-  background-color: var(--bg-base);
+  min-height: 100dvh;
+  background-color: #FAF7F0;
   color: var(--text-secondary);
-  overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 #root {

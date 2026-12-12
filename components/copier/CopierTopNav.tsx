@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -22,6 +23,10 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import LandingBrand from '@/components/landing/LandingBrand';
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 interface CopierTopNavProps {
   onOpenNotifications: () => void;
@@ -78,6 +83,11 @@ const adminMobileTabs = [
 ];
 
 export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { walletBalance, notifications } = useTrading();
@@ -295,36 +305,40 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
         </div>
       </header>
 
-      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EAE4D7] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
-        <div className="grid grid-cols-5">
-          {mobileTabs.map(({ href, Icon, label }) => {
-            const active = isRouteActive(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${
-                  active ? 'text-[#0B5B37] font-bold' : 'text-[#6B726D]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="copier-mobile-tab-bar"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-x-2 top-0 h-[2.5px] rounded-b-full bg-[#0B5B37]"
-                  />
-                )}
-                <Icon aria-hidden="true" className="size-[18px]" />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar (Portaled to body to prevent iOS Safari detachment) */}
+      {mounted &&
+        createPortal(
+          <nav
+            aria-label="Mobile navigation"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EAE4D7] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(17,22,20,0.05)] md:hidden"
+          >
+            <div className="grid grid-cols-5">
+              {mobileTabs.map(({ href, Icon, label }) => {
+                const active = isRouteActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${
+                      active ? 'text-[#0B5B37] font-bold' : 'text-[#6B726D]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="copier-mobile-tab-bar"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-x-2 top-0 h-[2.5px] rounded-b-full bg-[#0B5B37]"
+                      />
+                    )}
+                    <Icon aria-hidden="true" className="size-[18px]" />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>,
+          document.body
+        )}
     </>
   );
 }

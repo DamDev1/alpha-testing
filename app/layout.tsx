@@ -21,6 +21,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#FAF7F0",
 };
 
 export const metadata: Metadata = {
@@ -36,9 +37,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bricolageGrotesque.variable} ${plusJakartaSans.variable} h-full antialiased overflow-x-clip`}
+      className={`${bricolageGrotesque.variable} ${plusJakartaSans.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-alpha-white text-alpha-navy font-sans transition-colors overflow-x-clip">
+      <body className="min-h-[100dvh] flex flex-col bg-[#FAF7F0] text-[#111614] font-sans transition-colors">
         <Providers>{children}</Providers>
       </body>
     </html>
