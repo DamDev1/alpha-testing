@@ -1,9 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Button, Card } from '@/components/ui';
+import { motion } from 'framer-motion';
+import {
+  CheckCircle2,
+  Copy,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { PlatformSettingsConfig, TraderStrategy } from '@/types';
-import { CheckCircle2, Copy, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 
 interface StrategyVerificationCardProps {
   strategy: TraderStrategy;
@@ -26,11 +32,17 @@ export function StrategyVerificationCard({
 
   const pendingOwnershipVerified = Boolean(strategy.ownershipVerified);
   const pendingStage =
-    strategy.probationStatus || (pendingOwnershipVerified ? 'MONITORING' : 'OWNERSHIP_PENDING');
-  const pendingTradesCount = strategy.probationTradesCount ?? strategy.totalTrades ?? 0;
+    strategy.probationStatus ||
+    (pendingOwnershipVerified ? 'MONITORING' : 'OWNERSHIP_PENDING');
+  const pendingTradesCount =
+    strategy.probationTradesCount ?? strategy.totalTrades ?? 0;
   const pendingBaselineBal =
-    strategy.probationBaselineBalance ?? strategy.initialBalance ?? strategy.balance ?? 0;
-  const pendingGainPct = strategy.probationGainPercent ?? strategy.gainPercent ?? 0;
+    strategy.probationBaselineBalance ??
+    strategy.initialBalance ??
+    strategy.balance ??
+    0;
+  const pendingGainPct =
+    strategy.probationGainPercent ?? strategy.gainPercent ?? 0;
   const pendingNetProfitUsd = strategy.probationNetProfit ?? 0;
   const pendingDdPct = strategy.drawdownPercent ?? 0;
   const pendingChallenge = strategy.ownershipChallenge;
@@ -46,212 +58,228 @@ export function StrategyVerificationCard({
   };
 
   return (
-    <Card className="space-y-4 border border-theme-subtle">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
+    <section className="space-y-5 rounded-3xl border-[1.5px] border-[#0B5B37]/40 bg-white p-5 shadow-xs sm:p-6">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-3 border-b border-[#EFEAE0] pb-4 sm:flex-row sm:items-center">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-theme-primary flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-profit shrink-0" />
-            <span className="break-words">
-              Live Verification Status &mdash; {strategy.strategyTitle}
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#E5F4EC] text-[#0B5B37]">
+              <ShieldCheck className="size-4" />
             </span>
-          </h3>
-          <p className="text-xs text-theme-muted mt-0.5">
+            <h3 className="truncate font-display text-base font-extrabold text-[#111614]">
+              Verification — {strategy.strategyTitle}
+            </h3>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#5F6862]">
             {!pendingOwnershipVerified
               ? 'Step 2: Confirm you control this MT5 account using the quick pending order check below.'
               : pendingStage === 'PASSED_WAITING_ADMIN'
-              ? 'Verification milestone reached! Your profile is in final review and will be listed on the Marketplace shortly.'
-              : `Step 3: Trade normally on your MT5 account. Reach >${rules.minProbationGainPercent}% return across at least ${rules.minProbationTrades} closed trades from your $${pendingBaselineBal.toFixed(2)} starting balance to complete verification.`}
+                ? 'Verification milestone reached! Your profile is in final review and will publish to the Marketplace shortly.'
+                : `Step 3: Trade normally on your MT5. Reach >${rules.minProbationGainPercent}% return across at least ${rules.minProbationTrades} closed trades from your $${pendingBaselineBal.toFixed(2)} starting balance.`}
           </p>
         </div>
 
         {pendingOwnershipVerified && (
-          <Button
+          <motion.button
             type="button"
-            variant="secondary"
-            size="xs"
-            isLoading={syncingProgress}
+            whileTap={{ scale: 0.97 }}
+            disabled={syncingProgress}
             onClick={onSyncProgress}
-            className="w-full sm:w-auto shrink-0"
-            leftIcon={!syncingProgress ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#DDD7C8] bg-[#FAF7F0] px-4 text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37] disabled:opacity-60 cursor-pointer"
           >
-            Sync Live Progress
-          </Button>
+            <RefreshCw className={`size-3.5 ${syncingProgress ? 'animate-spin' : ''}`} />
+            <span>{syncingProgress ? 'Syncing...' : 'Sync live progress'}</span>
+          </motion.button>
         )}
       </div>
 
+      {/* Ownership Verification Challenge Box */}
       {!pendingOwnershipVerified && (
-        <div className="p-3 sm:p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-theme-primary">
-              <Smartphone className="w-4 h-4 text-warning shrink-0" />
-              <span>Quick MT5 Ownership Check</span>
+        <div className="space-y-4 rounded-2xl border border-[#F3D56A] bg-[#FEF9E3] p-4 text-xs">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 font-extrabold text-[#111614]">
+              <Smartphone className="size-4 shrink-0 text-[#9A6B16]" />
+              <span>Quick MT5 ownership check</span>
             </div>
-            <Button
+
+            <button
               type="button"
-              variant="ghost"
-              size="xs"
-              isLoading={ownershipBusy === 'GENERATE'}
+              disabled={ownershipBusy === 'GENERATE'}
               onClick={() => onOwnershipAction('GENERATE')}
-              className="self-start sm:self-auto"
-              leftIcon={<RefreshCw className="w-3 h-3" />}
+              className="inline-flex h-8 items-center gap-1.5 self-start rounded-full border border-[#E7D8A1] bg-white px-3.5 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 disabled:opacity-60 sm:self-auto cursor-pointer"
             >
-              {pendingChallenge ? 'Generate New Price' : 'Generate Verification Code'}
-            </Button>
+              <RefreshCw
+                className={`size-3 ${ownershipBusy === 'GENERATE' ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {pendingChallenge ? 'Generate new price' : 'Generate verification code'}
+              </span>
+            </button>
           </div>
 
           {pendingChallenge ? (
             <>
-              <p className="text-theme-secondary">
-                Open MT5 on mobile or desktop and place a pending Buy Limit order with the details
-                below <strong>(placed ~5% below market so it does not execute)</strong>. Tap{' '}
-                <strong>Verify Ownership Now</strong>, then delete the pending order in MT5:
+              <p className="leading-relaxed text-[#525B56]">
+                Open MT5 and place a pending <strong>Buy Limit</strong> order using the exact values below{' '}
+                <strong>(~5% below market so it won&apos;t fill)</strong>. Tap{' '}
+                <strong>Verify ownership now</strong>, then delete the pending order in MT5:
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 font-mono-nums">
-                <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
-                  <span className="text-[10px] text-theme-muted uppercase font-sans block">
+              <div className="grid grid-cols-2 gap-2.5 font-mono-nums sm:grid-cols-4">
+                <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                  <span className="block font-sans text-[10px] font-semibold text-[#6B726D]">
                     Symbol
                   </span>
-                  <span className="text-xs sm:text-sm font-black text-theme-primary break-all">
+                  <span className="mt-0.5 block break-all text-sm font-extrabold text-[#111614]">
                     {pendingChallenge.symbol}
                   </span>
                 </div>
-                <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
-                  <span className="text-[10px] text-theme-muted uppercase font-sans block">
-                    Order Type
+
+                <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                  <span className="block font-sans text-[10px] font-semibold text-[#6B726D]">
+                    Order type
                   </span>
-                  <span className="text-xs sm:text-sm font-black text-cyan">Buy Limit</span>
+                  <span className="mt-0.5 block text-sm font-extrabold text-[#0B5B37]">
+                    Buy Limit
+                  </span>
                 </div>
-                <div className="surface-card p-2.5 rounded-lg border border-theme-subtle min-w-0">
-                  <span className="text-[10px] text-theme-muted uppercase font-sans block">
+
+                <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                  <span className="block font-sans text-[10px] font-semibold text-[#6B726D]">
                     Volume
                   </span>
-                  <span className="text-xs sm:text-sm font-black text-theme-primary">
+                  <span className="mt-0.5 block text-sm font-extrabold text-[#111614]">
                     {pendingChallenge.volume}
                   </span>
                 </div>
-                <div className="surface-card p-2.5 rounded-lg border border-profit/40 flex items-center justify-between gap-2 min-w-0">
+
+                <div className="flex items-center justify-between gap-2 rounded-2xl border-[1.5px] border-[#0B5B37] bg-white p-3">
                   <div className="min-w-0">
-                    <span className="text-[10px] text-theme-muted uppercase font-sans block">
-                      Exact Price
+                    <span className="block font-sans text-[10px] font-semibold text-[#6B726D]">
+                      Exact price
                     </span>
-                    <span className="text-xs sm:text-sm font-black text-profit break-all">
+                    <span className="mt-0.5 block break-all text-sm font-extrabold text-[#0B5B37]">
                       {pendingChallenge.targetPrice}
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopyPrice(pendingChallenge.targetPrice)}
-                    className="p-1.5 rounded-lg surface-elevated hover:text-profit text-theme-muted cursor-pointer shrink-0"
+                    onClick={() => void handleCopyPrice(pendingChallenge.targetPrice)}
                     title="Copy price"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FAF7F0] text-[#5F6862] hover:bg-[#E5F4EC] hover:text-[#0B5B37] cursor-pointer"
                   >
                     {copiedPrice ? (
-                      <CheckCircle2 className="w-4 h-4 text-profit" />
+                      <CheckCircle2 className="size-4 text-[#0B5B37]" />
                     ) : (
-                      <Copy className="w-4 h-4" />
+                      <Copy className="size-4" />
                     )}
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end pt-1">
-                <Button
+              <div className="flex justify-end pt-1">
+                <motion.button
                   type="button"
-                  variant="primary"
-                  size="sm"
-                  isLoading={ownershipBusy === 'VERIFY'}
+                  whileTap={{ scale: 0.97 }}
+                  disabled={ownershipBusy === 'VERIFY'}
                   onClick={() => onOwnershipAction('VERIFY')}
-                  className="w-full sm:w-auto"
-                  leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-60 sm:w-auto cursor-pointer"
                 >
-                  Verify Ownership Now
-                </Button>
+                  <CheckCircle2 className="size-4" />
+                  <span>
+                    {ownershipBusy === 'VERIFY'
+                      ? 'Checking MT5...'
+                      : 'Verify ownership now'}
+                  </span>
+                </motion.button>
               </div>
             </>
           ) : (
-            <p className="text-theme-muted">
-              Click <strong>Generate Verification Code</strong> above when the market is open to get
-              your one-time pending order price.
+            <p className="text-[#6F5C16]">
+              Tap <strong>Generate verification code</strong> above while the market is open to get your one-time pending order price.
             </p>
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs font-mono-nums">
-        <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
-          <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-            1. Broker &amp; Ownership
+      {/* 4 Verification Milestones */}
+      <div className="grid grid-cols-2 gap-3 text-xs font-mono-nums lg:grid-cols-4">
+        <div className="rounded-2xl bg-[#FAF7F0] p-3.5">
+          <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+            1. Ownership
           </span>
           <span
-            className={`text-xs sm:text-sm font-black block mt-1 break-words ${
-              pendingOwnershipVerified ? 'text-profit' : 'text-warning'
+            className={`mt-1 block font-sans text-sm font-extrabold ${
+              pendingOwnershipVerified ? 'text-[#0B5B37]' : 'text-[#92610B]'
             }`}
           >
-            {pendingOwnershipVerified ? 'OWNERSHIP VERIFIED' : 'OWNERSHIP PENDING'}
+            {pendingOwnershipVerified ? 'Verified' : 'Pending'}
           </span>
-          <span className="text-[10px] text-theme-muted font-sans block">
-            Starting Bal: ${pendingBaselineBal.toFixed(2)}
+          <span className="mt-0.5 block font-sans text-[11px] text-[#7A827D]">
+            Start: ${pendingBaselineBal.toFixed(2)}
           </span>
         </div>
 
-        <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
-          <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-            2. Closed Trades (Live)
+        <div className="rounded-2xl bg-[#FAF7F0] p-3.5">
+          <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+            2. Closed trades
           </span>
           <span
-            className={`text-xs sm:text-sm font-black block mt-1 break-words ${
-              pendingTradesCount >= rules.minProbationTrades ? 'text-profit' : 'text-warning'
+            className={`mt-1 block text-sm font-extrabold ${
+              pendingTradesCount >= rules.minProbationTrades
+                ? 'text-[#0B5B37]'
+                : 'text-[#111614]'
             }`}
           >
-            {pendingTradesCount} / {rules.minProbationTrades} Trades
+            {pendingTradesCount} / {rules.minProbationTrades}
           </span>
-          <span className="text-[10px] text-theme-muted font-sans block">
+          <span className="mt-0.5 block font-sans text-[11px] text-[#7A827D]">
             Tracked since joining
           </span>
         </div>
 
-        <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
-          <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-            3. Live Profit Growth
+        <div className="rounded-2xl bg-[#FAF7F0] p-3.5">
+          <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+            3. Live return
           </span>
           <span
-            className={`text-xs sm:text-sm font-black block mt-1 break-words ${
-              pendingGainPct > rules.minProbationGainPercent ? 'text-profit' : 'text-cyan'
+            className={`mt-1 block text-sm font-extrabold ${
+              pendingGainPct >= 0 ? 'text-[#0B5B37]' : 'text-[#C93B2B]'
             }`}
           >
             {pendingGainPct >= 0
               ? `+${pendingGainPct.toFixed(1)}%`
               : `${pendingGainPct.toFixed(1)}%`}
           </span>
-          <span className="text-[10px] text-theme-muted font-sans block">
-            Target: &gt;{rules.minProbationGainPercent}% ($
+          <span className="mt-0.5 block font-sans text-[11px] text-[#7A827D]">
+            Target: &gt;{rules.minProbationGainPercent}% (
             {pendingNetProfitUsd >= 0
-              ? `+${pendingNetProfitUsd.toFixed(2)}`
-              : pendingNetProfitUsd.toFixed(2)}
+              ? `+$${pendingNetProfitUsd.toFixed(2)}`
+              : `-$${Math.abs(pendingNetProfitUsd).toFixed(2)}`}
             )
           </span>
         </div>
 
-        <div className="surface-elevated p-3 rounded-xl border border-theme-subtle min-w-0">
-          <span className="text-[10px] uppercase font-bold text-theme-muted block font-sans">
-            4. Max Drawdown
+        <div className="rounded-2xl bg-[#FAF7F0] p-3.5">
+          <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+            4. Drawdown
           </span>
           <span
-            className={`text-xs sm:text-sm font-black block mt-1 break-words ${
+            className={`mt-1 block text-sm font-extrabold ${
               pendingDdPct <= rules.maxAllowedDrawdownPercent - 5
-                ? 'text-profit'
+                ? 'text-[#0B5B37]'
                 : pendingDdPct <= rules.maxAllowedDrawdownPercent
-                ? 'text-warning'
-                : 'text-loss'
+                  ? 'text-[#92610B]'
+                  : 'text-[#C93B2B]'
             }`}
           >
             {pendingDdPct.toFixed(1)}%
           </span>
-          <span className="text-[10px] text-theme-muted font-sans block">
+          <span className="mt-0.5 block font-sans text-[11px] text-[#7A827D]">
             Max allowed: {rules.maxAllowedDrawdownPercent}%
           </span>
         </div>
       </div>
-    </Card>
+    </section>
   );
 }

@@ -1,9 +1,21 @@
 'use client';
 
-import React from 'react';
-import { Badge, Button, Input, Modal } from '@/components/ui';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertCircle,
+  Lock,
+  Save,
+  Server,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { TraderStrategy } from '@/types';
-import { AlertCircle, Lock, Save, Server, ShieldCheck, Zap } from 'lucide-react';
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 interface StrategyFormModalProps {
   isOpen: boolean;
@@ -46,145 +58,245 @@ export function StrategyFormModal({
   saving,
   onSubmit,
 }: StrategyFormModalProps) {
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      size="lg"
-      title={editingStrategy ? 'Edit Strategy Settings' : 'Add New Master Strategy'}
-      description={
-        editingStrategy
-          ? 'Update your strategy title, description, monthly price, or MT5 credentials.'
-          : 'Connect a live MT5 account using your read-only Investor Password to start verification.'
-      }
-    >
-      <form onSubmit={onSubmit} className="space-y-5">
-        {formError && (
-          <div className="p-3 rounded-xl bg-loss/10 border border-loss/30 text-loss text-xs font-bold flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{formError}</span>
-          </div>
-        )}
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
 
-        <div className="space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-2">
-            <Zap className="w-3.5 h-3.5 text-profit" />
-            <span>Strategy Information</span>
-          </h3>
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, saving, onClose]);
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Strategy Display Title"
-              type="text"
-              value={strategyTitle}
-              onChange={(e) => onStrategyTitleChange(e.target.value)}
-              required
-              placeholder="e.g. XAUUSD Precision Swing"
-            />
+  if (!mounted) return null;
 
-            <Input
-              label="Monthly Subscriber Fee ($ USD)"
-              type="number"
-              min="0"
-              step="5"
-              value={monthlyPrice}
-              onChange={(e) => onMonthlyPriceChange(parseFloat(e.target.value) || 0)}
-              required
-            />
-          </div>
+  const isLockedMt5 = editingStrategy?.verifiedStatus === 'VERIFIED';
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] uppercase tracking-wider font-semibold text-theme-muted">
-              Public Description &amp; Risk Approach
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => onDescriptionChange(e.target.value)}
-              placeholder="Describe your trading pair focus, risk management, and target session..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-theme-subtle bg-[var(--bg-elevated)] text-sm sm:text-xs text-theme-primary focus:outline-none focus:border-[var(--profit)] resize-none"
-            />
-          </div>
-        </div>
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="strategy-modal-title"
+          className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6"
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => !saving && onClose()}
+            className="fixed inset-0 bg-[#111614]/55 backdrop-blur-xs"
+          />
 
-        <div className="pt-4 border-t border-theme-subtle space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-2">
-              <Server className="w-3.5 h-3.5 text-cyan" />
-              <span>Live MT5 Account (Read-Only Investor Credentials)</span>
-            </h3>
-            <Badge variant="cyan" size="xs" icon={<Lock className="w-3 h-3" />}>
-              100% Read-Only
-            </Badge>
-          </div>
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-[#E7E1D3] bg-[#FAF7F0] text-[#111614] shadow-2xl"
+          >
+            {/* Forest-Green Hero Header */}
+            <div className="relative shrink-0 bg-[#0B5B37] px-6 pb-5 pt-6 text-white">
+              <button
+                type="button"
+                onClick={() => !saving && onClose()}
+                aria-label="Close modal"
+                className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
 
-          {editingStrategy?.verifiedStatus === 'VERIFIED' ? (
-            <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary">
-              Approved MT5 server and login are locked. Leave the Investor Password blank unless you
-              are updating it.
-            </div>
-          ) : (
-            <div className="p-3 rounded-xl surface-elevated border border-theme-subtle text-xs text-theme-secondary flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
-              <span>
-                <strong>We never ask for your Master Trading Password.</strong> Enter your{' '}
-                <strong>MT5 Investor (Read-Only) Password</strong> so Phollo can verify
-                ownership and mirror your trades to subscribers.
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7C948] px-3 py-1 text-[11px] font-extrabold text-[#111614]">
+                <Lock className="size-3" />
+                <span>100% read-only investor login</span>
               </span>
+
+              <h3
+                id="strategy-modal-title"
+                className="mt-3 font-display text-2xl font-extrabold text-white"
+              >
+                {editingStrategy ? 'Edit strategy settings' : 'Connect your MT5 strategy'}
+              </h3>
+              <p className="mt-1 text-xs text-white/80">
+                {editingStrategy
+                  ? 'Update your title, bio, monthly fee, or investor credentials.'
+                  : 'Link your MT5 account with your read-only investor password to start verification.'}
+              </p>
             </div>
-          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Input
-              label="Live Broker Server Name"
-              type="text"
-              value={mt5Server}
-              onChange={(e) => onMt5ServerChange(e.target.value)}
-              required
-              disabled={editingStrategy?.verifiedStatus === 'VERIFIED'}
-              placeholder="e.g. Exness-Real14"
-            />
+            {/* Body Form */}
+            <form
+              onSubmit={onSubmit}
+              className="space-y-5 overflow-y-auto p-6 text-xs"
+            >
+              {formError && (
+                <div className="flex items-start gap-2 rounded-2xl border border-[#F5C6C2] bg-[#FDF1F1] p-3.5 font-bold text-[#C93B2B]">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
 
-            <Input
-              label="MT5 Account Login ID"
-              type="text"
-              value={mt5Login}
-              onChange={(e) => onMt5LoginChange(e.target.value)}
-              required
-              disabled={editingStrategy?.verifiedStatus === 'VERIFIED'}
-              placeholder="e.g. 1200488067"
-            />
+              {/* Strategy Info */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#111614]">
+                      Strategy title
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={strategyTitle}
+                      onChange={(e) => onStrategyTitleChange(e.target.value)}
+                      placeholder="e.g. Gold Swing Pro"
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
+                    />
+                  </div>
 
-            <Input
-              label="Read-Only Investor Password"
-              type="password"
-              value={password}
-              onChange={(e) => onPasswordChange(e.target.value)}
-              required={!editingStrategy}
-              placeholder={editingStrategy ? 'Leave blank to keep current' : 'Enter Investor Password'}
-            />
-          </div>
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#111614]">
+                      Monthly fee ($ USD)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="5"
+                      required
+                      value={monthlyPrice}
+                      onChange={(e) =>
+                        onMonthlyPriceChange(parseFloat(e.target.value) || 0)
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#111614]">
+                    Public bio &amp; trading style
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => onDescriptionChange(e.target.value)}
+                    placeholder="Tell copiers what pairs you trade, how often you trade, and how you manage risk..."
+                    className="w-full resize-none rounded-2xl border border-[#DDD7C8] bg-white p-3.5 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* MT5 Investor Credentials */}
+              <div className="space-y-4 border-t border-[#E7E1D3] pt-5">
+                <div className="flex items-center gap-2 font-extrabold text-[#111614]">
+                  <Server className="size-4 text-[#0B5B37]" />
+                  <span>MT5 account (view-only investor login)</span>
+                </div>
+
+                <div className="flex items-start gap-2.5 rounded-2xl border border-[#D8E9DF] bg-[#F1F8F4] p-3.5 text-[#3C4540]">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0B5B37]" />
+                  <span className="leading-relaxed">
+                    {isLockedMt5 ? (
+                      'Your approved MT5 server and login are locked. Leave the investor password blank unless you are updating it.'
+                    ) : (
+                      <>
+                        <strong>We never ask for your master trading password.</strong>{' '}
+                        Enter your read-only <strong>MT5 Investor Password</strong> so Phollo can verify your trades and mirror them to copiers.
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#111614]">
+                      Broker server
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      disabled={isLockedMt5}
+                      value={mt5Server}
+                      onChange={(e) => onMt5ServerChange(e.target.value)}
+                      placeholder="e.g. Exness-Real14"
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-3.5 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#EFEAE0] disabled:text-[#6B726D] sm:text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#111614]">
+                      MT5 login ID
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      disabled={isLockedMt5}
+                      value={mt5Login}
+                      onChange={(e) => onMt5LoginChange(e.target.value)}
+                      placeholder="e.g. 477987858"
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-3.5 font-mono-nums text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#EFEAE0] disabled:text-[#6B726D] sm:text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#111614]">
+                      Investor password
+                    </label>
+                    <input
+                      type="password"
+                      required={!editingStrategy}
+                      value={password}
+                      onChange={(e) => onPasswordChange(e.target.value)}
+                      placeholder={
+                        editingStrategy ? 'Leave blank to keep' : 'Read-only password'
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-3.5 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex flex-col-reverse gap-2.5 border-t border-[#E7E1D3] pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={onClose}
+                  className="h-11 w-full rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#111614] hover:bg-[#F4EFE4] sm:w-auto cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.98 }}
+                  disabled={saving}
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-60 sm:w-auto cursor-pointer"
+                >
+                  <Save className="size-3.5" />
+                  <span>
+                    {saving
+                      ? 'Saving...'
+                      : editingStrategy
+                        ? 'Save changes'
+                        : 'Submit strategy'}
+                  </span>
+                </motion.button>
+              </div>
+            </form>
+          </motion.div>
         </div>
-
-        <div className="pt-4 border-t border-theme-subtle flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-full sm:w-auto"
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            isLoading={saving}
-            className="w-full sm:w-auto"
-            leftIcon={<Save className="w-4 h-4" />}
-          >
-            {editingStrategy ? 'Save Strategy Changes' : 'Submit Strategy'}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
