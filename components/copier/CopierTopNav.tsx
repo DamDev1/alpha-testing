@@ -51,17 +51,17 @@ const copierMobileTabs = [
 
 const traderDesktopLinks = [
   { label: 'Home', href: '/dashboard' },
-  { label: 'My strategy', href: '/my-strategy' },
-  { label: 'Subscribers', href: '/my-subscribers' },
+  { label: 'My copiers', href: '/my-subscribers' },
+  { label: 'Strategy', href: '/my-strategy' },
   { label: 'Leaderboard', href: '/leaderboard' },
   { label: 'Earnings', href: '/earnings' },
 ];
 
 const traderMobileTabs = [
   { label: 'Home', href: '/dashboard', Icon: Home },
+  { label: 'Copiers', href: '/my-subscribers', Icon: Users },
   { label: 'Strategy', href: '/my-strategy', Icon: ChartNoAxesCombined },
   { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
-  { label: 'Copiers', href: '/my-subscribers', Icon: Users },
   { label: 'Earnings', href: '/earnings', Icon: CircleDollarSign },
 ];
 
@@ -110,9 +110,15 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
       : copierMobileTabs;
 
   const walletHref = isTrader ? '/earnings' : '/wallet';
-  const walletLabel = isTrader ? 'Earnings' : 'Wallet';
+  const walletLabel = isTrader ? 'Earned' : 'Wallet';
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const userInitial = (user?.name || user?.email || 'M').trim().charAt(0).toUpperCase();
+  const userNameClean = (user?.name || user?.email || 'M').trim();
+  const userParts = userNameClean.split(/[\s_]+/).filter(Boolean);
+  const userInitial = isTrader
+    ? userParts.length >= 2
+      ? `${userParts[0][0]}${userParts[1][0]}`.toUpperCase()
+      : userNameClean.slice(0, 2).toUpperCase()
+    : userNameClean.charAt(0).toUpperCase();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -144,8 +150,15 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
       {/* Top Navigation Bar (Desktop & Mobile) */}
       <header className="sticky top-0 z-40 border-b border-[#EAE4D7] bg-[#FAF7F0]/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-8">
-            <LandingBrand />
+          <div className="flex items-center gap-6 sm:gap-8">
+            <div className="flex items-center gap-2.5">
+              <LandingBrand />
+              {isTrader && (
+                <span className="rounded-full bg-[#DFF2E7] px-2.5 py-0.5 text-[11px] font-bold text-[#0B5B37]">
+                  Leader
+                </span>
+              )}
+            </div>
 
             {/* Desktop Center-Left Links */}
             <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
@@ -195,9 +208,17 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
               <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
                 <Link
                   href={walletHref}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBE9A6] px-3.5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#F7DF84] font-mono-nums whitespace-nowrap"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition-colors font-mono-nums whitespace-nowrap ${
+                    isTrader
+                      ? 'bg-[#DFF2E7] text-[#111614] hover:bg-[#CEEBD9]'
+                      : 'bg-[#FBE9A6] text-[#111614] hover:bg-[#F7DF84]'
+                  }`}
                 >
-                  <span className="hidden font-sans font-semibold text-[#5E521C] sm:inline">
+                  <span
+                    className={`hidden font-sans font-semibold sm:inline ${
+                      isTrader ? 'text-[#0B5B37]' : 'text-[#5E521C]'
+                    }`}
+                  >
                     {walletLabel}
                   </span>
                   <span>${(walletBalance || 0).toFixed(2)}</span>
@@ -214,7 +235,11 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="flex size-9 items-center justify-center rounded-full bg-[#F7C948] text-xs font-black text-[#111614] shadow-xs transition-transform hover:brightness-95 cursor-pointer"
+                className={`flex size-9 items-center justify-center rounded-full text-xs font-black shadow-xs transition-transform hover:brightness-95 cursor-pointer ${
+                  isTrader
+                    ? 'bg-[#0B5B37] text-white'
+                    : 'bg-[#F7C948] text-[#111614]'
+                }`}
               >
                 {userInitial}
               </motion.button>
