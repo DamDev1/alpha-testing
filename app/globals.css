@@ -260,6 +260,49 @@ body {
   }
 }
 
+@keyframes phollo-dot-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  40% {
+    transform: translateY(-6px) scale(1.12);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0) scale(0.95);
+    opacity: 0.9;
+  }
+}
+
+@keyframes phollo-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(45%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-phollo-dot {
+  animation: phollo-dot-bounce 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-phollo-bar {
+  animation: phollo-bar-slide 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-phollo-dot,
+  .animate-phollo-bar {
+    animation: none;
+  }
+}
+
 @keyframes balance-refresh {
   0%,
   100% {

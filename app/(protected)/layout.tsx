@@ -3,7 +3,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Spinner } from '@/components/ui';
+import { PholloLoader } from '@/components/ui';
 
 export default function ProtectedLayout({
   children,
@@ -26,13 +26,9 @@ export default function ProtectedLayout({
     }
   }, [isLoading, user, needsEmailVerification, router, pathname]);
 
-  // Show smooth loader while checking auth
+  // Show smooth branded preloader while checking auth
   if (isLoading) {
-    return (
-      <div className="min-h-screen surface-base flex items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <PholloLoader />;
   }
 
   // Not authenticated or unverified email, hold until redirect completes

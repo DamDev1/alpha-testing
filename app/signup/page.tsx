@@ -2,10 +2,11 @@
 
 import React, { Suspense } from 'react';
 import AuthView from '@/components/auth/AuthView';
+import { PholloLoader } from '@/components/ui';
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FAF7F0]" />}>
+    <Suspense fallback={<PholloLoader />}>
       <AuthView defaultMode="register" />
     </Suspense>
   );
