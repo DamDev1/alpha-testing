@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Phollo | MT5 Copy Trading",
+  title: "Phollo — Follow the best traders. Automatically.",
   description: "Copy verified MT5 traders automatically, with your own lot size and risk limits. Your money stays with your broker.",
 };
 
