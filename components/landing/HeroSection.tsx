@@ -2,213 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
-import {
-  ArrowDownLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Bell,
-  ChartNoAxesCombined,
-  CircleCheck,
-  House,
-  ShieldCheck,
-  UserRound,
-} from 'lucide-react';
+import { ArrowRight, Bell, CheckCircle2, Zap } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import LandingBrand from './LandingBrand';
 
-const copiedPositions = [
-  { market: 'EUR / USD', direction: 'Buy', amount: '+$42.80', initials: 'EU' },
-  { market: 'Gold · XAU', direction: 'Sell', amount: '+$18.25', initials: 'AU' },
+const phoneTrades = [
+  { pair: 'EURUSD · Buy', lots: '0.10 lots', pnl: '+$18.40', positive: true },
+  { pair: 'XAUUSD · Sell', lots: '0.05 lots', pnl: '-$4.20', positive: false },
+  { pair: 'GBPUSD · Buy', lots: '0.10 lots', pnl: '+$16.00', positive: true },
 ];
-
-function PhonePosition({
-  amount,
-  direction,
-  initials,
-  market,
-}: {
-  amount: string;
-  direction: string;
-  initials: string;
-  market: string;
-}) {
-  const isPositive = amount.startsWith('+');
-
-  return (
-    <div className="flex items-center justify-between gap-2 border-b border-alpha-border py-3 last:border-0 last:pb-0">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-alpha-border/60 text-[10px] font-bold text-alpha-navy">
-          {initials}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-alpha-navy">{market}</p>
-          <p className="flex items-center gap-1 text-[10px] text-alpha-navy/60">
-            {direction === 'Buy' ? (
-              <ArrowUpRight aria-hidden="true" className="size-3" />
-            ) : (
-              <ArrowDownLeft aria-hidden="true" className="size-3" />
-            )}
-            {direction} · Copied
-          </p>
-        </div>
-      </div>
-      <span
-        className={`shrink-0 text-xs font-semibold ${
-          isPositive ? 'text-alpha-navy' : 'text-alpha-black'
-        }`}
-      >
-        {amount}
-      </span>
-    </div>
-  );
-}
-
-function MobileDashboardMockup() {
-  return (
-    <div className="relative flex w-full max-w-[390px] items-center justify-center px-2 pb-8 pt-5 sm:px-6 sm:pb-10">
-      <div
-        role="group"
-        aria-label="AlphaSync mobile dashboard preview"
-        className="relative z-10 w-[min(100%,290px)] rounded-[2.6rem] border-[7px] border-alpha-black bg-alpha-black p-1.5 shadow-[0_28px_70px_-24px_rgba(20,33,61,0.42)] motion-safe:animate-[phone-float_7s_ease-in-out_infinite] motion-reduce:transform-none"
-      >
-        <div className="overflow-hidden rounded-[2rem] bg-alpha-white">
-          <div className="relative flex h-7 items-center justify-center bg-alpha-white">
-            <span className="h-1.5 w-14 rounded-full bg-alpha-black" />
-          </div>
-          <div className="px-4 pb-3">
-            <header className="flex items-center justify-between border-b border-alpha-border pb-3">
-              <LandingBrand compact />
-              <span
-                aria-hidden="true"
-                className="relative flex size-8 items-center justify-center rounded-full text-alpha-navy"
-              >
-                <Bell aria-hidden="true" className="size-[17px]" />
-                <span className="absolute right-1 top-1 size-1.5 rounded-full bg-alpha-orange" />
-              </span>
-            </header>
-
-            <section aria-label="Account overview" className="pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-alpha-navy text-xs font-bold text-alpha-white">
-                    AF
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-alpha-navy">
-                      Atlas FX
-                    </p>
-                    <p className="truncate text-[10px] text-alpha-navy/60">
-                      Master trader
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-alpha-border px-2 py-1 text-[9px] font-semibold text-alpha-navy">
-                  <span className="size-1.5 rounded-full bg-alpha-orange motion-safe:animate-[live-pulse_2s_ease-in-out_infinite]" />
-                  Copying Active
-                </span>
-              </div>
-
-              <div className="mt-4 rounded-xl border border-alpha-border p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] text-alpha-navy/60">
-                      Copy account balance
-                    </p>
-                    <p className="mt-1 text-xl font-bold tracking-tight text-alpha-navy">
-                      $12,840<span className="text-sm">.50</span>
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-0.5 rounded-md bg-alpha-border/50 px-1.5 py-1 text-[10px] font-semibold text-alpha-navy motion-safe:animate-[balance-refresh_6s_ease-in-out_infinite]">
-                    <ArrowUpRight aria-hidden="true" className="size-3" />
-                    4.82%
-                  </span>
-                </div>
-                <div className="mt-3 flex items-end gap-1" aria-hidden="true">
-                  {[8, 12, 10, 16, 13, 19, 16, 23, 18, 27, 24, 31].map(
-                    (height, index) => (
-                      <span
-                        key={`${height}-${index}`}
-                        className={`flex-1 rounded-sm ${
-                          index === 11 ? 'bg-alpha-orange' : 'bg-alpha-navy/15'
-                        }`}
-                        style={{ height: `${height}px` }}
-                      />
-                    )
-                  )}
-                  <span className="ml-1 text-[9px] text-alpha-navy/50">7D</span>
-                </div>
-              </div>
-            </section>
-
-            <section aria-labelledby="copied-positions-title" className="pt-4">
-              <div className="flex items-center justify-between">
-                <h2
-                  id="copied-positions-title"
-                  className="text-xs font-bold text-alpha-navy"
-                >
-                  Active positions
-                </h2>
-                <span className="text-[10px] font-medium text-alpha-navy/60">
-                  2 open
-                </span>
-              </div>
-              <div className="mt-1">
-                {copiedPositions.map((position) => (
-                  <PhonePosition key={position.market} {...position} />
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <nav
-            aria-label="Dashboard preview navigation"
-            className="grid grid-cols-4 border-t border-alpha-border bg-alpha-white px-2 py-2"
-          >
-            {[
-              { label: 'Home', Icon: House, active: true },
-              { label: 'Explore', Icon: ChartNoAxesCombined, active: false },
-              { label: 'Activity', Icon: CircleCheck, active: false },
-              { label: 'Profile', Icon: UserRound, active: false },
-            ].map(({ active, Icon, label }) => (
-              <span
-                key={label}
-                className={`flex flex-col items-center gap-1 py-1 text-[9px] ${
-                  active ? 'font-semibold text-alpha-navy' : 'text-alpha-navy/45'
-                }`}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </span>
-            ))}
-          </nav>
-          <div className="flex h-5 items-center justify-center bg-alpha-white">
-            <span className="h-1 w-24 rounded-full bg-alpha-black" />
-          </div>
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute bottom-14 left-0 z-20 hidden items-center gap-2.5 rounded-xl border border-alpha-border bg-alpha-white px-3 py-2.5 shadow-lg motion-safe:animate-[trade-toast_7s_ease-in-out_infinite] sm:flex">
-        <span className="flex size-8 items-center justify-center rounded-full bg-alpha-border/60 text-alpha-navy">
-          <CircleCheck aria-hidden="true" className="size-4" />
-        </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-alpha-navy">
-            Position copied
-          </span>
-          <span className="block text-[10px] text-alpha-navy/60">
-            XAU / USD · Buy
-          </span>
-        </span>
-      </div>
-      <div className="pointer-events-none absolute right-0 top-16 z-20 hidden items-center gap-2 rounded-xl border border-alpha-border bg-alpha-white px-3 py-2 shadow-lg sm:flex">
-        <ShieldCheck aria-hidden="true" className="size-4 text-alpha-navy" />
-        <span className="text-[10px] font-medium text-alpha-navy">
-          Your account. Your control.
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export default function HeroSection() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -216,60 +17,178 @@ export default function HeroSection() {
   const dashboardHref = user?.role === 'ADMIN' ? '/admin' : '/dashboard';
 
   return (
-    <section className="overflow-x-clip bg-alpha-white pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
-          <div className="flex flex-col justify-center lg:py-12">
-            <div className="mb-6 inline-flex w-fit items-center gap-2 rounded-full border border-alpha-border bg-alpha-white px-3 py-1.5">
-              <span className="size-2 rounded-full bg-alpha-orange" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy">
-                One platform. Two ways to trade.
-              </span>
-            </div>
-            <h1 className="mb-5 max-w-2xl text-4xl font-semibold leading-tight tracking-tight text-alpha-black sm:text-5xl lg:text-[56px] lg:leading-[1.08]">
-              Trade smarter.
-              <br />
-              Copy with confidence.
-            </h1>
-            <p className="mb-8 max-w-xl text-base leading-relaxed text-alpha-navy/75 sm:text-lg">
-              Discover verified trading strategies, automate your MT5 trading,
-              or share your expertise with a growing community of traders.
-            </p>
-            <div className="mb-8 flex flex-wrap items-center gap-3">
-              <Link
-                href={isLoggedIn ? dashboardHref : '/signup?role=COPIER'}
-                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy"
-              >
-                {isLoggedIn ? 'Open Dashboard' : 'Start Copying'}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-              <Link
-                href={isLoggedIn ? dashboardHref : '/signup?role=TRADER'}
-                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg border border-alpha-border bg-alpha-white px-6 py-3 text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-border/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange"
-              >
-                Become a Trader
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </div>
-            <div
-              id="security"
-              className="scroll-mt-20 flex max-w-lg items-start gap-3 border-t border-alpha-border pt-5"
-            >
-              <ShieldCheck
+    <section className="bg-[#FAF7F0] pb-16 pt-10 sm:pb-20 sm:pt-14">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Centered Headline Block */}
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="animate-fade-in inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-3.5 py-1 text-[11px] font-bold text-[#111614]">
+            <span className="size-1.5 rounded-full bg-[#0D5C3B] motion-safe:animate-[live-pulse_2s_ease-in-out_infinite]" />
+            Copy trading on MT5
+          </span>
+
+          <h1 className="animate-fade-in-up mt-5 text-4xl font-black tracking-tight text-[#111614] sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+            Follow the best traders.
+            <br />
+            <span className="relative inline-block mt-1">
+              <span
                 aria-hidden="true"
-                className="mt-0.5 size-[22px] shrink-0 text-alpha-navy"
+                className="absolute inset-x-0 bottom-1 h-3.5 origin-left rounded-sm bg-[#FACC15]/85 sm:h-4 motion-safe:animate-[highlightSweep_0.65s_ease-out_0.2s_both]"
               />
-              <p className="text-[13px] leading-relaxed text-alpha-navy/75">
-                <span className="font-semibold text-alpha-navy">
-                  Your capital stays with your broker. You stay in control.
-                </span>{' '}
-                Connect your broker account with your MT5 account details and
-                set your copy preferences.
+              <span className="relative">Automatically.</span>
+            </span>
+          </h1>
+
+          <p className="animate-fade-in-up mx-auto mt-5 max-w-md text-sm leading-relaxed text-[#525B56] sm:text-base [animation-delay:80ms]">
+            Pick a leader on MT5. When they trade, your Sync Agent opens the
+            same trade on your MT5 account.
+          </p>
+
+          <div className="animate-fade-in-up mt-7 flex flex-wrap items-center justify-center gap-3 [animation-delay:140ms]">
+            <Link
+              href={isLoggedIn ? dashboardHref : '/signup?role=COPIER'}
+              className="group inline-flex min-h-11 w-full min-[400px]:w-auto items-center justify-center gap-2 rounded-full bg-[#0D5C3B] px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-md active:translate-y-0"
+            >
+              <span>{isLoggedIn ? 'Open Dashboard' : 'Start copying'}</span>
+              <ArrowRight aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href={isLoggedIn ? dashboardHref : '/signup?role=TRADER'}
+              className="inline-flex min-h-11 w-full min-[400px]:w-auto items-center justify-center rounded-full border border-[#D4CEC0] bg-white px-6 py-2.5 text-xs sm:text-sm font-bold text-[#111614] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#111614]/45 hover:shadow-sm active:translate-y-0"
+            >
+              Become a leader
+            </Link>
+          </div>
+
+          <p className="animate-fade-in mt-3 text-[11px] text-[#78807B] [animation-delay:200ms]">
+            Sample preview values shown &bull; You can stop copying anytime
+          </p>
+        </div>
+
+        {/* Wide Forest-Green Showcase Banner with Floating Mobile Preview */}
+        <div className="animate-fade-in-up relative mt-10 overflow-hidden rounded-3xl bg-[#0D5C3B] px-4 py-10 shadow-[0_24px_60px_-24px_rgba(13,92,59,0.45)] sm:mt-12 sm:px-10 sm:py-14 [animation-delay:180ms]">
+          {/* Decorative Organic Circles */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-16 -top-16 size-56 rounded-full bg-[#09472D] transition-transform duration-700"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-16 -right-12 size-52 rounded-full bg-[#FACC15]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-28 bottom-10 hidden size-28 rounded-full bg-[#15734B] md:block"
+          />
+
+          <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center justify-center gap-6 md:flex-row md:items-center md:justify-center">
+            {/* Left Floating Card */}
+            <div className="hidden w-52 rounded-2xl bg-white p-4 shadow-xl transition-shadow duration-300 hover:shadow-2xl motion-safe:animate-[floatCardLeft_6.5s_ease-in-out_infinite] md:block">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-bold text-[#0D5C3B]">
+                <span className="size-1.5 rounded-full bg-[#0D5C3B] motion-safe:animate-[live-pulse_2s_ease-in-out_infinite]" />
+                Leader signal
+              </span>
+              <p className="mt-2.5 text-xs font-extrabold text-[#111614]">
+                MideFX opened a trade
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#525B56] font-mono-nums">
+                EURUSD · Buy 0.10 lots
               </p>
             </div>
-          </div>
-          <div className="flex w-full justify-center lg:justify-end">
-            <MobileDashboardMockup />
+
+            {/* Center Phone Mockup */}
+            <div
+              role="group"
+              aria-label="AlphaSync mobile trade copy preview"
+              className="w-[264px] shrink-0 rounded-[2.2rem] border-[6px] border-[#111614] bg-white p-3.5 shadow-2xl motion-safe:animate-[phone-float_7s_ease-in-out_infinite] motion-reduce:transform-none"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[11px] font-bold text-[#111614]">
+                  AlphaSync
+                </span>
+                <span className="flex size-6 items-center justify-center rounded-full bg-[#FACC15] text-[#111614]">
+                  <Bell className="size-3.5" />
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[#0D5C3B] p-3.5 text-white">
+                <p className="text-[10px] font-medium text-emerald-100/80">
+                  Sample today&apos;s P&amp;L
+                </p>
+                <p className="mt-0.5 text-2xl font-black tracking-tight font-mono-nums">
+                  +$30.20
+                </p>
+                <svg
+                  viewBox="0 0 180 38"
+                  className="mt-2.5 h-8 w-full overflow-visible"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 30 C 28 28, 42 22, 65 24 C 90 26, 108 14, 132 16 C 150 18, 162 8, 178 4"
+                    stroke="#FACC15"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-[#FAF7F0] px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0D5C3B] text-[9px] font-bold text-white">
+                    MF
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold text-[#111614]">
+                      MideFX
+                    </p>
+                    <p className="text-[9px] text-[#525B56]">Following</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[9px] font-bold text-[#0D5C3B]">
+                  <span className="size-1.5 rounded-full bg-[#0D5C3B] motion-safe:animate-[live-pulse_2s_ease-in-out_infinite]" />
+                  Active
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B726D]">
+                  Copied trades
+                </p>
+                {phoneTrades.map((t) => (
+                  <div
+                    key={t.pair}
+                    className="flex items-center justify-between border-b border-[#EFECE4] py-1.5 text-[10px] transition-colors duration-200 hover:bg-[#FAF7F0] last:border-0"
+                  >
+                    <div>
+                      <p className="font-bold text-[#111614]">{t.pair}</p>
+                      <p className="text-[9px] text-[#6B726D]">{t.lots}</p>
+                    </div>
+                    <span
+                      className={`font-bold font-mono-nums ${
+                        t.positive ? 'text-[#0D5C3B]' : 'text-[#DC2626]'
+                      }`}
+                    >
+                      {t.pnl}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Floating Yellow Card */}
+            <div className="hidden w-56 rounded-2xl bg-[#FACC15] p-4 shadow-xl transition-shadow duration-300 hover:shadow-2xl motion-safe:animate-[floatCardRight_7s_ease-in-out_0.5s_infinite] md:block">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#111614]">
+                <Zap className="size-3.5 shrink-0" />
+                <span>Synced to your MT5</span>
+              </div>
+              <p className="mt-1.5 text-xs font-bold text-[#111614]">
+                Sync Agent Active
+              </p>
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#3F3B12]">
+                <CheckCircle2 className="size-3 shrink-0" />
+                <span>Auto-scaled to your risk floor</span>
+              </p>
+            </div>
           </div>
         </div>
       </div>

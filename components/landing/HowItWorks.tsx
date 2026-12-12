@@ -1,166 +1,185 @@
 import React from 'react';
-import {
-  ArrowUpRight,
-  Check,
-  Compass,
-  Link2,
-  Settings2,
-  ShieldCheck,
-  UsersRound,
-  LucideIcon,
-} from 'lucide-react';
-
-interface StepItem {
-  number: string;
-  title: string;
-  description: string;
-  Icon: LucideIcon;
-}
-
-const copierSteps: StepItem[] = [
-  {
-    number: '01',
-    title: 'Discover',
-    description:
-      'Explore verified master traders and compare their trading strategies and performance.',
-    Icon: Compass,
-  },
-  {
-    number: '02',
-    title: 'Connect your broker account',
-    description:
-      'Connect your broker trading account to AlphaSync using your MT5 account number, broker and server details, and required login credentials.',
-    Icon: Link2,
-  },
-  {
-    number: '03',
-    title: 'Start copying',
-    description:
-      'Choose a strategy, set your risk preferences and start copying automatically.',
-    Icon: Settings2,
-  },
-];
-
-const traderSteps: StepItem[] = [
-  {
-    number: '01',
-    title: 'Connect your broker account',
-    description:
-      'Link your live MT5 trading account using only your read-only investor login credentials. Never provide your master trading password.',
-    Icon: Link2,
-  },
-  {
-    number: '02',
-    title: 'Verify your live account',
-    description:
-      'Confirm MT5 account ownership and complete live performance verification to unlock your public listing.',
-    Icon: ShieldCheck,
-  },
-  {
-    number: '03',
-    title: 'Publish and earn',
-    description:
-      'Publish your verified strategy, attract subscribers and withdraw your earned payouts.',
-    Icon: UsersRound,
-  },
-];
-
-function Journey({
-  Icon,
-  label,
-  steps,
-  title,
-}: {
-  Icon: LucideIcon;
-  label: string;
-  steps: StepItem[];
-  title: string;
-}) {
-  return (
-    <article className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-7 lg:p-8">
-      <div className="mb-5 flex items-center gap-3 border-b border-alpha-border pb-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-alpha-border/50 text-alpha-navy">
-          <Icon aria-hidden="true" className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-alpha-navy/60">
-            {label}
-          </p>
-          <h3 className="text-lg font-semibold tracking-tight text-alpha-navy">
-            {title}
-          </h3>
-        </div>
-      </div>
-
-      <ol className="space-y-5">
-        {steps.map(({ description, Icon: StepIcon, number, title: stepTitle }) => (
-          <li key={number} className="flex gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-alpha-border text-[11px] font-semibold text-alpha-navy">
-              {number}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <StepIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-alpha-navy/60"
-                />
-                <h4 className="text-sm font-semibold text-alpha-navy">
-                  {stepTitle}
-                </h4>
-              </div>
-              <p className="mt-1 text-sm leading-relaxed text-alpha-navy/70">
-                {description}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </article>
-  );
-}
+import { Bot, Check, Lock } from 'lucide-react';
+import RevealOnScroll from './RevealOnScroll';
 
 export default function HowItWorks() {
   return (
-    <section
-      id="how-it-works"
-      className="scroll-mt-20 bg-alpha-border/30 py-16 sm:py-20 lg:py-24"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-10 max-w-2xl sm:mb-12">
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-alpha-navy/70">
-            How AlphaSync works
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-alpha-navy sm:text-4xl">
-            Two journeys. One platform.
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-alpha-navy/70 sm:text-base">
-            Whether you want to follow a strategy or share your own, start with
-            the path that fits you.
-          </p>
+    <section id="how-it-works" className="scroll-mt-20 bg-white py-16 sm:py-24">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <RevealOnScroll>
+          <div className="max-w-xl">
+            <h2 className="text-3xl font-black tracking-tight text-[#111614] sm:text-4xl">
+              How it works
+            </h2>
+            <p className="mt-2 text-sm text-[#525B56] sm:text-base">
+              Three straightforward steps from connecting MT5 to copying trades.
+            </p>
+          </div>
+        </RevealOnScroll>
+
+        <div className="mt-12 divide-y divide-[#ECE8DF]">
+          {/* Step 1 */}
+          <RevealOnScroll className="pb-12">
+            <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+              <div>
+                <span className="text-5xl font-black tracking-tight text-[#0D5C3B]">
+                  1
+                </span>
+                <h3 className="mt-2 text-xl font-extrabold text-[#111614]">
+                  Leaders connect
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#525B56]">
+                  Experienced traders connect their live MT5 account using a
+                  read-only investor password so AlphaSync can verify real trades
+                  and track performance.
+                </p>
+              </div>
+
+              <div className="group rounded-3xl bg-[#E3F1E8] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8">
+                <div className="mx-auto max-w-xs rounded-2xl border border-[#CFE3D6] bg-white p-4 shadow-sm transition-shadow duration-300 group-hover:shadow-md">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-[#111614]">Connect MT5</span>
+                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#0D5C3B]">
+                      Read-only
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-2.5 text-[11px]">
+                    <div className="rounded-lg border border-[#E5E7EB] bg-[#FAF7F0] px-3 py-2">
+                      <span className="block text-[9px] text-[#6B726D]">
+                        MT5 Account Login
+                      </span>
+                      <span className="font-mono-nums font-bold text-[#111614]">
+                        477987858
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#FAF7F0] px-3 py-2">
+                      <div>
+                        <span className="block text-[9px] text-[#6B726D]">
+                          Investor password
+                        </span>
+                        <span className="font-mono-nums font-bold text-[#111614]">
+                          ••••••••••
+                        </span>
+                      </div>
+                      <Lock className="size-3.5 text-[#0D5C3B]" />
+                    </div>
+                    <div className="rounded-lg bg-[#0D5C3B] py-2 text-center font-bold text-white transition-colors duration-200 group-hover:bg-[#0A4A2F]">
+                      Verify &amp; Publish
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </RevealOnScroll>
+
+          {/* Step 2 */}
+          <RevealOnScroll className="py-12" delayMs={80}>
+            <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+              <div className="group order-2 rounded-3xl bg-[#FBF2CE] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8 md:order-1">
+                <div className="mx-auto max-w-xs space-y-2.5">
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex size-7 items-center justify-center rounded-lg bg-[#FACC15] text-[#111614]">
+                        <Bot className="size-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-bold text-[#111614]">
+                          Sync Agent #1
+                        </p>
+                        <p className="text-[10px] text-[#525B56]">
+                          $10 / 30 days
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#0D5C3B]">
+                      Active
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1.5">
+                    <div>
+                      <p className="text-[11px] font-bold text-[#111614]">
+                        Select Strategy
+                      </p>
+                      <p className="text-[10px] text-[#525B56]">
+                        MideFX · Verified Leader
+                      </p>
+                    </div>
+                    <span className="flex size-5 items-center justify-center rounded-full bg-[#0D5C3B] text-white">
+                      <Check className="size-3" />
+                    </span>
+                  </div>
+
+                  <div className="rounded-xl bg-[#111614] py-2.5 text-center text-[11px] font-bold text-[#FACC15] transition-shadow duration-300 group-hover:shadow-md">
+                    Connect Copier MT5 Account
+                  </div>
+                </div>
+              </div>
+
+              <div className="order-1 md:order-2">
+                <span className="text-5xl font-black tracking-tight text-[#D99B00]">
+                  2
+                </span>
+                <h3 className="mt-2 text-xl font-extrabold text-[#111614]">
+                  Copiers get an agent
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#525B56]">
+                  Activate a dedicated monthly Sync Agent ($10/mo), link your MT5
+                  trading account, choose a verified leader, and set your lot size
+                  and equity floor.
+                </p>
+              </div>
+            </div>
+          </RevealOnScroll>
+
+          {/* Step 3 */}
+          <RevealOnScroll className="pt-12" delayMs={120}>
+            <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+              <div>
+                <span className="text-5xl font-black tracking-tight text-[#0D5C3B]">
+                  3
+                </span>
+                <h3 className="mt-2 text-xl font-extrabold text-[#111614]">
+                  Your agent does the trading
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#525B56]">
+                  Whenever the leader opens, modifies, or closes a trade, your Sync
+                  Agent mirrors the execution onto your own MT5 terminal 24/7.
+                </p>
+              </div>
+
+              <div className="group rounded-3xl bg-[#F3EAD8] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8">
+                <div className="mx-auto max-w-xs space-y-3">
+                  <div className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:-translate-x-1">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#6B726D]">
+                      Leader opens
+                    </span>
+                    <p className="text-xs font-bold text-[#111614]">
+                      Buy EURUSD @ 1.0842
+                    </p>
+                  </div>
+                  <div className="ml-6 rounded-xl bg-[#FACC15] px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1.5">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#524609]">
+                      Agent executes
+                    </span>
+                    <p className="text-xs font-bold text-[#111614]">
+                      Copied to your MT5 automatically
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:-translate-x-1">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#6B726D]">
+                      Leader closes
+                    </span>
+                    <p className="text-xs font-bold text-[#111614]">
+                      Close EURUSD (+18 pips)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </RevealOnScroll>
         </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-          <Journey
-            Icon={Compass}
-            label="For Copiers"
-            title="Discover strategies and start copying."
-            steps={copierSteps}
-          />
-          <Journey
-            Icon={ArrowUpRight}
-            label="For Master Traders"
-            title="Publish your strategy and grow."
-            steps={traderSteps}
-          />
-        </div>
-        <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-alpha-navy/65 sm:items-center">
-          <Check
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-alpha-navy sm:mt-0"
-          />
-          Your capital stays with your broker. You stay in control.
-        </p>
       </div>
     </section>
   );
 }
-

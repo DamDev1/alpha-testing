@@ -1,46 +1,39 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import RevealOnScroll from './RevealOnScroll';
 
 export default function FinalCTA() {
   return (
-    <section id="get-started" className="scroll-mt-20 bg-alpha-white pb-16 pt-4 sm:pb-20 lg:pb-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="overflow-hidden rounded-2xl bg-alpha-navy px-6 py-12 text-center shadow-lg sm:px-12 sm:py-16">
-          <div className="mx-auto flex max-w-3xl flex-col items-center">
-            <span className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-alpha-orange">
-              Your next move starts here
-            </span>
-            <h2 className="mb-4 text-3xl font-semibold tracking-tight text-alpha-white sm:text-[40px] sm:leading-[48px]">
-              Follow a strategy or share your own.
+    <section id="get-started" className="scroll-mt-20 bg-[#0D5C3B] py-16 sm:py-20">
+      <RevealOnScroll>
+        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center lg:px-8">
+          <div className="max-w-lg">
+            <h2 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
+              Ready to{' '}
+              <span className="text-[#FACC15]">follow the signal?</span>
             </h2>
-            <p className="mb-8 max-w-xl text-base leading-relaxed text-alpha-white/70">
-              Explore verified traders as a Copier, or publish your strategy
-              and grow your audience as a Master Trader.
-            </p>
-            <div className="flex w-full sm:w-auto flex-wrap justify-center gap-3">
-              <Link
-                href="/signup?role=COPIER"
-                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg bg-alpha-orange px-6 py-3.5 text-sm font-semibold text-alpha-navy shadow-sm transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-white"
-              >
-                Start Copying
-                <ArrowRight aria-hidden="true" className="size-[18px]" />
-              </Link>
-              <Link
-                href="/signup?role=TRADER"
-                className="inline-flex min-h-12 w-full min-[420px]:w-auto items-center justify-center gap-2 rounded-lg border border-alpha-white/30 px-6 py-3.5 text-sm font-semibold text-alpha-white transition-colors hover:bg-alpha-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-white"
-              >
-                Become a Trader
-                <ArrowRight aria-hidden="true" className="size-[18px]" />
-              </Link>
-            </div>
-            <p className="mt-5 text-xs text-alpha-white/70">
-              Your capital stays with your broker. You stay in control.
+            <p className="mt-2 text-xs leading-relaxed text-emerald-100/80 sm:text-sm">
+              Create your account in minutes—activate a Sync Agent to start copying
+              or publish your MT5 strategy.
             </p>
           </div>
+
+          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
+            <Link
+              href="/signup?role=COPIER"
+              className="inline-flex min-h-11 flex-1 min-[420px]:flex-initial items-center justify-center rounded-full bg-[#FACC15] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-[#111614] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FDE047] hover:shadow-lg active:translate-y-0 whitespace-nowrap"
+            >
+              Start copying
+            </Link>
+            <a
+              href="#how-it-works"
+              className="inline-flex min-h-11 flex-1 min-[420px]:flex-initial items-center justify-center rounded-full border border-white/30 px-6 py-2.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/10 active:translate-y-0 whitespace-nowrap"
+            >
+              See how it works
+            </a>
+          </div>
         </div>
-      </div>
+      </RevealOnScroll>
     </section>
   );
 }
-

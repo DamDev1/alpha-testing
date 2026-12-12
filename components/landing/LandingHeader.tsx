@@ -2,16 +2,15 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Menu, UserRound, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LandingBrand from './LandingBrand';
-import ThemeToggle from '@/components/ui/ThemeToggle';
 
 const navigation = [
-  { label: 'Explore Traders', href: '#user-types' },
-  { label: 'How it Works', href: '#how-it-works' },
-  { label: 'Security', href: '#security' },
-  { label: 'Get started', href: '#get-started' },
+  { label: 'How it works', href: '#how-it-works' },
+  { label: 'Leaders you can follow', href: '#leaders' },
+  { label: 'Safety', href: '#safety' },
+  { label: 'Questions', href: '#faq' },
 ];
 
 export default function LandingHeader() {
@@ -21,61 +20,56 @@ export default function LandingHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-alpha-border bg-alpha-white">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-6 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 border-b border-[#E7E2D5] bg-[#FAF7F0]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <LandingBrand />
-        <nav aria-label="Main navigation" className="hidden items-center gap-6 lg:flex xl:gap-8">
+
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">
           {navigation.map(({ href, label }) => (
             <a
               key={href}
               href={href}
-              className="py-2 text-sm text-alpha-navy/70 transition-colors hover:text-alpha-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-alpha-orange"
+              className="relative py-1 text-xs font-medium text-[#4B554F] transition-colors duration-200 hover:text-[#111614] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-[#0D5C3B] after:transition-transform after:duration-200 hover:after:scale-x-100"
             >
               {label}
             </a>
           ))}
         </nav>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <ThemeToggle />
+
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {isLoggedIn ? (
             <Link
               href={dashboardHref}
-              className="rounded-lg bg-alpha-orange px-3 py-2 text-xs sm:text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy sm:px-5"
+              className="inline-flex items-center rounded-full bg-[#0D5C3B] px-5 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-md active:translate-y-0"
             >
-              Dashboard
+              Open Dashboard
             </Link>
           ) : (
             <>
               <Link
                 href="/login"
-                className="hidden min-[420px]:inline-flex px-2 py-2 text-xs sm:text-sm font-medium text-alpha-navy/70 transition-colors hover:text-alpha-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-orange sm:px-3"
+                className="hidden min-[420px]:inline-flex px-3 py-2 text-xs font-semibold text-[#111614] transition-colors duration-200 hover:text-[#0D5C3B]"
               >
-                Sign in
+                Log in
               </Link>
               <Link
                 href="/signup"
-                className="rounded-lg bg-alpha-orange px-2.5 py-2 text-xs sm:text-sm font-semibold text-alpha-navy transition-colors hover:bg-alpha-orange/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alpha-navy sm:px-5 whitespace-nowrap"
+                className="inline-flex items-center rounded-full bg-[#0D5C3B] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-md active:translate-y-0 sm:px-5 whitespace-nowrap"
               >
-                Get Started
+                Get started
               </Link>
             </>
           )}
-          <span className="hidden size-8 items-center justify-center rounded-full bg-alpha-navy text-alpha-white sm:flex">
-            <UserRound aria-hidden="true" className="size-[18px]" />
-          </span>
+
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-landing-nav"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex size-10 items-center justify-center rounded-lg border border-alpha-border text-alpha-navy transition-colors hover:bg-alpha-border/30 lg:hidden cursor-pointer"
+            className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2DDD0] bg-white text-[#111614] transition-colors duration-200 hover:bg-[#F3EFE4] lg:hidden cursor-pointer"
           >
-            {mobileMenuOpen ? (
-              <X aria-hidden="true" className="size-5" />
-            ) : (
-              <Menu aria-hidden="true" className="size-5" />
-            )}
+            {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
           </button>
         </div>
       </div>
@@ -84,7 +78,7 @@ export default function LandingHeader() {
         <nav
           id="mobile-landing-nav"
           aria-label="Mobile navigation"
-          className="border-t border-alpha-border bg-alpha-white px-4 py-3 shadow-lg lg:hidden"
+          className="animate-fade-in border-t border-[#E7E2D5] bg-[#FAF7F0] px-4 py-3 shadow-lg lg:hidden"
         >
           <div className="flex flex-col gap-1">
             {navigation.map(({ href, label }) => (
@@ -92,20 +86,20 @@ export default function LandingHeader() {
                 key={href}
                 href={href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-alpha-navy/80 transition-colors hover:bg-alpha-border/30 hover:text-alpha-black"
+                className="flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-[#111614] hover:bg-[#EFEADE]"
               >
                 {label}
               </a>
             ))}
           </div>
           {!isLoggedIn && (
-            <div className="mt-3 flex flex-col gap-2 border-t border-alpha-border pt-3 min-[420px]:hidden">
+            <div className="mt-3 flex flex-col gap-2 border-t border-[#E7E2D5] pt-3 min-[420px]:hidden">
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 items-center justify-center rounded-lg border border-alpha-border text-sm font-semibold text-alpha-navy"
+                className="flex min-h-10 items-center justify-center rounded-full border border-[#D8D2C3] bg-white text-sm font-semibold text-[#111614]"
               >
-                Sign in
+                Log in
               </Link>
             </div>
           )}
