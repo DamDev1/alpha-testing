@@ -29,7 +29,7 @@ export default function LandingBrand({
         </svg>
       </span>
       <span
-        className={`text-base font-extrabold tracking-tight ${
+        className={`font-display text-base font-extrabold tracking-tight ${
           inverted ? 'text-white' : 'text-[#111614]'
         }`}
       >
