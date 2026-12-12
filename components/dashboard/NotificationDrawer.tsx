@@ -1,49 +1,65 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useTrading } from '@/context/TradingContext';
-import { CopyNotification } from '@/types';
-import { Badge, Button } from '@/components/ui';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X,
+  ArrowDownRight,
+  ArrowUpRight,
   Bell,
   CheckCheck,
-  Trash2,
-  Zap,
-  ArrowUpRight,
-  ArrowDownRight,
-  ShieldCheck,
-  RefreshCw,
   Clock,
-  Server,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  X,
+  Zap,
 } from 'lucide-react';
+import { useTrading } from '@/context/TradingContext';
+import { CopyNotification } from '@/types';
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 interface NotificationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function NotificationDrawer({ isOpen, onClose }: NotificationDrawerProps) {
-  const {
-    notifications,
-    markNotificationRead,
-    clearAllNotifications,
-  } = useTrading();
+type NotifFilter = 'ALL' | 'TRADES' | 'PROTECTIONS';
 
-  const [filter, setFilter] = useState<'ALL' | 'TRADES' | 'PROTECTIONS'>('ALL');
+const FILTER_OPTIONS: { value: NotifFilter; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'TRADES', label: 'Trades' },
+  { value: 'PROTECTIONS', label: 'TP / SL' },
+];
 
-  // Close on Escape key
+export default function NotificationDrawer({
+  isOpen,
+  onClose,
+}: NotificationDrawerProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+  const { notifications, markNotificationRead, clearAllNotifications } = useTrading();
+  const [filter, setFilter] = useState<NotifFilter>('ALL');
+
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -67,246 +83,266 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
     switch (notif.type) {
       case 'TRADE_OPEN':
         return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--cyan)]/15 text-cyan flex items-center justify-center shrink-0 border border-cyan/25">
-            <Zap className="w-4 h-4 fill-current" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#FBF1CC] text-[#6F5C16]">
+            <Zap className="size-4 fill-current" />
+          </span>
         );
       case 'TP_HIT':
         return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--profit)]/15 text-profit flex items-center justify-center shrink-0 border border-profit/25">
-            <ArrowUpRight className="w-4 h-4" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#E5F4EC] text-[#0B5B37]">
+            <ArrowUpRight className="size-4" />
+          </span>
         );
       case 'SL_HIT':
+      case 'VERIFICATION_REJECTED':
+      case 'CIRCUIT_BREAKER_PAUSED':
         return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--loss)]/15 text-loss flex items-center justify-center shrink-0 border border-loss/25">
-            <ArrowDownRight className="w-4 h-4" />
-          </div>
-        );
-      case 'TRADE_CLOSE':
-        return (
-          <div className="w-8 h-8 rounded-xl bg-theme-subtle text-theme-primary flex items-center justify-center shrink-0 border border-theme-subtle">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#FDF1F1] text-[#C93B2B]">
+            <ArrowDownRight className="size-4" />
+          </span>
         );
       case 'SUB_RENEW':
       case 'ESCROW_REFUNDED':
       case 'ESCROW_RELEASED':
         return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--profit)]/15 text-profit flex items-center justify-center shrink-0 border border-profit/25">
-            <RefreshCw className="w-4 h-4" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#E5F4EC] text-[#0B5B37]">
+            <RefreshCw className="size-4" />
+          </span>
         );
       case 'VERIFICATION_APPROVED':
+      case 'TRADE_CLOSE':
         return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--profit)]/15 text-profit flex items-center justify-center shrink-0 border border-profit/25">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-        );
-      case 'VERIFICATION_REJECTED':
-      case 'CIRCUIT_BREAKER_PAUSED':
-        return (
-          <div className="w-8 h-8 rounded-xl bg-[var(--loss)]/15 text-loss flex items-center justify-center shrink-0 border border-loss/25">
-            <ArrowDownRight className="w-4 h-4" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#E5F4EC] text-[#0B5B37]">
+            <ShieldCheck className="size-4" />
+          </span>
         );
       default:
         return (
-          <div className="w-8 h-8 rounded-xl bg-theme-subtle text-theme-primary flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4" />
-          </div>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#EFEAD8] text-[#111614]">
+            <Bell className="size-4" />
+          </span>
         );
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
+  if (!mounted) return null;
 
-      {/* Slide-over Drawer */}
-      <div className="relative w-full max-w-md bg-[var(--bg-elevated)] border-l border-theme-subtle h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] flex flex-col shadow-2xl z-10 animate-fade-in-right">
-        {/* ── HEADER ── */}
-        <div className="p-4 sm:p-5 border-b border-theme-subtle flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-[var(--profit)]/15 border border-profit/30 flex items-center justify-center text-profit">
-              <Bell className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-theme-primary truncate">Trade Activity</h3>
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Notifications"
+          className="fixed inset-0 z-50 flex justify-end"
+        >
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-[#111614]/45 backdrop-blur-xs"
+          />
+
+          {/* Slide-over Panel */}
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#E7E1D3] bg-[#FAF7F0] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-[#111614] shadow-2xl"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-[#EAE4D7] bg-white px-5 py-4 shrink-0">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F7C948] text-[#111614]">
+                  <Bell className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate font-display text-base font-extrabold text-[#111614]">
+                      Notifications
+                    </h3>
+                    {unreadCount > 0 && (
+                      <span className="shrink-0 rounded-full bg-[#E5F4EC] px-2.5 py-0.5 font-mono-nums text-[10.5px] font-extrabold text-[#0B5B37]">
+                        {unreadCount} new
+                      </span>
+                    )}
+                  </div>
+                  <p className="truncate text-[11px] text-[#6B726D]">
+                    Live updates from your agents
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
                 {unreadCount > 0 && (
-                  <Badge variant="profit" size="xs">
-                    {unreadCount} new
-                  </Badge>
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    title="Mark all as read"
+                    aria-label="Mark all as read"
+                    className="flex size-8 items-center justify-center rounded-full border border-[#E5DFD1] bg-[#FAF7F0] text-[#5F6862] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37] cursor-pointer"
+                  >
+                    <CheckCheck className="size-4" />
+                  </button>
                 )}
-              </div>
-              <p className="text-[11px] text-theme-muted truncate">Real-time MT5 bridge execution logs</p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllRead}
-                title="Mark all as read"
-                aria-label="Mark all as read"
-                className="p-2 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer text-xs flex items-center gap-1"
-              >
-                <CheckCheck className="w-4 h-4" />
-              </button>
-            )}
-            {notifications.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAllNotifications}
-                title="Clear all notifications"
-                aria-label="Clear all notifications"
-                className="p-2 rounded-lg text-theme-muted hover:text-loss hover:bg-loss/10 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close notifications"
-              className="p-2 rounded-lg text-theme-muted hover:text-theme-primary hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* ── FILTER CHIPS ── */}
-        <div className="px-4 sm:px-5 py-2.5 border-b border-theme-subtle flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
-          {(['ALL', 'TRADES', 'PROTECTIONS'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setFilter(tab)}
-              className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-                filter === tab
-                  ? 'bg-[var(--cyan)] text-black font-bold'
-                  : 'text-theme-muted hover:text-theme-primary hover:bg-white/5'
-              }`}
-            >
-              {tab === 'ALL' ? 'All Activity' : tab === 'TRADES' ? 'Trades' : 'TP / SL'}
-            </button>
-          ))}
-        </div>
-
-        {/* ── NOTIFICATION ITEMS ── */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-          {filteredNotifications.length === 0 ? (
-            <div className="py-16 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-white/5 mx-auto flex items-center justify-center text-theme-muted border border-dashed border-theme-subtle">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-theme-primary">No notifications</p>
-                <p className="text-[11px] text-theme-muted mt-1 max-w-xs mx-auto">
-                  Trades copied from the traders you follow will appear here.
-                </p>
-              </div>
-            </div>
-          ) : (
-            filteredNotifications.map((notif) => {
-              const hasProfit = notif.profit !== undefined;
-              const isProfitPositive = (notif.profit || 0) >= 0;
-
-              return (
-                <div
-                  key={notif.id}
-                  onClick={() => markNotificationRead(notif.id)}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer relative ${
-                    !notif.read
-                      ? 'bg-[var(--bg-surface)] border-theme-strong shadow-md'
-                      : 'bg-black/20 border-theme-subtle opacity-75 hover:opacity-100 hover:border-theme-strong'
-                  }`}
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllNotifications}
+                    title="Clear all notifications"
+                    aria-label="Clear all notifications"
+                    className="flex size-8 items-center justify-center rounded-full border border-[#E5DFD1] bg-[#FAF7F0] text-[#5F6862] transition-colors hover:border-[#F5C6C2] hover:bg-[#FDF1F1] hover:text-[#C93B2B] cursor-pointer"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close notifications"
+                  className="flex size-8 items-center justify-center rounded-full bg-[#EFEAD8] text-[#111614] transition-colors hover:bg-[#E5DFD1] cursor-pointer"
                 >
-                  {/* Unread indicator dot */}
-                  {!notif.read && (
-                    <span className="absolute top-3.5 right-3.5 w-2 h-2 rounded-full bg-[var(--profit)]" />
-                  )}
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
 
-                  <div className="flex items-start gap-3">
-                    {getNotifIcon(notif)}
+            {/* Segmented Filter Pills */}
+            <div className="border-b border-[#EAE4D7] bg-[#FAF7F0] px-5 py-3 shrink-0">
+              <div className="grid grid-cols-3 rounded-full bg-[#EDE7D7] p-1">
+                {FILTER_OPTIONS.map((opt) => {
+                  const active = filter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setFilter(opt.value)}
+                      className={`relative rounded-full py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                        active ? 'text-white' : 'text-[#3C4540] hover:text-[#111614]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="notif-drawer-filter-pill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 rounded-full bg-[#0B5B37]"
+                        />
+                      )}
+                      <span className="relative z-10">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                    <div className="flex-1 min-w-0 pr-4">
-                      {/* Title & Timestamp */}
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-bold text-theme-primary truncate">
-                          {notif.title}
-                        </span>
-                      </div>
+            {/* Notification Feed */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+              {filteredNotifications.length === 0 ? (
+                <div className="py-20 text-center">
+                  <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-dashed border-[#D6CEBC] bg-white text-[#6B726D]">
+                    <Bell className="size-5" />
+                  </span>
+                  <p className="mt-3 text-sm font-extrabold text-[#111614]">
+                    All caught up
+                  </p>
+                  <p className="mx-auto mt-1 max-w-xs text-xs text-[#6B726D]">
+                    Trades copied by your agents and account updates will appear here in real time.
+                  </p>
+                </div>
+              ) : (
+                filteredNotifications.map((notif) => {
+                  const hasProfit = notif.profit !== undefined;
+                  const isProfitPositive = (notif.profit || 0) >= 0;
 
-                      {/* Message */}
-                      <p className="text-xs text-theme-secondary leading-relaxed mb-2">
-                        {notif.message}
-                      </p>
+                  return (
+                    <div
+                      key={notif.id}
+                      onClick={() => markNotificationRead(notif.id)}
+                      className={`relative cursor-pointer rounded-2xl border p-3.5 transition-all ${
+                        !notif.read
+                          ? 'border-[#0B5B37]/40 bg-white shadow-xs'
+                          : 'border-[#E7E1D3] bg-white/75 hover:bg-white'
+                      }`}
+                    >
+                      {!notif.read && (
+                        <span
+                          aria-label="Unread"
+                          className="absolute right-3.5 top-3.5 size-2 rounded-full bg-[#0B5B37]"
+                        />
+                      )}
 
-                      {/* Badges / Metadata row */}
-                      <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                        <span className="px-2 py-0.5 rounded-md surface-card border border-theme-subtle font-semibold text-theme-primary">
-                          {notif.traderName}
-                        </span>
+                      <div className="flex items-start gap-3">
+                        {getNotifIcon(notif)}
 
-                        {notif.symbol && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-white/5 font-mono text-cyan">
-                            {notif.symbol}
-                          </span>
-                        )}
+                        <div className="min-w-0 flex-1 pr-4">
+                          <p className="truncate text-xs font-extrabold text-[#111614]">
+                            {notif.title}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-[#525B56]">
+                            {notif.message}
+                          </p>
 
-                        {hasProfit && (
-                          <span
-                            className={`px-2 py-0.5 rounded-md font-mono font-bold ${
-                              isProfitPositive
-                                ? 'bg-[var(--profit)]/15 text-profit border border-profit/30'
-                                : 'bg-[var(--loss)]/15 text-loss border border-loss/30'
-                            }`}
-                          >
-                            {isProfitPositive ? '+' : ''}${Math.abs(notif.profit || 0).toFixed(2)}
-                          </span>
-                        )}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                            {notif.traderName && (
+                              <span className="rounded-full border border-[#E7E1D3] bg-[#FAF7F0] px-2.5 py-0.5 font-bold text-[#111614]">
+                                {notif.traderName}
+                              </span>
+                            )}
 
-                        {notif.emailSent && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-cyan/10 border border-cyan/25 font-semibold text-cyan">
-                            In-App &amp; Email Sent
-                          </span>
-                        )}
+                            {notif.symbol && (
+                              <span className="rounded-full bg-[#EFEAD8] px-2 py-0.5 font-mono-nums font-bold text-[#111614]">
+                                {notif.symbol}
+                              </span>
+                            )}
 
-                        <span className="ml-auto text-theme-muted flex items-center gap-1 font-mono-nums">
-                          <Clock className="w-3 h-3" />
-                          {notif.timestamp}
-                        </span>
+                            {hasProfit && (
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 font-mono-nums font-extrabold ${
+                                  isProfitPositive
+                                    ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                    : 'bg-[#FDF1F1] text-[#C93B2B]'
+                                }`}
+                              >
+                                {isProfitPositive ? '+' : '-'}$
+                                {Math.abs(notif.profit || 0).toFixed(2)}
+                              </span>
+                            )}
+
+                            <span className="ml-auto inline-flex items-center gap-1 font-mono-nums text-[#7A827D]">
+                              <Clock className="size-3" />
+                              {notif.timestamp}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                  );
+                })
+              )}
+            </div>
 
-        {/* ── FOOTER ── */}
-        <div className="px-4 py-3 border-t border-theme-subtle bg-black/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-theme-muted">
-          <div className="flex items-center gap-1.5">
-            <Server className="w-3.5 h-3.5 text-cyan" />
-            <span>MT5 Copier Worker Active</span>
-          </div>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onClose}
-          >
-            Close Feed
-          </Button>
+            {/* Footer */}
+            <div className="flex items-center justify-between gap-2 border-t border-[#EAE4D7] bg-white px-5 py-3.5 text-xs shrink-0">
+              <span className="inline-flex items-center gap-2 font-semibold text-[#5F6862]">
+                <span className="size-2 rounded-full bg-[#16A34A]" />
+                <span>Live updates active</span>
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-full border border-[#DDD7C8] bg-[#FAF7F0] px-4 py-1.5 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </motion.aside>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
