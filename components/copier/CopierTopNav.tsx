@@ -1,0 +1,248 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Bell,
+  Bot,
+  History,
+  Home,
+  LogOut,
+  Settings,
+  Store,
+  Trophy,
+  Wallet,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useTrading } from '@/context/TradingContext';
+import LandingBrand from '@/components/landing/LandingBrand';
+
+interface CopierTopNavProps {
+  onOpenNotifications: () => void;
+}
+
+const desktopLinks = [
+  { label: 'Home', href: '/dashboard' },
+  { label: 'Marketplace', href: '/browse-traders' },
+  { label: 'Leaderboard', href: '/leaderboard' },
+  { label: 'My agents', href: '/my-mt5-accounts' },
+  { label: 'Trades', href: '/live-trades' },
+  { label: 'Wallet', href: '/wallet' },
+];
+
+const mobileTabs = [
+  { label: 'Home', href: '/dashboard', Icon: Home },
+  { label: 'Market', href: '/browse-traders', Icon: Store },
+  { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
+  { label: 'Agents', href: '/my-mt5-accounts', Icon: Bot },
+  { label: 'Wallet', href: '/wallet', Icon: Wallet },
+];
+
+export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps) {
+  const pathname = usePathname();
+  const { user, logout } = useAuth();
+  const { walletBalance, notifications } = useTrading();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const userInitial = (user?.name || user?.email || 'M').trim().charAt(0).toUpperCase();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [menuOpen]);
+
+  const isRouteActive = (href: string) => {
+    if (href === '/dashboard') {
+      return pathname === '/dashboard';
+    }
+    return pathname === href || pathname?.startsWith(`${href}/`);
+  };
+
+  return (
+    <>
+      {/* Top Navigation Bar (Desktop & Mobile) */}
+      <header className="sticky top-0 z-40 border-b border-[#EAE4D7] bg-[#FAF7F0]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-8">
+            <LandingBrand />
+
+            {/* Desktop Center-Left Links */}
+            <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+              {desktopLinks.map(({ href, label }) => {
+                const active = isRouteActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`relative py-5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'text-[#111614]'
+                        : 'text-[#646D67] hover:text-[#111614]'
+                    }`}
+                  >
+                    {label}
+                    {active && (
+                      <motion.span
+                        layoutId="copier-desktop-nav-bar"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#0B5B37]"
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Right Wallet Pill, Notifications & User Avatar Menu */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              aria-label="Open notifications"
+              className="relative flex size-9 items-center justify-center rounded-full border border-[#E6E0D2] bg-white text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37] cursor-pointer"
+            >
+              <Bell aria-hidden="true" className="size-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-[#0B5B37] px-1 text-[9.5px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+              <Link
+                href="/wallet"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBE9A6] px-3.5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#F7DF84] font-mono-nums whitespace-nowrap"
+              >
+                <span className="hidden font-sans font-semibold text-[#5E521C] sm:inline">
+                  Wallet
+                </span>
+                <span>${(walletBalance || 0).toFixed(2)}</span>
+              </Link>
+            </motion.div>
+
+            {/* User Avatar Dropdown */}
+            <div ref={menuRef} className="relative">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                aria-label="Account menu"
+                className="flex size-9 items-center justify-center rounded-full bg-[#F7C948] text-xs font-black text-[#111614] shadow-xs transition-transform hover:brightness-95 cursor-pointer"
+              >
+                {userInitial}
+              </motion.button>
+
+              <AnimatePresence>
+                {menuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E6E2D8] bg-white p-1.5 shadow-xl z-50"
+                  >
+                    <div className="border-b border-[#EFECE4] px-3 py-2.5">
+                      <p className="truncate text-xs font-extrabold text-[#111614]">
+                        {user?.name || 'Copy Trader'}
+                      </p>
+                      <p className="truncate text-[11px] text-[#6B726D]">
+                        {user?.email || ''}
+                      </p>
+                    </div>
+
+                    <div className="py-1">
+                      <Link
+                        href="/live-trades"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0] md:hidden"
+                      >
+                        <History className="size-4 text-[#0B5B37]" />
+                        <span>Live Trades</span>
+                      </Link>
+                      <Link
+                        href="/trade-history"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
+                      >
+                        <History className="size-4 text-[#0B5B37]" />
+                        <span>Trade History</span>
+                      </Link>
+                      <Link
+                        href="/settings"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
+                      >
+                        <Settings className="size-4 text-[#0B5B37]" />
+                        <span>Account Settings</span>
+                      </Link>
+                    </div>
+
+                    <div className="border-t border-[#EFECE4] pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          logout();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#DC2626] transition-colors hover:bg-[#FDF1F1] cursor-pointer"
+                      >
+                        <LogOut className="size-4" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EAE4D7] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        <div className="grid grid-cols-5">
+          {mobileTabs.map(({ href, Icon, label }) => {
+            const active = isRouteActive(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${
+                  active ? 'text-[#0B5B37] font-bold' : 'text-[#6B726D]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="copier-mobile-tab-bar"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-x-2 top-0 h-[2.5px] rounded-b-full bg-[#0B5B37]"
+                  />
+                )}
+                <Icon aria-hidden="true" className="size-[18px]" />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
+  );
+}
