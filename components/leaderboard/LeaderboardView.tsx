@@ -27,7 +27,6 @@ const PERIOD_OPTIONS: { value: LeaderboardPeriod; label: string }[] = [
 ];
 
 const TAB_OPTIONS: { value: LeaderboardTab; label: string }[] = [
-  { value: 'ALL', label: 'Everyone' },
   { value: 'TRADERS', label: 'Leaders' },
   { value: 'COPIERS', label: 'Copiers' },
 ];
@@ -45,7 +44,7 @@ export default function LeaderboardView() {
   const { user } = useAuth();
   const { strategies, subscriptions } = useTrading();
 
-  const [activeTab, setActiveTab] = useState<LeaderboardTab>('ALL');
+  const [activeTab, setActiveTab] = useState<LeaderboardTab>('TRADERS');
   const [metric, setMetric] = useState<LeaderboardMetric>('PROFIT');
   const [period, setPeriod] = useState<LeaderboardPeriod>('30D');
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
@@ -154,7 +153,7 @@ export default function LeaderboardView() {
   const rankedItems: UnifiedLeaderboardItem[] = useMemo(() => {
     const raw: Omit<UnifiedLeaderboardItem, 'rank'>[] = [];
 
-    if (activeTab === 'ALL' || activeTab === 'TRADERS') {
+    if (activeTab === 'TRADERS') {
       for (const trader of data?.traders ?? []) {
         raw.push({
           kind: 'LEADER',
@@ -167,7 +166,7 @@ export default function LeaderboardView() {
       }
     }
 
-    if (activeTab === 'ALL' || activeTab === 'COPIERS') {
+    if (activeTab === 'COPIERS') {
       for (const copier of data?.copiers ?? []) {
         raw.push({
           kind: 'COPIER',
@@ -329,11 +328,11 @@ export default function LeaderboardView() {
             </div>
           </div>
 
-          {/* 3-Tab Segmented Pill Switcher */}
+          {/* 2-Tab Segmented Pill Switcher */}
           <div
             role="tablist"
             aria-label="Leaderboard categories"
-            className="mt-6 grid grid-cols-3 rounded-full bg-[#EDE7D7] p-1"
+            className="mt-6 grid grid-cols-2 rounded-full bg-[#EDE7D7] p-1"
           >
             {TAB_OPTIONS.map((tab) => {
               const active = activeTab === tab.value;
@@ -374,7 +373,7 @@ export default function LeaderboardView() {
                   You are #{currentUserItem.rank}
                 </span>
                 <span className="hidden text-xs font-semibold text-[#6F6327] sm:inline">
-                  · {activeTab === 'ALL' ? 'overall' : activeTab === 'TRADERS' ? 'among leaders' : 'among copiers'}
+                  · {activeTab === 'TRADERS' ? 'among leaders' : 'among copiers'}
                 </span>
               </div>
               <span

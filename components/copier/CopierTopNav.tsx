@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Activity,
   Bell,
   Bot,
   ChartNoAxesCombined,
@@ -45,7 +46,7 @@ const copierMobileTabs = [
   { label: 'Home', href: '/dashboard', Icon: Home },
   { label: 'Market', href: '/browse-traders', Icon: Store },
   { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
-  { label: 'Agents', href: '/my-mt5-accounts', Icon: Bot },
+  { label: 'Trades', href: '/live-trades', Icon: Activity },
   { label: 'Wallet', href: '/wallet', Icon: Wallet },
 ];
 
@@ -141,6 +142,9 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
         pathname === '/marketplace' ||
         pathname?.startsWith('/dashboard/traders/')
       );
+    }
+    if (href === '/live-trades') {
+      return pathname === '/live-trades' || pathname === '/trade-history';
     }
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
@@ -272,12 +276,12 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
                       {!isTrader && !isAdmin && (
                         <>
                           <Link
-                            href="/live-trades"
+                            href="/my-mt5-accounts"
                             onClick={() => setMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0] md:hidden"
                           >
-                            <History className="size-4 text-[#0B5B37]" />
-                            <span>Live Trades</span>
+                            <Bot className="size-4 text-[#0B5B37]" />
+                            <span>My Agents</span>
                           </Link>
                           <Link
                             href="/trade-history"
@@ -296,7 +300,7 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
                           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
                         >
                           <Store className="size-4 text-[#0B5B37]" />
-                          <span>Marketplace (View only)</span>
+                          <span>Marketplace</span>
                         </Link>
                       )}
                       <Link
