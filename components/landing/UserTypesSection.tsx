@@ -1,5 +1,8 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import RevealOnScroll from './RevealOnScroll';
 
@@ -32,8 +35,12 @@ export default function UserTypesSection() {
 
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* For Leaders */}
-          <RevealOnScroll delayMs={60}>
-            <article className="flex h-full flex-col rounded-3xl bg-[#0D5C3B] p-7 text-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl sm:p-9">
+          <RevealOnScroll delay={0.06}>
+            <motion.article
+              whileHover={{ y: -6, scale: 1.01 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              className="flex h-full flex-col rounded-3xl bg-[#0D5C3B] p-7 text-white shadow-sm hover:shadow-xl sm:p-9"
+            >
               <span className="inline-flex w-fit rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white">
                 For leaders
               </span>
@@ -58,18 +65,24 @@ export default function UserTypesSection() {
                 ))}
               </ul>
 
-              <Link
-                href="/signup?role=TRADER"
-                className="mt-8 inline-flex w-fit items-center justify-center rounded-full bg-[#FACC15] px-6 py-2.5 text-xs font-extrabold text-[#111614] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FDE047] hover:shadow-md active:translate-y-0"
-              >
-                Become a leader
-              </Link>
-            </article>
+              <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }} className="mt-8 w-fit">
+                <Link
+                  href="/signup?role=TRADER"
+                  className="inline-flex items-center justify-center rounded-full bg-[#FACC15] px-6 py-2.5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#FDE047]"
+                >
+                  Become a leader
+                </Link>
+              </motion.div>
+            </motion.article>
           </RevealOnScroll>
 
           {/* For Copiers */}
-          <RevealOnScroll delayMs={140}>
-            <article className="flex h-full flex-col rounded-3xl bg-[#FACC15] p-7 text-[#111614] shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl sm:p-9">
+          <RevealOnScroll delay={0.14}>
+            <motion.article
+              whileHover={{ y: -6, scale: 1.01 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              className="flex h-full flex-col rounded-3xl bg-[#FACC15] p-7 text-[#111614] shadow-sm hover:shadow-xl sm:p-9"
+            >
               <span className="inline-flex w-fit rounded-full bg-[#111614] px-3 py-1 text-[11px] font-bold text-[#FACC15]">
                 For copiers
               </span>
@@ -94,13 +107,15 @@ export default function UserTypesSection() {
                 ))}
               </ul>
 
-              <Link
-                href="/signup?role=COPIER"
-                className="mt-8 inline-flex w-fit items-center justify-center rounded-full bg-[#111614] px-6 py-2.5 text-xs font-extrabold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232B27] hover:shadow-md active:translate-y-0"
-              >
-                Get an agent
-              </Link>
-            </article>
+              <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }} className="mt-8 w-fit">
+                <Link
+                  href="/signup?role=COPIER"
+                  className="inline-flex items-center justify-center rounded-full bg-[#111614] px-6 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-[#232B27]"
+                >
+                  Get an agent
+                </Link>
+              </motion.div>
+            </motion.article>
           </RevealOnScroll>
         </div>
       </div>

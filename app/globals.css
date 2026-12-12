@@ -273,35 +273,6 @@ body {
   }
 }
 
-@keyframes highlightSweep {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes floatCardLeft {
-  0%,
-  100% {
-    transform: rotate(-2deg) translateY(0px);
-  }
-  50% {
-    transform: rotate(-1deg) translateY(-6px);
-  }
-}
-
-@keyframes floatCardRight {
-  0%,
-  100% {
-    transform: rotate(2deg) translateY(0px);
-  }
-  50% {
-    transform: rotate(1deg) translateY(-7px);
-  }
-}
-
 html {
   scroll-behavior: smooth;
 }

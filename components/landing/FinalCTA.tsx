@@ -1,5 +1,8 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import RevealOnScroll from './RevealOnScroll';
 
 export default function FinalCTA() {
@@ -19,18 +22,22 @@ export default function FinalCTA() {
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
-            <Link
-              href="/signup?role=COPIER"
-              className="inline-flex min-h-11 flex-1 min-[420px]:flex-initial items-center justify-center rounded-full bg-[#FACC15] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-[#111614] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FDE047] hover:shadow-lg active:translate-y-0 whitespace-nowrap"
-            >
-              Start copying
-            </Link>
-            <a
-              href="#how-it-works"
-              className="inline-flex min-h-11 flex-1 min-[420px]:flex-initial items-center justify-center rounded-full border border-white/30 px-6 py-2.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/10 active:translate-y-0 whitespace-nowrap"
-            >
-              See how it works
-            </a>
+            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} className="flex-1 min-[420px]:flex-initial">
+              <Link
+                href="/signup?role=COPIER"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#FACC15] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-[#111614] transition-colors hover:bg-[#FDE047] hover:shadow-lg whitespace-nowrap"
+              >
+                Start copying
+              </Link>
+            </motion.div>
+            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} className="flex-1 min-[420px]:flex-initial">
+              <a
+                href="#how-it-works"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/30 px-6 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-white/10 whitespace-nowrap"
+              >
+                See how it works
+              </a>
+            </motion.div>
           </div>
         </div>
       </RevealOnScroll>

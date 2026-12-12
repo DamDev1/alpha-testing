@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { MotionConfig } from 'framer-motion';
 import LandingHeader from '@/components/landing/LandingHeader';
 import HeroSection from '@/components/landing/HeroSection';
 import HowItWorks from '@/components/landing/HowItWorks';
@@ -12,17 +13,19 @@ import Footer from '@/components/landing/Footer';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#FAF7F0] text-[#111614] antialiased selection:bg-[#FACC15]/40 selection:text-[#111614]">
-      <LandingHeader />
-      <main>
-        <HeroSection />
-        <HowItWorks />
-        <UserTypesSection />
-        <LeadersShowcase />
-        <SafetyFaqSection />
-        <FinalCTA />
-      </main>
-      <Footer />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#FAF7F0] text-[#111614] antialiased selection:bg-[#FACC15]/40 selection:text-[#111614]">
+        <LandingHeader />
+        <main>
+          <HeroSection />
+          <HowItWorks />
+          <UserTypesSection />
+          <LeadersShowcase />
+          <SafetyFaqSection />
+          <FinalCTA />
+        </main>
+        <Footer />
+      </div>
+    </MotionConfig>
   );
 }

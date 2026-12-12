@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
 import RevealOnScroll from './RevealOnScroll';
 
@@ -121,7 +122,7 @@ export default function LeadersShowcase() {
           </div>
         </RevealOnScroll>
 
-        <RevealOnScroll delayMs={80}>
+        <RevealOnScroll delay={0.08}>
           <div className="mt-8 overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white shadow-xs transition-shadow duration-300 hover:shadow-md">
             <div className="divide-y divide-[#EFECE4]">
               {leaders.map((leader, idx) => {
@@ -135,9 +136,18 @@ export default function LeadersShowcase() {
                       : '/signup?role=COPIER';
 
                 return (
-                  <div
+                  <motion.div
                     key={leader.id || idx}
-                    className="group flex flex-col gap-4 px-5 py-4 transition-colors duration-200 hover:bg-[#FAF7F0]/80 sm:flex-row sm:items-center sm:justify-between sm:px-7"
+                    initial={{ opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: idx * 0.06,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={{ backgroundColor: 'rgba(250, 247, 240, 0.85)' }}
+                    className="group flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7"
                   >
                     <div className="flex min-w-0 items-center gap-3.5 sm:w-56">
                       <span
@@ -189,13 +199,15 @@ export default function LeadersShowcase() {
                       </div>
                     </div>
 
-                    <Link
-                      href={actionHref}
-                      className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0D5C3B] px-5 py-2 text-xs font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-sm active:translate-y-0"
-                    >
-                      Copy this leader
-                    </Link>
-                  </div>
+                    <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }} className="shrink-0">
+                      <Link
+                        href={actionHref}
+                        className="inline-flex w-full sm:w-auto items-center justify-center rounded-full bg-[#0D5C3B] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0A4A2F]"
+                      >
+                        Copy this leader
+                      </Link>
+                    </motion.div>
+                  </motion.div>
                 );
               })}
             </div>

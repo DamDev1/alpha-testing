@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LandingBrand from './LandingBrand';
@@ -38,73 +39,86 @@ export default function LandingHeader() {
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {isLoggedIn ? (
-            <Link
-              href={dashboardHref}
-              className="inline-flex items-center rounded-full bg-[#0D5C3B] px-5 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-md active:translate-y-0"
-            >
-              Open Dashboard
-            </Link>
+            <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+              <Link
+                href={dashboardHref}
+                className="inline-flex items-center rounded-full bg-[#0D5C3B] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#0A4A2F]"
+              >
+                Open Dashboard
+              </Link>
+            </motion.div>
           ) : (
             <>
               <Link
                 href="/login"
-                className="hidden min-[420px]:inline-flex px-3 py-2 text-xs font-semibold text-[#111614] transition-colors duration-200 hover:text-[#0D5C3B]"
+                className="hidden min-[420px]:inline-flex px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:text-[#0D5C3B]"
               >
                 Log in
               </Link>
-              <Link
-                href="/signup"
-                className="inline-flex items-center rounded-full bg-[#0D5C3B] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A4A2F] hover:shadow-md active:translate-y-0 sm:px-5 whitespace-nowrap"
-              >
-                Get started
-              </Link>
+              <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center rounded-full bg-[#0D5C3B] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#0A4A2F] sm:px-5 whitespace-nowrap"
+                >
+                  Get started
+                </Link>
+              </motion.div>
             </>
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-landing-nav"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2DDD0] bg-white text-[#111614] transition-colors duration-200 hover:bg-[#F3EFE4] lg:hidden cursor-pointer"
+            className="inline-flex size-9 items-center justify-center rounded-lg border border-[#E2DDD0] bg-white text-[#111614] transition-colors hover:bg-[#F3EFE4] lg:hidden cursor-pointer"
           >
             {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-          </button>
+          </motion.button>
         </div>
       </div>
 
-      {mobileMenuOpen && (
-        <nav
-          id="mobile-landing-nav"
-          aria-label="Mobile navigation"
-          className="animate-fade-in border-t border-[#E7E2D5] bg-[#FAF7F0] px-4 py-3 shadow-lg lg:hidden"
-        >
-          <div className="flex flex-col gap-1">
-            {navigation.map(({ href, label }) => (
-              <a
-                key={href}
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-[#111614] hover:bg-[#EFEADE]"
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-          {!isLoggedIn && (
-            <div className="mt-3 flex flex-col gap-2 border-t border-[#E7E2D5] pt-3 min-[420px]:hidden">
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-10 items-center justify-center rounded-full border border-[#D8D2C3] bg-white text-sm font-semibold text-[#111614]"
-              >
-                Log in
-              </Link>
+      <AnimatePresence initial={false}>
+        {mobileMenuOpen && (
+          <motion.nav
+            id="mobile-landing-nav"
+            aria-label="Mobile navigation"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden border-t border-[#E7E2D5] bg-[#FAF7F0] shadow-lg lg:hidden"
+          >
+            <div className="px-4 py-3">
+              <div className="flex flex-col gap-1">
+                {navigation.map(({ href, label }) => (
+                  <a
+                    key={href}
+                    href={href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-[#111614] hover:bg-[#EFEADE]"
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+              {!isLoggedIn && (
+                <div className="mt-3 flex flex-col gap-2 border-t border-[#E7E2D5] pt-3 min-[420px]:hidden">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-10 items-center justify-center rounded-full border border-[#D8D2C3] bg-white text-sm font-semibold text-[#111614]"
+                  >
+                    Log in
+                  </Link>
+                </div>
+              )}
             </div>
-          )}
-        </nav>
-      )}
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

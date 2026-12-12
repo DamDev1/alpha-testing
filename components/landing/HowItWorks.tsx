@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Bot, Check, Lock } from 'lucide-react';
 import RevealOnScroll from './RevealOnScroll';
 
@@ -35,8 +38,12 @@ export default function HowItWorks() {
                 </p>
               </div>
 
-              <div className="group rounded-3xl bg-[#E3F1E8] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8">
-                <div className="mx-auto max-w-xs rounded-2xl border border-[#CFE3D6] bg-white p-4 shadow-sm transition-shadow duration-300 group-hover:shadow-md">
+              <motion.div
+                whileHover={{ y: -5, scale: 1.01 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="rounded-3xl bg-[#E3F1E8] p-6 sm:p-8"
+              >
+                <div className="mx-auto max-w-xs rounded-2xl border border-[#CFE3D6] bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-[#111614]">Connect MT5</span>
                     <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#0D5C3B]">
@@ -63,21 +70,29 @@ export default function HowItWorks() {
                       </div>
                       <Lock className="size-3.5 text-[#0D5C3B]" />
                     </div>
-                    <div className="rounded-lg bg-[#0D5C3B] py-2 text-center font-bold text-white transition-colors duration-200 group-hover:bg-[#0A4A2F]">
+                    <div className="rounded-lg bg-[#0D5C3B] py-2 text-center font-bold text-white">
                       Verify &amp; Publish
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </RevealOnScroll>
 
           {/* Step 2 */}
-          <RevealOnScroll className="py-12" delayMs={80}>
+          <RevealOnScroll className="py-12" delay={0.08}>
             <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
-              <div className="group order-2 rounded-3xl bg-[#FBF2CE] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8 md:order-1">
+              <motion.div
+                whileHover={{ y: -5, scale: 1.01 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="order-2 rounded-3xl bg-[#FBF2CE] p-6 sm:p-8 md:order-1"
+              >
                 <div className="mx-auto max-w-xs space-y-2.5">
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1">
+                  <motion.div
+                    whileHover={{ x: 4 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm"
+                  >
                     <div className="flex items-center gap-2.5">
                       <span className="flex size-7 items-center justify-center rounded-lg bg-[#FACC15] text-[#111614]">
                         <Bot className="size-4" />
@@ -94,9 +109,13 @@ export default function HowItWorks() {
                     <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#0D5C3B]">
                       Active
                     </span>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1.5">
+                  <motion.div
+                    whileHover={{ x: 4 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 shadow-sm"
+                  >
                     <div>
                       <p className="text-[11px] font-bold text-[#111614]">
                         Select Strategy
@@ -108,13 +127,13 @@ export default function HowItWorks() {
                     <span className="flex size-5 items-center justify-center rounded-full bg-[#0D5C3B] text-white">
                       <Check className="size-3" />
                     </span>
-                  </div>
+                  </motion.div>
 
-                  <div className="rounded-xl bg-[#111614] py-2.5 text-center text-[11px] font-bold text-[#FACC15] transition-shadow duration-300 group-hover:shadow-md">
+                  <div className="rounded-xl bg-[#111614] py-2.5 text-center text-[11px] font-bold text-[#FACC15]">
                     Connect Copier MT5 Account
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
               <div className="order-1 md:order-2">
                 <span className="text-5xl font-black tracking-tight text-[#D99B00]">
@@ -133,7 +152,7 @@ export default function HowItWorks() {
           </RevealOnScroll>
 
           {/* Step 3 */}
-          <RevealOnScroll className="pt-12" delayMs={120}>
+          <RevealOnScroll className="pt-12" delay={0.12}>
             <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
               <div>
                 <span className="text-5xl font-black tracking-tight text-[#0D5C3B]">
@@ -148,34 +167,50 @@ export default function HowItWorks() {
                 </p>
               </div>
 
-              <div className="group rounded-3xl bg-[#F3EAD8] p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-8">
+              <motion.div
+                whileHover={{ y: -5, scale: 1.01 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="rounded-3xl bg-[#F3EAD8] p-6 sm:p-8"
+              >
                 <div className="mx-auto max-w-xs space-y-3">
-                  <div className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:-translate-x-1">
+                  <motion.div
+                    whileHover={{ x: -3 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm"
+                  >
                     <span className="text-[9px] font-bold uppercase tracking-wider text-[#6B726D]">
                       Leader opens
                     </span>
                     <p className="text-xs font-bold text-[#111614]">
                       Buy EURUSD @ 1.0842
                     </p>
-                  </div>
-                  <div className="ml-6 rounded-xl bg-[#FACC15] px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:translate-x-1.5">
+                  </motion.div>
+                  <motion.div
+                    whileHover={{ x: 5 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="ml-6 rounded-xl bg-[#FACC15] px-3.5 py-2.5 shadow-sm"
+                  >
                     <span className="text-[9px] font-bold uppercase tracking-wider text-[#524609]">
                       Agent executes
                     </span>
                     <p className="text-xs font-bold text-[#111614]">
                       Copied to your MT5 automatically
                     </p>
-                  </div>
-                  <div className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-transform duration-300 group-hover:-translate-x-1">
+                  </motion.div>
+                  <motion.div
+                    whileHover={{ x: -3 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className="rounded-xl bg-white px-3.5 py-2.5 shadow-sm"
+                  >
                     <span className="text-[9px] font-bold uppercase tracking-wider text-[#6B726D]">
                       Leader closes
                     </span>
                     <p className="text-xs font-bold text-[#111614]">
                       Close EURUSD (+18 pips)
                     </p>
-                  </div>
+                  </motion.div>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </RevealOnScroll>
         </div>

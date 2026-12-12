@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Plus } from 'lucide-react';
 import RevealOnScroll from './RevealOnScroll';
 
@@ -79,9 +80,13 @@ export default function SafetyFaqSection() {
 
             <div className="space-y-6">
               {safetyPoints.map(({ description, title }, idx) => (
-                <RevealOnScroll key={title} delayMs={idx * 70}>
-                  <div className="group flex items-start gap-3.5">
-                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0D5C3B] text-white transition-transform duration-200 group-hover:scale-110">
+                <RevealOnScroll key={title} delay={idx * 0.08}>
+                  <motion.div
+                    whileHover={{ x: 4 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+                    className="flex items-start gap-3.5"
+                  >
+                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0D5C3B] text-white">
                       <Check aria-hidden="true" className="size-3.5" />
                     </span>
                     <div>
@@ -92,14 +97,14 @@ export default function SafetyFaqSection() {
                         {description}
                       </p>
                     </div>
-                  </div>
+                  </motion.div>
                 </RevealOnScroll>
               ))}
             </div>
           </div>
 
           {/* Trading Risk Notice */}
-          <RevealOnScroll delayMs={140}>
+          <RevealOnScroll delay={0.14}>
             <div className="mt-12 rounded-2xl border border-[#F3C5C5] bg-[#FDF1F1] px-5 py-4 sm:px-7 sm:py-5">
               <h3 className="text-xs font-extrabold text-[#991B1B]">
                 Trading has risk
@@ -123,7 +128,7 @@ export default function SafetyFaqSection() {
             </h2>
           </RevealOnScroll>
 
-          <RevealOnScroll delayMs={80}>
+          <RevealOnScroll delay={0.08}>
             <div className="mt-10 divide-y divide-[#E6E2D8] border-y border-[#E6E2D8]">
               {faqs.map(({ answer, question }, idx) => {
                 const isOpen = openIdx === idx;
@@ -138,25 +143,31 @@ export default function SafetyFaqSection() {
                       <span className="text-sm font-bold text-[#111614] transition-colors duration-200 group-hover:text-[#0D5C3B]">
                         {question}
                       </span>
-                      <span
-                        className={`flex size-6 shrink-0 items-center justify-center text-[#0D5C3B] transition-transform duration-300 ease-out ${
-                          isOpen ? 'rotate-45' : 'rotate-0'
-                        }`}
+                      <motion.span
+                        animate={{ rotate: isOpen ? 45 : 0 }}
+                        transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                        className="flex size-6 shrink-0 items-center justify-center text-[#0D5C3B]"
                       >
                         <Plus aria-hidden="true" className="size-4" />
-                      </span>
+                      </motion.span>
                     </button>
-                    <div
-                      className={`grid transition-all duration-300 ease-out ${
-                        isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                      }`}
-                    >
-                      <div className="overflow-hidden">
-                        <p className="pb-4 pr-8 text-xs leading-relaxed text-[#525B56] sm:text-sm">
-                          {answer}
-                        </p>
-                      </div>
-                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          key="content"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden"
+                        >
+                          <p className="pb-4 pr-8 text-xs leading-relaxed text-[#525B56] sm:text-sm">
+                            {answer}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
