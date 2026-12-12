@@ -14,7 +14,7 @@ const safetyPoints = [
   {
     title: 'Your account, your broker',
     description:
-      'Your trading capital always remains in your own MT5 broker account—AlphaSync never takes custody of your trading funds.',
+      'Your trading capital always remains in your own MT5 broker account—Phollo never takes custody of your trading funds.',
   },
   {
     title: 'Stop any time',

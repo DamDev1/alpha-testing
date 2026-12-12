@@ -241,15 +241,15 @@ export default function WalletView() {
             ? 'banktransfer, card, ussd'
             : 'card, applepay, googlepay',
           customer: {
-            email: user?.email || 'copier@alphasync.io',
-            name: user?.name || 'AlphaSync Copier',
+            email: user?.email || 'copier@phollo.io',
+            name: user?.name || 'Phollo Copier',
           },
           customizations: {
-            title: 'AlphaSync Wallet',
-            description: `Add $${fundAmount} USD to AlphaSync Wallet (${
+            title: 'Phollo Wallet',
+            description: `Add $${fundAmount} USD to Phollo Wallet (${
               isNgn ? `₦${chargedAmount.toLocaleString()} NGN` : `$${fundAmount} USD`
             })`,
-            logo: 'https://alphasync.io/favicon.ico',
+            logo: 'https://phollo.io/favicon.ico',
           },
           callback: async function (response: {
             transaction_id?: string | number;

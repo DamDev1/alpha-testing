@@ -33,7 +33,7 @@ export default function HowItWorks() {
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#525B56]">
                   Experienced traders connect their live MT5 account using a
-                  read-only investor password so AlphaSync can verify real trades
+                  read-only investor password so Phollo can verify real trades
                   and track performance.
                 </p>
               </div>

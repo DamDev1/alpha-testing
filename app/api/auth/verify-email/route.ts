@@ -152,12 +152,12 @@ export async function POST(req: NextRequest) {
       dispatchNotification({
         userId: String(user._id),
         email: user.email,
-        title: '🎉 Welcome to AlphaSync!',
+        title: '🎉 Welcome to Phollo!',
         message:
           user.role === 'TRADER'
             ? 'Your email is verified! Connect your live MT5 account via read-only investor credentials to start verification.'
             : 'Your email is verified! Connect your MT5 copier account and start following verified traders.',
-        traderName: 'AlphaSync Team',
+        traderName: 'Phollo Team',
         type: 'WELCOME',
         skipEmail: true,
       }).catch(() => null),
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
-      message: 'Email verified! Welcome to AlphaSync.',
+      message: 'Email verified! Welcome to Phollo.',
       user: serializeAuthUser(user),
     });
 

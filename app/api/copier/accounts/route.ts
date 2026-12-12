@@ -421,7 +421,7 @@ export async function POST(req: NextRequest) {
       email: decoded.email,
       title: '✅ Live MT5 Copier Account Connected',
       message: `Your MT5 copier account #${mt5Login} on ${mt5Server.trim()} ($${(liveBrokerData.balance || 0).toFixed(2)}) is verified and ready for sub-second trade copying.`,
-      traderName: 'AlphaSync Copier',
+      traderName: 'Phollo Copier',
       type: 'MT5_CONNECTED',
       skipEmail: Boolean(decoded.email),
     }).catch(() => null);

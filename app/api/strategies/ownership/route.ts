@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
       userId: user.userId,
       email: user.email,
       title: '✅ MT5 Ownership Verified — Live Monitoring Started',
-      message: `Ownership of MT5 #${strategy.mt5Login} (${strategy.mt5Server}) is confirmed! AlphaSync is now tracking your trades from $${startBal.toFixed(2)} baseline balance.`,
+      message: `Ownership of MT5 #${strategy.mt5Login} (${strategy.mt5Server}) is confirmed! Phollo is now tracking your trades from $${startBal.toFixed(2)} baseline balance.`,
       traderName: strategy.traderName,
       type: 'TRADE_CLOSE',
     });

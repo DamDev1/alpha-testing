@@ -128,7 +128,7 @@ export function StrategyFormModal({
               <ShieldCheck className="w-4 h-4 text-profit shrink-0 mt-0.5" />
               <span>
                 <strong>We never ask for your Master Trading Password.</strong> Enter your{' '}
-                <strong>MT5 Investor (Read-Only) Password</strong> so AlphaSync can verify
+                <strong>MT5 Investor (Read-Only) Password</strong> so Phollo can verify
                 ownership and mirror your trades to subscribers.
               </span>
             </div>

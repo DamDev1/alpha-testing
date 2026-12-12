@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
         email: existingUser.email,
         title: `Sync Agent Renewed ($${agentPrice.toFixed(2)})`,
         message: `${targetAgent.label} has been extended for ${AGENT_CYCLE_DAYS} days (active until ${nextExpiry.toLocaleDateString()}).`,
-        traderName: 'AlphaSync Cloud',
+        traderName: 'Phollo Cloud',
         type: 'SUB_RENEW',
         profit: agentPrice,
       });
@@ -203,7 +203,7 @@ export async function POST(req: NextRequest) {
       email: existingUser.email,
       title: `${label} Activated ($${agentPrice.toFixed(2)}/mo)`,
       message: `Your ${label} is live for 30 days (until ${expiryDate.toLocaleDateString()}). You can now connect an MT5 account to it.`,
-      traderName: 'AlphaSync Cloud',
+      traderName: 'Phollo Cloud',
       type: 'SUB_RENEW',
       profit: agentPrice,
     });

@@ -140,7 +140,7 @@ export function StrategyCard({ strategy, onEdit }: StrategyCardProps) {
         ) : st === 'PAUSED' ? (
           <>
             <a
-              href={`mailto:support@alphasync.io?subject=${encodeURIComponent(
+              href={`mailto:support@phollo.io?subject=${encodeURIComponent(
                 `Resume Paused Strategy: ${strategy.strategyTitle}`
               )}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-profit/15 text-profit text-xs font-bold hover:bg-profit/25 transition-colors"

@@ -80,7 +80,7 @@ export default function CopierSidebar({
             <ArrowLeftRight aria-hidden="true" className="size-4" />
           </span>
           <span className="truncate text-sm font-bold tracking-tight text-alpha-navy">
-            AlphaSync
+            Phollo
           </span>
           <span className="shrink-0 rounded bg-alpha-border px-1.5 py-0.5 text-[9px] font-bold uppercase text-alpha-navy">
             Copier
@@ -133,7 +133,7 @@ export default function CopierSidebar({
               </span>
               <div className="min-w-0">
                 <span className="text-base font-bold tracking-tight text-alpha-navy block leading-none truncate">
-                  AlphaSync
+                  Phollo
                 </span>
                 <span className="text-[9px] font-bold uppercase tracking-wider text-alpha-navy/60 block truncate">
                   Copy Trader Portal

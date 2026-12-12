@@ -32,9 +32,9 @@ export default function Footer() {
 
         <div className="pt-5 flex flex-col gap-2 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-xl leading-relaxed">
-            Trading on MetaTrader 5 involves risk of loss. AlphaSync executes automated replication based on user-configured risk settings and never promises profit.
+            Trading on MetaTrader 5 involves risk of loss. Phollo executes automated replication based on user-configured risk settings and never promises profit.
           </p>
-          <span className="shrink-0">© 2026 AlphaSync. All rights reserved.</span>
+          <span className="shrink-0">© 2026 Phollo. All rights reserved.</span>
         </div>
       </div>
     </footer>

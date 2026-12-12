@@ -131,7 +131,7 @@ export default function DashboardSidebar({
             <ArrowLeftRight aria-hidden="true" className="size-4" />
           </span>
           <span className="truncate text-sm font-bold tracking-tight text-alpha-navy">
-            AlphaSync
+            Phollo
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
@@ -180,7 +180,7 @@ export default function DashboardSidebar({
                 <ArrowLeftRight aria-hidden="true" className="size-5" />
               </span>
               <span className="truncate text-base font-bold tracking-tight text-alpha-navy">
-                AlphaSync
+                Phollo
               </span>
             </Link>
             <button

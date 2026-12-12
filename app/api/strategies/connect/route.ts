@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'This strategy is paused. Please reach out to AlphaSync Support to resume it, or add a new strategy instead.',
+              'This strategy is paused. Please reach out to Phollo Support to resume it, or add a new strategy instead.',
           },
           { status: 403 }
         );

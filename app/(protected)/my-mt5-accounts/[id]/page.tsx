@@ -363,7 +363,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
               }`}
             >
               <Zap className="size-3" />
-              <span>AlphaSync ({alphaSyncPositions.length})</span>
+              <span>Phollo ({alphaSyncPositions.length})</span>
             </button>
             <button
               type="button"
@@ -423,7 +423,7 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
                         {isAlphaSync ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#0B5B37]">
                             <Zap className="size-2.5" />
-                            {pos.traderName || 'AlphaSync'}
+                            {pos.traderName || 'Phollo'}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#6B726D]">

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Resend } from 'resend';
 import { UserRole } from '@/types';
 
-const DEFAULT_RESEND_FROM = 'AlphaSync <onboarding@resend.dev>';
+const DEFAULT_RESEND_FROM = 'Phollo <onboarding@resend.dev>';
 
 export function generateSixDigitOtp(): string {
   return String(crypto.randomInt(100000, 1000000));
@@ -59,7 +59,7 @@ function wrapEmailLayout(params: {
       </div>
       <hr style="border: none; border-top: 1px solid #1e293b; margin: 24px 0 16px 0;" />
       <p style="font-size: 11px; line-height: 1.5; color: #64748b; margin: 0;">
-        AlphaSync Automated MT5 Copy Trading &bull; Live Verified Traders
+        Phollo Automated MT5 Copy Trading &bull; Live Verified Traders
       </p>
     </div>
   `;
@@ -86,7 +86,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (!resendKey) {
-    console.warn('[AlphaSync Resend] RESEND_API_KEY is not configured; email skipped.');
+    console.warn('[Phollo Resend] RESEND_API_KEY is not configured; email skipped.');
     return { delivered: false, via: 'none', error: 'RESEND_API_KEY is not configured.' };
   }
 
@@ -119,7 +119,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
       return { delivered: true, via: 'resend' };
     }
 
-    console.error('[AlphaSync Resend Error]:', fallbackAttempt.error);
+    console.error('[Phollo Resend Error]:', fallbackAttempt.error);
     return {
       delivered: false,
       via: 'resend',
@@ -127,7 +127,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
     };
   }
 
-  console.error('[AlphaSync Resend Error]:', attempt.error);
+  console.error('[Phollo Resend Error]:', attempt.error);
   return {
     delivered: false,
     via: 'resend',
@@ -144,7 +144,7 @@ export async function sendVerificationOtpEmail(params: {
   const roleLabel = params.role === 'TRADER' ? 'Real Trader' : 'Copy Trader';
   const html = wrapEmailLayout({
     eyebrow: 'Email Verification',
-    heading: 'Verify your AlphaSync account',
+    heading: 'Verify your Phollo account',
     bodyHtml: `
       <p style="margin: 0 0 14px 0;">Hi ${escapeHtml(params.name)},</p>
       <p style="margin: 0 0 18px 0;">
@@ -156,16 +156,16 @@ export async function sendVerificationOtpEmail(params: {
         </span>
       </div>
       <p style="margin: 0; font-size: 12px; color: #94a3b8;">
-        This code expires in 15 minutes. If you did not create an AlphaSync account, you can safely ignore this email.
+        This code expires in 15 minutes. If you did not create an Phollo account, you can safely ignore this email.
       </p>
     `,
   });
 
   return sendEmail({
     to: params.to,
-    subject: `[AlphaSync] Your ${roleLabel} Verification Code: ${params.otp}`,
+    subject: `[Phollo] Your ${roleLabel} Verification Code: ${params.otp}`,
     html,
-    text: `Your AlphaSync verification code is ${params.otp}. It expires in 15 minutes.`,
+    text: `Your Phollo verification code is ${params.otp}. It expires in 15 minutes.`,
   });
 }
 
@@ -176,7 +176,7 @@ export async function sendPasswordResetOtpEmail(params: {
 }): Promise<SendEmailResult> {
   const html = wrapEmailLayout({
     eyebrow: 'Password Reset',
-    heading: 'Reset your AlphaSync password',
+    heading: 'Reset your Phollo password',
     accentColor: '#fca311',
     bodyHtml: `
       <p style="margin: 0 0 14px 0;">Hi ${escapeHtml(params.name)},</p>
@@ -196,9 +196,9 @@ export async function sendPasswordResetOtpEmail(params: {
 
   return sendEmail({
     to: params.to,
-    subject: `[AlphaSync] Password Reset Code: ${params.otp}`,
+    subject: `[Phollo] Password Reset Code: ${params.otp}`,
     html,
-    text: `Your AlphaSync password reset code is ${params.otp}. It expires in 15 minutes.`,
+    text: `Your Phollo password reset code is ${params.otp}. It expires in 15 minutes.`,
   });
 }
 
@@ -227,7 +227,7 @@ export async function sendWelcomeEmail(params: {
 
   const html = wrapEmailLayout({
     eyebrow: isTrader ? 'Welcome Real Trader' : 'Welcome Copy Trader',
-    heading: `Welcome to AlphaSync, ${params.name}!`,
+    heading: `Welcome to Phollo, ${params.name}!`,
     bodyHtml: `
       <p style="margin: 0 0 12px 0;">
         Your email has been verified and your <strong>${isTrader ? 'Real Trader' : 'Copy Trader'}</strong> account is ready.
@@ -242,7 +242,7 @@ export async function sendWelcomeEmail(params: {
 
   return sendEmail({
     to: params.to,
-    subject: `[AlphaSync] Welcome aboard, ${params.name}!`,
+    subject: `[Phollo] Welcome aboard, ${params.name}!`,
     html,
   });
 }
@@ -286,7 +286,7 @@ export async function sendMt5ConnectedEmail(params: {
 
   return sendEmail({
     to: params.to,
-    subject: `[AlphaSync] MT5 Account #${params.login} Connected`,
+    subject: `[Phollo] MT5 Account #${params.login} Connected`,
     html,
   });
 }
@@ -304,14 +304,14 @@ export async function sendStrategyDecisionEmail(params: {
   const html = wrapEmailLayout({
     eyebrow: approved ? 'Strategy Approved' : 'Strategy Review Update',
     heading: approved
-      ? `"${params.strategyTitle}" is live on AlphaSync!`
+      ? `"${params.strategyTitle}" is live on Phollo!`
       : `"${params.strategyTitle}" was not approved`,
     accentColor: approved ? '#00f576' : '#ef4444',
     bodyHtml: approved
       ? `
         <p style="margin: 0 0 14px 0;">Hi ${escapeHtml(params.name)},</p>
         <p style="margin: 0 0 16px 0;">
-          Congratulations! Your live MT5 strategy <strong>"${escapeHtml(params.strategyTitle)}"</strong> has passed verification and is now published on the AlphaSync Marketplace accepting copy traders.
+          Congratulations! Your live MT5 strategy <strong>"${escapeHtml(params.strategyTitle)}"</strong> has passed verification and is now published on the Phollo Marketplace accepting copy traders.
         </p>
         <a href="${escapeHtml(`${baseUrl}/my-strategy`)}" style="display: inline-block; background: #00f576; color: #0b0f17; font-weight: 700; font-size: 13px; padding: 11px 20px; border-radius: 10px; text-decoration: none;">
           Manage Your Strategy
@@ -336,8 +336,8 @@ export async function sendStrategyDecisionEmail(params: {
   return sendEmail({
     to: params.to,
     subject: approved
-      ? `[AlphaSync] Strategy Approved & Published: ${params.strategyTitle}`
-      : `[AlphaSync] Strategy Verification Declined: ${params.strategyTitle}`,
+      ? `[Phollo] Strategy Approved & Published: ${params.strategyTitle}`
+      : `[Phollo] Strategy Verification Declined: ${params.strategyTitle}`,
     html,
   });
 }
@@ -347,7 +347,7 @@ export function buildNotificationEmailHtml(params: {
   message: string;
 }): string {
   return wrapEmailLayout({
-    eyebrow: 'AlphaSync Alert',
+    eyebrow: 'Phollo Alert',
     heading: params.title,
     bodyHtml: `<p style="margin: 0;">${escapeHtml(params.message)}</p>`,
   });

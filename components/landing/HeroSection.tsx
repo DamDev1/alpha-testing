@@ -180,7 +180,7 @@ export default function HeroSection() {
             {/* Center Bottom-Flush Phone Frame */}
             <motion.div
               role="group"
-              aria-label="AlphaSync mobile trade copy preview"
+              aria-label="Phollo mobile trade copy preview"
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.25, ease: easeCurve }}

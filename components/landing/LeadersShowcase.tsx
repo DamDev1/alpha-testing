@@ -217,7 +217,7 @@ export default function LeadersShowcase() {
         <p className="mt-3 text-[11px] text-[#78807B]">
           {usingSample
             ? '*Sample preview metrics shown. Live verified leaders update in real time inside Browse Traders.'
-            : '*Live metrics from verified MT5 leader accounts on AlphaSync.'}
+            : '*Live metrics from verified MT5 leader accounts on Phollo.'}
         </p>
       </div>
     </section>

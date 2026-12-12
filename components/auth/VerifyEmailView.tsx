@@ -103,7 +103,7 @@ export default function VerifyEmailView() {
       ? 'Real Trader Account'
       : user?.role === 'COPIER'
       ? 'Copy Trader Account'
-      : 'AlphaSync Account';
+      : 'Phollo Account';
 
   return (
     <div className="flex min-h-screen w-full overflow-x-clip flex-col bg-alpha-border/35 text-alpha-navy antialiased lg:flex-row lg:bg-alpha-white">

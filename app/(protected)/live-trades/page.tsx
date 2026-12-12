@@ -287,7 +287,7 @@ export default function LiveTradesPage() {
                 {positions.length}
               </p>
               <span className="mt-1 block text-[11px] text-[#7A827D]">
-                {manualPositions.length} manual · {alphaSyncPositions.length} AlphaSync
+                {manualPositions.length} manual · {alphaSyncPositions.length} Phollo
               </span>
             </div>
           </div>
@@ -376,7 +376,7 @@ export default function LiveTradesPage() {
                               </div>
                               <p className="mt-0.5 text-xs text-[#6B726D]">
                                 {pos.isAlphaSync
-                                  ? pos.traderName || 'AlphaSync'
+                                  ? pos.traderName || 'Phollo'
                                   : 'Manual trade'}{' '}
                                 · #{pos.ticket}
                               </p>
@@ -445,7 +445,7 @@ export default function LiveTradesPage() {
                                 {pos.isAlphaSync ? (
                                   <span className="inline-flex items-center gap-1.5 font-bold text-[#111614]">
                                     <span className="size-2 rounded-full bg-[#0B5B37]" />
-                                    {pos.traderName || 'AlphaSync'}
+                                    {pos.traderName || 'Phollo'}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1.5 font-medium text-[#6B726D]">

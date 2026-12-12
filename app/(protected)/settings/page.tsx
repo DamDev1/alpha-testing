@@ -211,7 +211,7 @@ export default function SettingsPage() {
                     Profile
                   </h2>
                   <p className="text-xs text-[#6B726D]">
-                    Your personal details on AlphaSync
+                    Your personal details on Phollo
                   </p>
                 </div>
               </div>

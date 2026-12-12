@@ -104,7 +104,7 @@ export default function AdminLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@alphasync.io"
+              placeholder="admin@phollo.io"
               leftIcon={<Mail className="w-4 h-4" />}
             />
 
@@ -132,7 +132,7 @@ export default function AdminLoginPage() {
       </div>
 
       <div className="max-w-6xl w-full mx-auto text-center text-[11px] text-theme-muted">
-        AlphaSync Admin Verification &amp; Risk Control Center
+        Phollo Admin Verification &amp; Risk Control Center
       </div>
     </div>
   );

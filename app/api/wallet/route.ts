@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
         email: user.email,
         title: '💳 Subscription Wallet Funded',
         message: `$${fundAmount.toFixed(2)} added to your Copy Trader Subscription Wallet. Use this balance to subscribe to Verified Traders.`,
-        traderName: 'AlphaSync Wallet',
+        traderName: 'Phollo Wallet',
         type: 'SUB_RENEW',
         profit: fundAmount,
       });

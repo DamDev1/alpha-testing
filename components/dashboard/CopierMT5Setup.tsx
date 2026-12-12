@@ -401,7 +401,7 @@ export default function CopierMT5Setup() {
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>AlphaSync Only ({alphaSyncPositions.length})</span>
+                  <span>Phollo Only ({alphaSyncPositions.length})</span>
                 </button>
                 <button
                   type="button"
@@ -463,7 +463,7 @@ export default function CopierMT5Setup() {
                             {isAlphaSync ? (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1">
                                 <Zap className="w-2.5 h-2.5" />
-                                AlphaSync ({pos.traderName || 'Master'})
+                                Phollo ({pos.traderName || 'Master'})
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1">
@@ -509,7 +509,7 @@ export default function CopierMT5Setup() {
                 <Activity className="w-8 h-8 text-theme-muted mx-auto mb-2" />
                 <p className="text-xs font-bold text-theme-primary">
                   {filterScope === 'alphasync'
-                    ? 'No open AlphaSync copied trades right now'
+                    ? 'No open Phollo copied trades right now'
                     : 'No open trades running on your MT5 account'}
                 </p>
                 <p className="text-[11px] text-theme-muted mt-0.5">
@@ -524,7 +524,7 @@ export default function CopierMT5Setup() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-theme-subtle">
               <div>
                 <h3 className="text-base font-bold text-theme-primary flex items-center gap-2">
-                  <span>AlphaSync Copied Trade History</span>
+                  <span>Phollo Copied Trade History</span>
                   <span className="px-2 py-0.5 rounded-full text-xs font-mono-nums font-bold badge-profit">
                     {history.length}
                   </span>
