@@ -312,7 +312,7 @@ export type LeaderboardPeriod = 'ALL_TIME' | '30D' | '7D';
 
 export type LeaderboardMetric = 'ROI' | 'PROFIT';
 
-export type LeaderboardTab = 'TRADERS' | 'COPIERS';
+export type LeaderboardTab = 'ALL' | 'TRADERS' | 'COPIERS';
 
 export interface TraderLeaderboardEntry {
   strategyId: string;

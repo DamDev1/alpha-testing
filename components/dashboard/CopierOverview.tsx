@@ -849,7 +849,7 @@ export default function CopierOverview({
                       </div>
                       <div>
                         <span className="block font-sans text-[10px] text-[#7A827D]">
-                          Biggest drop
+                          Drawdown
                         </span>
                         <span className="font-extrabold text-[#111614]">
                           {dd.toFixed(1)}%

@@ -7,12 +7,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
   Bot,
+  ChartNoAxesCombined,
+  CircleDollarSign,
   History,
   Home,
   LogOut,
   Settings,
+  ShieldCheck,
   Store,
   Trophy,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -23,7 +27,7 @@ interface CopierTopNavProps {
   onOpenNotifications: () => void;
 }
 
-const desktopLinks = [
+const copierDesktopLinks = [
   { label: 'Home', href: '/dashboard' },
   { label: 'Marketplace', href: '/browse-traders' },
   { label: 'Leaderboard', href: '/leaderboard' },
@@ -32,12 +36,45 @@ const desktopLinks = [
   { label: 'Wallet', href: '/wallet' },
 ];
 
-const mobileTabs = [
+const copierMobileTabs = [
   { label: 'Home', href: '/dashboard', Icon: Home },
   { label: 'Market', href: '/browse-traders', Icon: Store },
   { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
   { label: 'Agents', href: '/my-mt5-accounts', Icon: Bot },
   { label: 'Wallet', href: '/wallet', Icon: Wallet },
+];
+
+const traderDesktopLinks = [
+  { label: 'Home', href: '/dashboard' },
+  { label: 'My strategy', href: '/my-strategy' },
+  { label: 'Subscribers', href: '/my-subscribers' },
+  { label: 'Leaderboard', href: '/leaderboard' },
+  { label: 'Earnings', href: '/earnings' },
+];
+
+const traderMobileTabs = [
+  { label: 'Home', href: '/dashboard', Icon: Home },
+  { label: 'Strategy', href: '/my-strategy', Icon: ChartNoAxesCombined },
+  { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
+  { label: 'Copiers', href: '/my-subscribers', Icon: Users },
+  { label: 'Earnings', href: '/earnings', Icon: CircleDollarSign },
+];
+
+const adminDesktopLinks = [
+  { label: 'Admin', href: '/admin' },
+  { label: 'Traders', href: '/admin/traders' },
+  { label: 'Copiers', href: '/admin/copy-traders' },
+  { label: 'Marketplace', href: '/browse-traders' },
+  { label: 'Leaderboard', href: '/leaderboard' },
+  { label: 'Rules', href: '/admin/rules' },
+];
+
+const adminMobileTabs = [
+  { label: 'Admin', href: '/admin', Icon: ShieldCheck },
+  { label: 'Traders', href: '/admin/traders', Icon: Users },
+  { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
+  { label: 'Market', href: '/browse-traders', Icon: Store },
+  { label: 'Rules', href: '/admin/rules', Icon: Settings },
 ];
 
 export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps) {
@@ -47,6 +84,23 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  const isTrader = user?.role === 'TRADER';
+  const isAdmin = user?.role === 'ADMIN';
+
+  const desktopLinks = isAdmin
+    ? adminDesktopLinks
+    : isTrader
+      ? traderDesktopLinks
+      : copierDesktopLinks;
+
+  const mobileTabs = isAdmin
+    ? adminMobileTabs
+    : isTrader
+      ? traderMobileTabs
+      : copierMobileTabs;
+
+  const walletHref = isTrader ? '/earnings' : '/wallet';
+  const walletLabel = isTrader ? 'Earnings' : 'Wallet';
   const unreadCount = notifications.filter((n) => !n.read).length;
   const userInitial = (user?.name || user?.email || 'M').trim().charAt(0).toUpperCase();
 
@@ -62,8 +116,15 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
   }, [menuOpen]);
 
   const isRouteActive = (href: string) => {
-    if (href === '/dashboard') {
-      return pathname === '/dashboard';
+    if (href === '/dashboard' || href === '/admin') {
+      return pathname === href;
+    }
+    if (href === '/browse-traders') {
+      return (
+        pathname === '/browse-traders' ||
+        pathname === '/marketplace' ||
+        pathname?.startsWith('/dashboard/traders/')
+      );
     }
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
@@ -120,17 +181,19 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
               )}
             </button>
 
-            <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
-              <Link
-                href="/wallet"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBE9A6] px-3.5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#F7DF84] font-mono-nums whitespace-nowrap"
-              >
-                <span className="hidden font-sans font-semibold text-[#5E521C] sm:inline">
-                  Wallet
-                </span>
-                <span>${(walletBalance || 0).toFixed(2)}</span>
-              </Link>
-            </motion.div>
+            {!isAdmin && (
+              <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+                <Link
+                  href={walletHref}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBE9A6] px-3.5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#F7DF84] font-mono-nums whitespace-nowrap"
+                >
+                  <span className="hidden font-sans font-semibold text-[#5E521C] sm:inline">
+                    {walletLabel}
+                  </span>
+                  <span>${(walletBalance || 0).toFixed(2)}</span>
+                </Link>
+              </motion.div>
+            )}
 
             {/* User Avatar Dropdown */}
             <div ref={menuRef} className="relative">
@@ -157,31 +220,50 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
                     className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E6E2D8] bg-white p-1.5 shadow-xl z-50"
                   >
                     <div className="border-b border-[#EFECE4] px-3 py-2.5">
-                      <p className="truncate text-xs font-extrabold text-[#111614]">
-                        {user?.name || 'Copy Trader'}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-xs font-extrabold text-[#111614]">
+                          {user?.name || (isTrader ? 'Real Trader' : isAdmin ? 'Admin' : 'Copy Trader')}
+                        </p>
+                        <span className="shrink-0 rounded-full bg-[#EAF5EE] px-2 py-0.5 text-[10px] font-bold text-[#0B5B37]">
+                          {isAdmin ? 'Admin' : isTrader ? 'Leader' : 'Copier'}
+                        </span>
+                      </div>
                       <p className="truncate text-[11px] text-[#6B726D]">
                         {user?.email || ''}
                       </p>
                     </div>
 
                     <div className="py-1">
-                      <Link
-                        href="/live-trades"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0] md:hidden"
-                      >
-                        <History className="size-4 text-[#0B5B37]" />
-                        <span>Live Trades</span>
-                      </Link>
-                      <Link
-                        href="/trade-history"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
-                      >
-                        <History className="size-4 text-[#0B5B37]" />
-                        <span>Trade History</span>
-                      </Link>
+                      {!isTrader && !isAdmin && (
+                        <>
+                          <Link
+                            href="/live-trades"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0] md:hidden"
+                          >
+                            <History className="size-4 text-[#0B5B37]" />
+                            <span>Live Trades</span>
+                          </Link>
+                          <Link
+                            href="/trade-history"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
+                          >
+                            <History className="size-4 text-[#0B5B37]" />
+                            <span>Trade History</span>
+                          </Link>
+                        </>
+                      )}
+                      {isTrader && (
+                        <Link
+                          href="/browse-traders"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#111614] transition-colors hover:bg-[#FAF7F0]"
+                        >
+                          <Store className="size-4 text-[#0B5B37]" />
+                          <span>Marketplace (View only)</span>
+                        </Link>
+                      )}
                       <Link
                         href="/settings"
                         onClick={() => setMenuOpen(false)}
