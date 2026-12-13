@@ -9,13 +9,17 @@ import {
   ArrowLeft,
   BadgeCheck,
   Bot,
+  CheckCircle2,
   ChevronLeft,
   Eye,
+  Info,
   MessageSquare,
   PenSquare,
+  Square,
   Star,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
@@ -25,7 +29,9 @@ import SubscribeDrawer from '@/components/dashboard/SubscribeDrawer';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
 import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
 import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
-import { Modal, ModalFooter, Spinner } from '@/components/ui';
+import { LeaderReviewModal } from './LeaderReviewModal';
+import { StopCopyingModal } from './StopCopyingModal';
+import { Spinner } from '@/components/ui';
 import { ClosedTrade, CopierReview, TraderStrategy } from '@/types';
 import {
   formatRelativeTime,
@@ -61,7 +67,14 @@ function formatSignedTradeMoney(profit: number): string {
 export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) {
   const router = useRouter();
   const { user } = useAuth();
-  const { strategies, subscriptions } = useTrading();
+  const {
+    strategies,
+    subscriptions,
+    openPositions,
+    cancelSubscription,
+    alert,
+    clearAlert,
+  } = useTrading();
   const isCopier = user?.role === 'COPIER';
 
   const { data: directTrader, isLoading: loadingDirect } = useStrategy(traderId);
@@ -82,6 +95,7 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
   const [timeframe, setTimeframe] = useState<ProfileTimeframe>('1M');
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
+  const [isStopModalOpen, setIsStopModalOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isAgentModalOpen, setIsAgentModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -112,16 +126,31 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
 
   const submitReviewMutation = useSubmitReview(trader?.id || '');
 
-  const isAlreadyCopying = useMemo(
+  const activeSubscriptionsForTrader = useMemo(
     () =>
-      Boolean(
-        trader &&
-          subscriptions.some(
+      trader
+        ? subscriptions.filter(
             (s) => s.strategyId === trader.id && s.status === 'ACTIVE'
           )
-      ),
+        : [],
     [subscriptions, trader]
   );
+  const isAlreadyCopying = activeSubscriptionsForTrader.length > 0;
+  const primaryActiveSub = activeSubscriptionsForTrader[0] || null;
+  const activeExpiryLabel = useMemo(() => {
+    if (!primaryActiveSub) return null;
+    const raw = primaryActiveSub.expiryDate || primaryActiveSub.startDate;
+    if (!raw) return null;
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const expiry = primaryActiveSub.expiryDate
+      ? parsed
+      : new Date(parsed.getTime() + 30 * 24 * 60 * 60 * 1000);
+    return expiry.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  }, [primaryActiveSub]);
 
   const growthSeries = useMemo(
     () => (trader ? getGrowthSeries(trader, timeframe, nowMs) : null),
@@ -152,9 +181,22 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
       ? (reviewsList.reduce((acc, r) => acc + r.rating, 0) / reviewsList.length).toFixed(1)
       : null;
 
-  const handleCopyClick = () => {
-    if (!isCopier || !trader || trader.verifiedStatus !== 'VERIFIED') return;
+  const handlePrimaryCtaClick = () => {
+    if (!isCopier || !trader) return;
+    if (isAlreadyCopying) {
+      setIsStopModalOpen(true);
+      return;
+    }
+    if (trader.verifiedStatus !== 'VERIFIED') return;
     setIsSubscribeOpen(true);
+  };
+
+  const handleConfirmStopCopying = async (
+    subscriptionId: string,
+    closeOpenPositions: boolean
+  ) => {
+    await cancelSubscription(subscriptionId, { closeOpenPositions });
+    refetchAccounts();
   };
 
   const handleAddReview = async (e: React.FormEvent) => {
@@ -282,6 +324,32 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
             </span>
           </div>
 
+          {/* System Alert Banner */}
+          {alert && (
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#E6E2D8] bg-white px-4 py-3 text-xs font-medium text-[#111614] shadow-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {alert.type === 'success' && (
+                  <CheckCircle2 className="size-4 shrink-0 text-[#0B5B37]" />
+                )}
+                {(alert.type === 'error' || alert.type === 'warning') && (
+                  <AlertCircle className="size-4 shrink-0 text-[#C93B2B]" />
+                )}
+                {alert.type === 'info' && (
+                  <Info className="size-4 shrink-0 text-[#0B5B37]" />
+                )}
+                <span className="min-w-0 break-words">{alert.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearAlert}
+                aria-label="Dismiss alert"
+                className="shrink-0 rounded-full p-1 text-[#6B726D] transition-colors hover:bg-[#FAF7F0] hover:text-[#111614] cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          )}
+
           {/* Unlisted / Verification Warning Banner */}
           {trader.verifiedStatus !== 'VERIFIED' && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#F3D56A] bg-[#FEF9E3] px-4 py-3.5 text-xs text-[#111614]">
@@ -348,41 +416,80 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
             </div>
 
             {/* Right CTA Card (Copy Trader vs Real Trader View-Only) */}
-            <div className="col-span-4 flex flex-col justify-center rounded-3xl border-[1.5px] border-[#0B5B37] bg-white p-6 shadow-xs">
+            <div
+              className={`col-span-4 flex flex-col justify-center rounded-3xl border-[1.5px] bg-white p-6 shadow-xs ${
+                isAlreadyCopying ? 'border-[#C93B2B]/40' : 'border-[#0B5B37]'
+              }`}
+            >
               {isCopier ? (
                 <>
+                  {isAlreadyCopying && (
+                    <div className="mb-3 flex items-center justify-center">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1 text-[11px] font-bold text-[#0B5B37]">
+                        <span className="size-1.5 rounded-full bg-[#0B5B37]" />
+                        <span>
+                          Currently copying
+                          {activeExpiryLabel ? ` · Paid until ${activeExpiryLabel}` : ''}
+                        </span>
+                      </span>
+                    </div>
+                  )}
+
                   <motion.button
                     type="button"
-                    whileTap={canSubscribeNow ? { scale: 0.98 } : undefined}
-                    disabled={!canSubscribeNow}
-                    onClick={handleCopyClick}
-                    className="h-12 w-full rounded-full bg-[#0B5B37] px-5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:cursor-not-allowed disabled:bg-[#C6D1CA] cursor-pointer"
+                    whileTap={
+                      isAlreadyCopying || canSubscribeNow
+                        ? { scale: 0.98 }
+                        : undefined
+                    }
+                    disabled={!isAlreadyCopying && !canSubscribeNow}
+                    onClick={handlePrimaryCtaClick}
+                    className={`flex h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold shadow-xs transition-colors disabled:cursor-not-allowed cursor-pointer ${
+                      isAlreadyCopying
+                        ? 'border border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B] hover:bg-[#C93B2B] hover:text-white'
+                        : 'bg-[#0B5B37] text-white hover:bg-[#09472B] disabled:bg-[#C6D1CA]'
+                    }`}
                   >
-                    {isAlreadyCopying
-                      ? `Copying ${trader.traderName}`
-                      : trader.verifiedStatus === 'VERIFIED'
-                        ? `Copy ${trader.traderName}`
-                        : 'Not open for copying'}
+                    {isAlreadyCopying ? (
+                      <>
+                        <Square className="size-3.5 fill-current" />
+                        <span>Stop copying</span>
+                      </>
+                    ) : trader.verifiedStatus === 'VERIFIED' ? (
+                      <span>Copy {trader.traderName}</span>
+                    ) : (
+                      <span>Not open for copying</span>
+                    )}
                   </motion.button>
 
-                  <p className="mt-3 text-center text-xs leading-relaxed text-[#5F6862]">
-                    Fee <strong className="font-mono-nums text-[#111614]">${trader.monthlyPrice}/mo</strong> · Uses 1 agent (${agentPrice}/mo).{' '}
-                    {!accountsLoading && accountsData !== undefined && (
-                      maxAgents > 0 ? (
-                        <span className="font-semibold text-[#0B5B37]">
-                          You have {openSlots} open {openSlots === 1 ? 'slot' : 'slots'}.
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setIsAgentModalOpen(true)}
-                          className="font-bold text-[#0B5B37] underline underline-offset-2 cursor-pointer"
-                        >
-                          Get an agent first.
-                        </button>
-                      )
-                    )}
-                  </p>
+                  {isAlreadyCopying ? (
+                    <p className="mt-3 text-center text-xs leading-relaxed text-[#5F6862]">
+                      Connected on{' '}
+                      <strong className="font-mono-nums text-[#111614]">
+                        MT5 #{primaryActiveSub?.mt5Login}
+                      </strong>
+                      . Stopping frees up your Sync Agent right away.
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-center text-xs leading-relaxed text-[#5F6862]">
+                      Fee <strong className="font-mono-nums text-[#111614]">${trader.monthlyPrice}/mo</strong> · Uses 1 agent (${agentPrice}/mo).{' '}
+                      {!accountsLoading && accountsData !== undefined && (
+                        maxAgents > 0 ? (
+                          <span className="font-semibold text-[#0B5B37]">
+                            You have {openSlots} open {openSlots === 1 ? 'slot' : 'slots'}.
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIsAgentModalOpen(true)}
+                            className="font-bold text-[#0B5B37] underline underline-offset-2 cursor-pointer"
+                          >
+                            Get an agent first.
+                          </button>
+                        )
+                      )}
+                    </p>
+                  )}
                 </>
               ) : (
                 <div className="space-y-2 text-center">
@@ -707,36 +814,60 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
           </section>
 
           {/* ── DESKTOP BOTTOM CTA BANNER (Copy Traders only) ── */}
-          {canSubscribeNow && (
-            <section className="mt-6 hidden items-center justify-between gap-4 rounded-3xl border-[1.5px] border-[#0B5B37]/35 bg-[#EBF5EF] p-6 md:flex">
+          {(canSubscribeNow || (isCopier && isAlreadyCopying)) && (
+            <section
+              className={`mt-6 hidden items-center justify-between gap-4 rounded-3xl border-[1.5px] p-6 md:flex ${
+                isAlreadyCopying
+                  ? 'border-[#E7E1D3] bg-white'
+                  : 'border-[#0B5B37]/35 bg-[#EBF5EF]'
+              }`}
+            >
               <div>
                 <h2 className="text-lg font-extrabold text-[#111614]">
-                  Ready to copy {trader.traderName}?
+                  {isAlreadyCopying
+                    ? `You're copying ${trader.traderName}`
+                    : `Ready to copy ${trader.traderName}?`}
                 </h2>
                 <p className="mt-0.5 text-xs text-[#4F5852]">
-                  Your agent will open and close the same trades on your MT5 automatically.
+                  {isAlreadyCopying
+                    ? `Active on MT5 #${primaryActiveSub?.mt5Login}${
+                        activeExpiryLabel ? ` · Paid through ${activeExpiryLabel}` : ''
+                      }. You can stop copying at any time.`
+                    : 'Your agent will open and close the same trades on your MT5 automatically.'}
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
-                {!accountsLoading && accountsData !== undefined && maxAgents === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAgentModalOpen(true)}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#F7C948] px-5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#EFC03B] cursor-pointer"
-                  >
-                    <Bot className="size-4" />
-                    <span>Get an agent (${agentPrice}/mo)</span>
-                  </button>
-                )}
+                {!isAlreadyCopying &&
+                  !accountsLoading &&
+                  accountsData !== undefined &&
+                  maxAgents === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsAgentModalOpen(true)}
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#F7C948] px-5 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#EFC03B] cursor-pointer"
+                    >
+                      <Bot className="size-4" />
+                      <span>Get an agent (${agentPrice}/mo)</span>
+                    </button>
+                  )}
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.97 }}
-                  onClick={handleCopyClick}
-                  className="h-11 rounded-full bg-[#0B5B37] px-6 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] cursor-pointer"
+                  onClick={handlePrimaryCtaClick}
+                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold shadow-xs transition-colors cursor-pointer ${
+                    isAlreadyCopying
+                      ? 'border border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B] hover:bg-[#C93B2B] hover:text-white'
+                      : 'bg-[#0B5B37] text-white hover:bg-[#09472B]'
+                  }`}
                 >
-                  {isAlreadyCopying
-                    ? `Copying ${trader.traderName}`
-                    : `Copy ${trader.traderName}`}
+                  {isAlreadyCopying ? (
+                    <>
+                      <Square className="size-3.5 fill-current" />
+                      <span>Stop copying</span>
+                    </>
+                  ) : (
+                    <span>Copy {trader.traderName}</span>
+                  )}
                 </motion.button>
               </div>
             </section>
@@ -752,89 +883,51 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
           <div className="fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-30 border-t border-[#EAE4D7] bg-[#FAF7F0] px-4 py-3 md:hidden">
             <motion.button
               type="button"
-              whileTap={canSubscribeNow ? { scale: 0.98 } : undefined}
-              disabled={!canSubscribeNow}
-              onClick={handleCopyClick}
-              className="h-12 w-full rounded-full bg-[#0B5B37] text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09472B] disabled:bg-[#C6D1CA] cursor-pointer"
+              whileTap={
+                isAlreadyCopying || canSubscribeNow
+                  ? { scale: 0.98 }
+                  : undefined
+              }
+              disabled={!isAlreadyCopying && !canSubscribeNow}
+              onClick={handlePrimaryCtaClick}
+              className={`flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-extrabold shadow-sm transition-colors cursor-pointer ${
+                isAlreadyCopying
+                  ? 'bg-[#C93B2B] text-white hover:bg-[#A82D20]'
+                  : 'bg-[#0B5B37] text-white hover:bg-[#09472B] disabled:bg-[#C6D1CA]'
+              }`}
             >
-              {isAlreadyCopying
-                ? `Copying ${trader.traderName}`
-                : trader.verifiedStatus === 'VERIFIED'
-                  ? `Copy ${trader.traderName}`
-                  : 'Not open for copying'}
+              {isAlreadyCopying ? (
+                <>
+                  <Square className="size-3.5 fill-current" />
+                  <span>Stop copying</span>
+                </>
+              ) : trader.verifiedStatus === 'VERIFIED' ? (
+                <span>Copy {trader.traderName}</span>
+              ) : (
+                <span>Not open for copying</span>
+              )}
             </motion.button>
             <p className="mt-1.5 text-center text-[11px] text-[#6B726D]">
-              Uses 1 agent · ${agentPrice} a month · Trading has risk
+              {isAlreadyCopying
+                ? `Copying${activeExpiryLabel ? ` · Paid until ${activeExpiryLabel}` : ''} · Sync Agent stays active`
+                : `Uses 1 agent · $${agentPrice} a month · Trading has risk`}
             </p>
           </div>
         )}
 
         {/* Write a Review Modal (Copy Traders only) */}
         {isCopier && (
-          <Modal
+          <LeaderReviewModal
             isOpen={isReviewModalOpen}
             onClose={() => setIsReviewModalOpen(false)}
-            title={`Review ${trader.traderName}`}
-          >
-            <form onSubmit={handleAddReview} className="space-y-4 text-xs">
-              <div>
-                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6B726D]">
-                  Rating
-                </label>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setReviewRating(star)}
-                      className="p-1 transition-transform hover:scale-110 cursor-pointer"
-                    >
-                      <Star
-                        className={`size-5 ${
-                          star <= reviewRating
-                            ? 'fill-[#F7C948] text-[#F7C948]'
-                            : 'text-[#D6CFC0]'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                  <span className="ml-2 font-mono-nums text-xs font-extrabold text-[#111614]">
-                    {reviewRating} of 5
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6B726D]">
-                  Your feedback
-                </label>
-                <textarea
-                  rows={4}
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Share how this leader performed on your MT5 account..."
-                  required
-                  className="w-full rounded-2xl border border-[#E5DFD1] bg-[#FAF7F0] p-3 text-xs text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none"
-                />
-              </div>
-
-              <ModalFooter>
-                <button
-                  type="button"
-                  onClick={() => setIsReviewModalOpen(false)}
-                  className="rounded-full border border-[#DDD7C8] bg-white px-4 py-2 text-xs font-bold text-[#111614] hover:bg-[#FAF7F0] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-full bg-[#0B5B37] px-5 py-2 text-xs font-bold text-white hover:bg-[#09472B] cursor-pointer"
-                >
-                  Submit review
-                </button>
-              </ModalFooter>
-            </form>
-          </Modal>
+            traderName={trader.traderName}
+            rating={reviewRating}
+            onRatingChange={setReviewRating}
+            comment={reviewComment}
+            onCommentChange={setReviewComment}
+            isSubmitting={submitReviewMutation.isPending}
+            onSubmit={handleAddReview}
+          />
         )}
 
         {/* Subscribe Drawer (Copy Traders only) */}
@@ -847,6 +940,19 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
               refetchAccounts();
               router.push('/wallet');
             }}
+          />
+        )}
+
+        {/* Stop Copying Confirmation Modal (Copy Traders only) */}
+        {isCopier && (
+          <StopCopyingModal
+            isOpen={isStopModalOpen}
+            onClose={() => setIsStopModalOpen(false)}
+            traderName={trader.traderName}
+            monthlyPrice={trader.monthlyPrice}
+            activeSubscriptions={activeSubscriptionsForTrader}
+            openPositions={openPositions}
+            onConfirmStop={handleConfirmStopCopying}
           />
         )}
 
