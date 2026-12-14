@@ -253,17 +253,24 @@ export default function AuthView({ defaultMode = 'signin' }: { defaultMode?: 're
             <p className="mx-auto mt-5 max-w-xs text-center text-[11px] leading-relaxed text-[#78807B] lg:max-w-sm">
               By continuing, you agree to Phollo&apos;s{' '}
               <Link
-                href="/#safety"
+                href="/terms"
                 className="font-medium underline hover:text-[#111614]"
               >
-                Safety &amp; Risk Disclosure
-              </Link>{' '}
-              and{' '}
+                Terms &amp; Conditions
+              </Link>
+              ,{' '}
               <Link
-                href="/#faq"
+                href="/privacy"
                 className="font-medium underline hover:text-[#111614]"
               >
-                FAQ
+                Privacy Policy
+              </Link>
+              , and{' '}
+              <Link
+                href="/risk-warning"
+                className="font-medium underline hover:text-[#111614]"
+              >
+                Risk Warning
               </Link>
               .
             </p>

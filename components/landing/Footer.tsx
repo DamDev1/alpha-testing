@@ -1,11 +1,18 @@
 import React from 'react';
+import Link from 'next/link';
 import LandingBrand from './LandingBrand';
 
 const footerLinks = [
-  { label: 'How it works', href: '#how-it-works' },
-  { label: 'Leaders', href: '#leaders' },
-  { label: 'Safety', href: '#safety' },
-  { label: 'Questions', href: '#faq' },
+  { label: 'How it works', href: '/#how-it-works' },
+  { label: 'Leaders', href: '/#leaders' },
+  { label: 'Safety', href: '/#safety' },
+  { label: 'Questions', href: '/#faq' },
+];
+
+const legalLinks = [
+  { label: 'Terms & Conditions', href: '/terms' },
+  { label: 'Privacy Policy', href: '/privacy' },
+  { label: 'Risk Warning', href: '/risk-warning' },
 ];
 
 export default function Footer() {
@@ -19,22 +26,36 @@ export default function Footer() {
             className="flex flex-wrap items-center gap-x-6 gap-y-2"
           >
             {footerLinks.map(({ href, label }) => (
-              <a
+              <Link
                 key={label}
                 href={href}
                 className="text-xs font-medium text-slate-400 transition-colors hover:text-white"
               >
                 {label}
-              </a>
+              </Link>
             ))}
           </nav>
         </div>
 
-        <div className="pt-5 flex flex-col gap-2 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl leading-relaxed">
+        <div className="flex flex-col gap-3 pt-5 text-[11px] text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-xl leading-relaxed text-slate-500">
             Trading on MetaTrader 5 involves risk of loss. Phollo executes automated replication based on user-configured risk settings and never promises profit.
           </p>
-          <span className="shrink-0">© 2026 Phollo. All rights reserved.</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0">
+            {legalLinks.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className="font-medium text-slate-400 transition-colors hover:text-white"
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-white/5 pt-4 text-[11px] text-slate-500">
+          © 2026 Phollo. All rights reserved.
         </div>
       </div>
     </footer>
