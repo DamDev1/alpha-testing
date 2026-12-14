@@ -780,11 +780,15 @@ def sync_trades_for_strategy(strategy, db, master_audit_cache=None):
             strat_magic = get_strategy_magic(strategy_id)
             strat_tag = str(strategy_id)[-4:]
 
-            # Query open tradelogs for THIS specific strategy and copier
+            # Query open tradelogs for THIS specific strategy, copier user, and subscription/MT5 login
             strategy_open_logs = list(db.tradelogs.find({
                 "strategyId": strategy_id,
                 "copierUserId": copier_user_id,
-                "status": 'OPEN'
+                "status": 'OPEN',
+                "$or": [
+                    {"subscriptionId": sub.get('_id')},
+                    {"subscriptionId": {"$exists": False}},
+                ],
             }))
 
             copier_live_positions_by_ticket = {p.ticket: p for p in copier_positions} if copier_positions else {}

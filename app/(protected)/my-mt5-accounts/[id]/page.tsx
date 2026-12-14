@@ -2,6 +2,7 @@
 
 import React, { useState, use, Suspense } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { MotionConfig, motion } from 'framer-motion';
 import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
 import CopierTopNav from '@/components/copier/CopierTopNav';
@@ -39,11 +40,20 @@ interface PageProps {
 function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id: string }> }) {
   const resolvedParams = use(paramsPromise);
   const accountId = resolvedParams.id;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const subscriptionIdParam = searchParams.get('subscriptionId') || '';
 
-  const { data, isLoading: loading, refetch } = useCopierAccount(accountId);
+  const { data, isLoading: loading, refetch } = useCopierAccount(
+    accountId,
+    subscriptionIdParam || null
+  );
   const account = data?.account;
   const positions = data?.positions || [];
   const history = data?.history || [];
+  const connectedTraders = account?.connectedTraders || [];
+  const activeSubscriptionId =
+    account?.connectedTrader?.subscriptionId || subscriptionIdParam || undefined;
 
   const updateMutation = useUpdateCopierAccount(accountId);
 
@@ -75,7 +85,10 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
     setEditSuccess('');
 
     try {
-      await updateMutation.mutateAsync(payload);
+      await updateMutation.mutateAsync({
+        ...payload,
+        subscriptionId: activeSubscriptionId,
+      });
 
       setEditSuccess('Agent settings saved!');
       setTimeout(() => {
@@ -148,6 +161,36 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
             {account.server}
             {account.accountName ? ` · ${account.accountName}` : ''}
           </p>
+          {connectedTraders.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-[#6B726D]">
+                Active agents on this MT5:
+              </span>
+              {connectedTraders.map((ct) => {
+                const isSelected = ct.subscriptionId === activeSubscriptionId;
+                return (
+                  <button
+                    key={ct.subscriptionId}
+                    type="button"
+                    onClick={() => {
+                      if (ct.subscriptionId) {
+                        router.replace(
+                          `/my-mt5-accounts/${accountId}?subscriptionId=${encodeURIComponent(ct.subscriptionId)}`
+                        );
+                      }
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#0B5B37] text-white shadow-xs'
+                        : 'border border-[#DDD7C8] bg-white text-[#4B554F] hover:border-[#0B5B37]/40 hover:text-[#111614]'
+                    }`}
+                  >
+                    {ct.traderName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

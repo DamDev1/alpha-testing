@@ -60,48 +60,58 @@ async function handleGET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
 
-    // 1. Fetch connected strategy/subscription info
-    let connectedTrader: {
-      subscriptionId: string;
-      strategyId: string;
-      traderName: string;
-      strategyTitle: string;
-      lotSizingMode: string;
-      lotMultiplier: number;
-      lotSize: number;
-      emergencyStopEquity: number;
-      maxOpenTrades: number;
-      expiryDate: Date;
-    } | null = null;
-    const linkedSub = account.connectedSubscriptionId
-      ? await Subscription.findById(account.connectedSubscriptionId)
-          .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
-          .lean()
-      : await Subscription.findOne({
-          copierUserId: decoded.userId,
-          status: 'ACTIVE',
-          mt5Login: account.login,
-          mt5Server: account.server,
-        })
-          .sort({ createdAt: -1 })
-          .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
-          .lean();
+    // 1. Fetch connected strategy/subscription info (supports multiple active agents sharing 1 MT5 account)
+    const requestedSubId = req.nextUrl.searchParams.get('subscriptionId')?.trim() || '';
+    const activeSubsOnAccount = await Subscription.find({
+      copierUserId: decoded.userId,
+      status: 'ACTIVE',
+      mt5Login: account.login,
+      mt5Server: account.server,
+    })
+      .sort({ createdAt: 1 })
+      .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
+      .lean();
 
-    if (linkedSub) {
-      const stratSummary = linkedSub.strategyId as unknown as PopulatedStrategySummary | null;
-      connectedTrader = {
-        subscriptionId: String(linkedSub._id),
-        strategyId: String(stratSummary?._id || linkedSub.strategyId),
-        traderName: stratSummary?.traderName || linkedSub.traderName,
-        strategyTitle: stratSummary?.strategyTitle || linkedSub.strategyTitle,
-        lotSizingMode: linkedSub.lotSizingMode || 'PROPORTIONAL',
-        lotMultiplier: linkedSub.lotMultiplier || 1.0,
-        lotSize: linkedSub.lotSize || 0.05,
-        emergencyStopEquity: linkedSub.emergencyStopEquity ?? 0,
-        maxOpenTrades: linkedSub.maxOpenTrades || 3,
-        expiryDate: linkedSub.expiryDate,
+    const formatConnectedTrader = (sub: (typeof activeSubsOnAccount)[number]) => {
+      const stratSummary = sub.strategyId as unknown as PopulatedStrategySummary | null;
+      return {
+        subscriptionId: String(sub._id),
+        strategyId: String(stratSummary?._id || sub.strategyId),
+        traderName: stratSummary?.traderName || sub.traderName,
+        strategyTitle: stratSummary?.strategyTitle || sub.strategyTitle,
+        lotSizingMode: sub.lotSizingMode || 'PROPORTIONAL',
+        lotMultiplier: sub.lotMultiplier || 1.0,
+        lotSize: sub.lotSize || 0.05,
+        emergencyStopEquity: sub.emergencyStopEquity ?? 0,
+        maxOpenTrades: sub.maxOpenTrades || 3,
+        expiryDate: sub.expiryDate,
       };
+    };
+
+    const connectedTraders = activeSubsOnAccount.map(formatConnectedTrader);
+
+    let linkedSub =
+      (requestedSubId
+        ? activeSubsOnAccount.find((s) => String(s._id) === requestedSubId)
+        : null) ||
+      (account.connectedSubscriptionId
+        ? activeSubsOnAccount.find(
+            (s) => String(s._id) === String(account.connectedSubscriptionId)
+          )
+        : null) ||
+      activeSubsOnAccount[0] ||
+      null;
+
+    if (!linkedSub && account.connectedSubscriptionId) {
+      const fallbackSub = await Subscription.findById(account.connectedSubscriptionId)
+        .populate('strategyId', 'traderName strategyTitle balance gainPercent monthlyPrice')
+        .lean();
+      if (fallbackSub && fallbackSub.status === 'ACTIVE') {
+        linkedSub = fallbackSub;
+      }
     }
+
+    const connectedTrader = linkedSub ? formatConnectedTrader(linkedSub) : null;
 
     // 2. Fetch live metrics from snapshot
     let snapshot: CopierSnapshotDoc | null = null;
@@ -299,6 +309,7 @@ async function handleGET(req: NextRequest, context: RouteContext) {
         leverage: account.leverage || 500,
         status: account.status || 'ONLINE',
         connectedTrader,
+        connectedTraders,
         connectedAt: account.createdAt,
       },
       positions,
@@ -328,6 +339,7 @@ async function handlePUT(req: NextRequest, context: RouteContext) {
 
     const body = await req.json();
     const {
+      subscriptionId,
       mt5Server,
       mt5Login,
       mt5MasterPassword,
@@ -459,18 +471,29 @@ async function handlePUT(req: NextRequest, context: RouteContext) {
     await account.save();
 
     if (hasRiskUpdates) {
-      await Subscription.updateMany(
-        {
-          copierUserId: decoded.userId,
-          status: 'ACTIVE',
-          $or: [
-            ...(account.connectedSubscriptionId ? [{ _id: account.connectedSubscriptionId }] : []),
-            { mt5Login: account.login, mt5Server: account.server },
-            { mt5Login: previousLogin, mt5Server: previousServer },
-          ],
-        },
-        { $set: riskUpdates }
-      );
+      if (subscriptionId && mongoose.Types.ObjectId.isValid(String(subscriptionId))) {
+        await Subscription.updateOne(
+          {
+            _id: subscriptionId,
+            copierUserId: decoded.userId,
+            status: 'ACTIVE',
+          },
+          { $set: riskUpdates }
+        );
+      } else {
+        await Subscription.updateMany(
+          {
+            copierUserId: decoded.userId,
+            status: 'ACTIVE',
+            $or: [
+              ...(account.connectedSubscriptionId ? [{ _id: account.connectedSubscriptionId }] : []),
+              { mt5Login: account.login, mt5Server: account.server },
+              { mt5Login: previousLogin, mt5Server: previousServer },
+            ],
+          },
+          { $set: riskUpdates }
+        );
+      }
     }
 
     const didChangeCredentials = Boolean(mt5Server && mt5Login && mt5MasterPassword);

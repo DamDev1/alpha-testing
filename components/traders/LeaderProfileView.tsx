@@ -88,8 +88,10 @@ export default function LeaderProfileView({ traderId }: LeaderProfileViewProps) 
   } = useCopierAccounts();
 
   const maxAgents = typeof accountsData?.maxAllowed === 'number' ? accountsData.maxAllowed : 0;
-  const usedAgents = accountsData?.accounts?.length ?? 0;
-  const openSlots = Math.max(0, maxAgents - usedAgents);
+  const openSlots =
+    typeof accountsData?.openAgentSlots === 'number'
+      ? accountsData.openAgentSlots
+      : Math.max(0, maxAgents - subscriptions.filter((s) => s.status === 'ACTIVE').length);
   const agentPrice = accountsData?.agentPrice ?? 10;
 
   const [timeframe, setTimeframe] = useState<ProfileTimeframe>('1M');

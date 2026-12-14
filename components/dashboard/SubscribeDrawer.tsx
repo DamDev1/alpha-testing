@@ -61,7 +61,7 @@ export default function SubscribeDrawer({
   );
 
   const { user } = useAuth();
-  const { subscribeToStrategy, walletBalance } = useTrading();
+  const { subscribeToStrategy, walletBalance, subscriptions } = useTrading();
 
   // Wizard Step State: 1 = Wallet Checkout, 2 = MT5 Logins & Risk Controls
   const [step, setStep] = useState<1 | 2>(1);
@@ -110,10 +110,21 @@ export default function SubscribeDrawer({
   );
   const maxAgents =
     typeof accountsData?.maxAllowed === 'number' ? accountsData.maxAllowed : 0;
+  const activeSubsList = useMemo(
+    () => subscriptions.filter((s) => s.status === 'ACTIVE'),
+    [subscriptions]
+  );
+  const activeSubsCount = Math.max(
+    activeSubsList.length,
+    accountsData?.activeSubsCount ?? 0
+  );
+  const openAgentSlots = Math.max(0, maxAgents - activeSubsCount);
   const agentPrice = accountsData?.agentPrice ?? 10;
   const missingActiveAgent =
-    !accountsLoading && accountsData !== undefined && maxAgents === 0;
-  const canAddNewAccount = savedAccounts.length < maxAgents;
+    !accountsLoading &&
+    accountsData !== undefined &&
+    (maxAgents === 0 || openAgentSlots <= 0);
+  const canAddNewAccount = openAgentSlots > 0;
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const [maxCopiersPerTrader, setMaxCopiersPerTrader] = useState<number>(5);
 
@@ -175,6 +186,16 @@ export default function SubscribeDrawer({
   const isFullCapacity = (strategy.subscribersCount || 0) >= maxCopiersPerTrader;
   const hasEnoughWalletBalance = safeBalance >= strategy.monthlyPrice;
   const deficit = Math.max(0, strategy.monthlyPrice - safeBalance);
+  const isSameStrategyOnSelectedMt5 = Boolean(
+    login.trim() &&
+      server.trim() &&
+      activeSubsList.some(
+        (s) =>
+          s.strategyId === strategy.id &&
+          s.mt5Login === login.trim() &&
+          s.mt5Server.toLowerCase() === server.trim().toLowerCase()
+      )
+  );
 
   const handleCloseModal = () => {
     if (linking) return;
@@ -190,9 +211,11 @@ export default function SubscribeDrawer({
       setErrorMsg('Checking your Sync Agent status. Please wait a moment.');
       return;
     }
-    if (maxAgents === 0) {
+    if (maxAgents === 0 || openAgentSlots <= 0) {
       setErrorMsg(
-        `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any leader.`
+        maxAgents === 0
+          ? `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any leader.`
+          : `All ${maxAgents} Sync ${maxAgents === 1 ? 'Agent is' : 'Agents are'} currently copying a leader. Get another Sync Agent ($${agentPrice.toFixed(2)}/month) to copy more leaders.`
       );
       return;
     }
@@ -215,15 +238,17 @@ export default function SubscribeDrawer({
 
   // Step 2: Finalize MT5 Linking & Activate Subscription
   const handleCompleteSubscription = async () => {
-    if (accountsLoading || maxAgents === 0) {
+    if (accountsLoading || maxAgents === 0 || openAgentSlots <= 0) {
       setErrorMsg(
-        `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any leader.`
+        maxAgents === 0
+          ? `You need an active Sync Agent ($${agentPrice.toFixed(2)}/month) before copying any leader.`
+          : `All ${maxAgents} Sync ${maxAgents === 1 ? 'Agent is' : 'Agents are'} currently copying a leader. Get another Sync Agent ($${agentPrice.toFixed(2)}/month) first.`
       );
       return;
     }
-    if ((selectedAccountId === 'new' || selectedAccountId === '') && !canAddNewAccount) {
+    if (isSameStrategyOnSelectedMt5) {
       setErrorMsg(
-        `All ${maxAgents} Sync ${maxAgents === 1 ? 'Agent is' : 'Agents are'} in use. Pick a connected account or get another agent.`
+        `MT5 #${login.trim()} is already copying ${strategy.traderName}. Choose a different MT5 account or add a new one.`
       );
       return;
     }
@@ -428,14 +453,36 @@ export default function SubscribeDrawer({
                               </span>
                               <div>
                                 <p className="font-extrabold text-[#111614]">
-                                  Sync Agent required
+                                  {maxAgents === 0
+                                    ? 'Sync Agent required'
+                                    : 'All Sync Agents are busy'}
                                 </p>
                                 <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#5E521C]">
-                                  You need an active monthly Sync Agent (
-                                  <strong className="font-mono-nums">
-                                    ${agentPrice.toFixed(2)}/30 days
-                                  </strong>
-                                  ) before copying any leader.
+                                  {maxAgents === 0 ? (
+                                    <>
+                                      You need an active monthly Sync Agent (
+                                      <strong className="font-mono-nums">
+                                        ${agentPrice.toFixed(2)}/30 days
+                                      </strong>
+                                      ) before copying any leader.
+                                    </>
+                                  ) : (
+                                    <>
+                                      All{' '}
+                                      <strong className="font-mono-nums">
+                                        {maxAgents}
+                                      </strong>{' '}
+                                      of your Sync{' '}
+                                      {maxAgents === 1 ? 'Agent is' : 'Agents are'}{' '}
+                                      already copying a leader. Get another Sync
+                                      Agent (
+                                      <strong className="font-mono-nums">
+                                        ${agentPrice.toFixed(2)}/30 days
+                                      </strong>
+                                      ) — it can share your existing MT5 account
+                                      or use a new one.
+                                    </>
+                                  )}
                                 </p>
                               </div>
                             </div>
@@ -580,7 +627,7 @@ export default function SubscribeDrawer({
                             type="button"
                             whileTap={
                               !accountsLoading &&
-                              maxAgents > 0 &&
+                              openAgentSlots > 0 &&
                               hasEnoughWalletBalance &&
                               !isFullCapacity
                                 ? { scale: 0.98 }
@@ -589,14 +636,14 @@ export default function SubscribeDrawer({
                             onClick={handleProceedToMT5}
                             disabled={
                               accountsLoading ||
-                              maxAgents === 0 ||
+                              openAgentSlots <= 0 ||
                               !hasEnoughWalletBalance ||
                               isFullCapacity
                             }
                             className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0B5B37] px-6 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:cursor-not-allowed disabled:bg-[#C6D1CA] cursor-pointer"
                           >
                             {!accountsLoading &&
-                            maxAgents > 0 &&
+                            openAgentSlots > 0 &&
                             hasEnoughWalletBalance &&
                             !isFullCapacity ? (
                               <>
@@ -611,9 +658,11 @@ export default function SubscribeDrawer({
                                     ? 'Checking agent...'
                                     : maxAgents === 0
                                       ? 'Sync Agent required'
-                                      : isFullCapacity
-                                        ? 'Leader at capacity'
-                                        : 'Insufficient balance'}
+                                      : openAgentSlots <= 0
+                                        ? 'All Sync Agents busy'
+                                        : isFullCapacity
+                                          ? 'Leader at capacity'
+                                          : 'Insufficient balance'}
                                 </span>
                               </>
                             )}
@@ -649,11 +698,17 @@ export default function SubscribeDrawer({
                         {savedAccounts.length > 0 && (
                           <div className="space-y-2 rounded-2xl border border-[#E7E1D3] bg-white p-4">
                             <label className="block text-[11px] font-bold text-[#5F6862]">
-                              Choose MT5 account ({savedAccounts.length}/{maxAgents} agents)
+                              Choose MT5 account ({openAgentSlots} open{' '}
+                              {openAgentSlots === 1 ? 'agent slot' : 'agent slots'} — you can share 1 MT5 across multiple leaders)
                             </label>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               {savedAccounts.map((acc) => {
                                 const selected = selectedAccountId === acc.id;
+                                const activeOnThisMt5 = activeSubsList.filter(
+                                  (s) =>
+                                    s.mt5Login === acc.login &&
+                                    s.mt5Server.toLowerCase() === acc.server.toLowerCase()
+                                ).length;
                                 return (
                                   <button
                                     key={acc.id}
@@ -679,6 +734,9 @@ export default function SubscribeDrawer({
                                     </div>
                                     <span className="mt-0.5 block truncate font-mono-nums text-[10.5px] text-[#6B726D]">
                                       {acc.server}
+                                      {activeOnThisMt5 > 0
+                                        ? ` · Copying ${activeOnThisMt5} ${activeOnThisMt5 === 1 ? 'leader' : 'leaders'}`
+                                        : ''}
                                     </span>
                                   </button>
                                 );
@@ -703,7 +761,8 @@ export default function SubscribeDrawer({
                                     + New MT5 account
                                   </span>
                                   <span className="mt-0.5 block text-[10.5px] text-[#6B726D]">
-                                    Agent {savedAccounts.length + 1} of {maxAgents}
+                                    Uses 1 of {openAgentSlots} open{' '}
+                                    {openAgentSlots === 1 ? 'slot' : 'slots'}
                                   </span>
                                 </button>
                               )}
@@ -975,8 +1034,8 @@ export default function SubscribeDrawer({
                             disabled={
                               linking ||
                               accountsLoading ||
-                              maxAgents === 0 ||
-                              ((selectedAccountId === 'new' || selectedAccountId === '') && !canAddNewAccount) ||
+                              openAgentSlots <= 0 ||
+                              isSameStrategyOnSelectedMt5 ||
                               !hasEnoughWalletBalance ||
                               !server.trim() ||
                               !login.trim() ||

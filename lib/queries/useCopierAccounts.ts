@@ -34,6 +34,7 @@ export interface CopierAccountItem {
   alphaSyncPositionsCount?: number;
   totalCopiedProfit?: number;
   connectedTrader?: ConnectedCopierTraderInfo | null;
+  connectedTraders?: ConnectedCopierTraderInfo[];
   connectedTraderName?: string | null;
   connectedStrategyTitle?: string | null;
   status?: string;
@@ -60,6 +61,16 @@ export function useCopierAccounts() {
       return {
         accounts: (data.accounts || []) as CopierAccountItem[],
         maxAllowed: (typeof data.maxAllowed === 'number' ? data.maxAllowed : 0) as number,
+        activeSubsCount: (typeof data.activeSubsCount === 'number' ? data.activeSubsCount : 0) as number,
+        openAgentSlots: (
+          typeof data.openAgentSlots === 'number'
+            ? data.openAgentSlots
+            : Math.max(
+                0,
+                (typeof data.maxAllowed === 'number' ? data.maxAllowed : 0) -
+                  (typeof data.activeSubsCount === 'number' ? data.activeSubsCount : 0)
+              )
+        ) as number,
         agentPrice: (typeof data.agentPrice === 'number' ? data.agentPrice : 10) as number,
         agents: (data.agents || []) as SyncAgentItem[],
       };
@@ -69,12 +80,23 @@ export function useCopierAccounts() {
 }
 
 // ── GET SINGLE COPIER ACCOUNT DETAIL ──
-export function useCopierAccount(accountId: string | undefined | null) {
+export function useCopierAccount(
+  accountId: string | undefined | null,
+  subscriptionId?: string | null
+) {
   return useQuery({
-    queryKey: queryKeys.accounts.detail(accountId || ''),
+    queryKey: [
+      ...queryKeys.accounts.detail(accountId || ''),
+      subscriptionId || 'default',
+    ],
     queryFn: async () => {
       if (!accountId) return null;
-      const res = await fetch(`/api/copier/accounts/${encodeURIComponent(accountId)}`);
+      const qs = subscriptionId
+        ? `?subscriptionId=${encodeURIComponent(subscriptionId)}`
+        : '';
+      const res = await fetch(
+        `/api/copier/accounts/${encodeURIComponent(accountId)}${qs}`
+      );
       if (!res.ok) {
         throw new Error('Failed to fetch copier account detail');
       }
@@ -165,6 +187,7 @@ export function useUpdateCopierAccount(accountId: string) {
 
   return useMutation({
     mutationFn: async (payload: {
+      subscriptionId?: string;
       accountName?: string;
       mt5Server?: string;
       mt5Login?: string;
@@ -188,8 +211,7 @@ export function useUpdateCopierAccount(accountId: string) {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.detail(accountId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.list() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all });
     },
   });

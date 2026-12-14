@@ -178,15 +178,32 @@ async function handlePOST(req: NextRequest) {
     }
 
     // Enforce Sync Agent ownership unconditionally before dialing broker or charging wallet (0 free Sync Agents)
+    // Option 1 model: 1 active Sync Agent = 1 active Leader copying slot (can share 1 MT5 account or use separate MT5 accounts)
     const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
-    const [existingAccount, maxAllowed, currentCount] = await Promise.all([
+    const now = new Date();
+    const cleanLogin = String(mt5Login).trim();
+    const cleanServer = mt5Server.trim();
+
+    const [existingAccount, maxAllowed, activeSubsCount, duplicateSameMt5] = await Promise.all([
       CopierAccount.findOne({
         userId: user.userId,
-        login: String(mt5Login).trim(),
-        server: mt5Server.trim(),
+        login: cleanLogin,
+        server: cleanServer,
       }),
       getActiveSyncAgentCount(user.userId),
-      CopierAccount.countDocuments({ userId: user.userId }),
+      Subscription.countDocuments({
+        copierUserId: user.userId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: now },
+      }),
+      Subscription.findOne({
+        copierUserId: user.userId,
+        strategyId: strategy._id,
+        mt5Login: cleanLogin,
+        mt5Server: cleanServer,
+        status: 'ACTIVE',
+        expiryDate: { $gt: now },
+      }).lean(),
     ]);
 
     if (maxAllowed === 0) {
@@ -201,10 +218,19 @@ async function handlePOST(req: NextRequest) {
       );
     }
 
-    if (!existingAccount && currentCount >= maxAllowed) {
+    if (duplicateSameMt5) {
       return NextResponse.json(
         {
-          error: `All ${maxAllowed} Sync Agent${maxAllowed === 1 ? ' is' : 's are'} in use. Buy another Sync Agent ($${agentPrice.toFixed(2)}/month) or select one of your connected accounts.`,
+          error: `MT5 #${cleanLogin} is already copying ${strategy.traderName}. Choose a different leader or a different MT5 account.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (activeSubsCount >= maxAllowed) {
+      return NextResponse.json(
+        {
+          error: `All ${maxAllowed} Sync Agent${maxAllowed === 1 ? ' is' : 's are'} currently copying a leader. Buy another Sync Agent ($${agentPrice.toFixed(2)}/month) or stop an existing leader first.`,
           upgradeRequired: true,
           agentRequired: true,
           agentPrice,

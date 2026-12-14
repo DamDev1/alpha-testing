@@ -276,17 +276,44 @@ async function handlePATCH(req: NextRequest, context: RouteContext) {
     });
     await Strategy.findByIdAndUpdate(sub.strategyId, { subscribersCount: activeCount });
 
-    await CopierAccount.updateMany(
-      { connectedSubscriptionId: sub._id },
-      {
-        $unset: {
-          connectedStrategyId: '',
-          connectedStrategyTitle: '',
-          connectedTraderName: '',
-          connectedSubscriptionId: '',
-        },
-      }
-    );
+    // Re-point CopierAccount to another active subscription on the same MT5 if one exists;
+    // only clear connectedStrategy* when no active subscriptions remain on that MT5 account.
+    const remainingSub = await Subscription.findOne({
+      copierUserId: sub.copierUserId,
+      mt5Login: sub.mt5Login,
+      mt5Server: sub.mt5Server,
+      status: 'ACTIVE',
+      expiryDate: { $gt: new Date() },
+      _id: { $ne: sub._id },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (remainingSub) {
+      await CopierAccount.updateMany(
+        { connectedSubscriptionId: sub._id },
+        {
+          $set: {
+            connectedStrategyId: remainingSub.strategyId,
+            connectedStrategyTitle: remainingSub.strategyTitle,
+            connectedTraderName: remainingSub.traderName,
+            connectedSubscriptionId: remainingSub._id,
+          },
+        }
+      );
+    } else {
+      await CopierAccount.updateMany(
+        { connectedSubscriptionId: sub._id },
+        {
+          $unset: {
+            connectedStrategyId: '',
+            connectedStrategyTitle: '',
+            connectedTraderName: '',
+            connectedSubscriptionId: '',
+          },
+        }
+      );
+    }
 
     // 2. Instant signal cutoff: push the reduced subscription list to the copier EA
     await syncFleetCopierConfig({

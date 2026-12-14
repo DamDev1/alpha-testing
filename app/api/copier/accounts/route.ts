@@ -39,11 +39,17 @@ async function handleGET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const [agentSummary, settings] = await Promise.all([
+    const [agentSummary, settings, activeSubsCount] = await Promise.all([
       getUserSyncAgentsSummary(decoded.userId),
       getPlatformSettings(),
+      Subscription.countDocuments({
+        copierUserId: decoded.userId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: new Date() },
+      }),
     ]);
     const maxAllowed = agentSummary.activeCount;
+    const openAgentSlots = Math.max(0, maxAllowed - activeSubsCount);
     const agentPrice = settings.syncAgentMonthlyPrice ?? 10;
 
     // 1. Fetch user's copier accounts
@@ -258,6 +264,8 @@ async function handleGET(req: NextRequest) {
       accounts: enriched,
       count: enriched.length,
       maxAllowed,
+      activeSubsCount,
+      openAgentSlots,
       canAddMore: enriched.length < maxAllowed,
       agentPrice,
       agents: agentSummary.agents,
@@ -320,6 +328,21 @@ async function handlePOST(req: NextRequest) {
     if (!mt5Server || !mt5Login || !mt5MasterPassword) {
       return NextResponse.json(
         { error: 'Please provide MT5 Broker Server, Account Login ID, and Master Password.' },
+        { status: 400 }
+      );
+    }
+
+    const existingSameMt5 = await CopierAccount.findOne({
+      userId: decoded.userId,
+      login: String(mt5Login).trim(),
+      server: mt5Server.trim(),
+    }).lean();
+
+    if (existingSameMt5) {
+      return NextResponse.json(
+        {
+          error: `MT5 #${String(mt5Login).trim()} on ${mt5Server.trim()} is already connected. You can reuse it across multiple Sync Agents when subscribing to additional leaders.`,
+        },
         { status: 400 }
       );
     }

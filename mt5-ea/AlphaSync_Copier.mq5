@@ -758,6 +758,20 @@ int CountOpenAlphaSyncPositions()
 }
 
 //+------------------------------------------------------------------+
+int CountOpenPositionsForStrategy(const string strategyId)
+{
+   int count = 0;
+   int n = ArraySize(g_ticketMap);
+   for(int i = 0; i < n; i++)
+   {
+      if(g_ticketMap[i].strategyId != strategyId) continue;
+      if(g_ticketMap[i].copierTicket > 0 && PositionSelectByTicket(g_ticketMap[i].copierTicket))
+         count++;
+   }
+   return count;
+}
+
+//+------------------------------------------------------------------+
 void HydrateExistingPositions()
 {
    ArrayResize(g_ticketMap, 0);
@@ -923,9 +937,9 @@ void ProcessSignalObject(const string sigJson)
          return;
       }
 
-      if(sub.maxOpenTrades > 0 && CountOpenAlphaSyncPositions() >= sub.maxOpenTrades)
+      if(sub.maxOpenTrades > 0 && CountOpenPositionsForStrategy(strategyId) >= sub.maxOpenTrades)
       {
-         PrintFormat("[AlphaSync Copier] Max open trades (%d) reached; skipping OPEN.", sub.maxOpenTrades);
+         PrintFormat("[AlphaSync Copier] Max open trades (%d) reached for strategy %s; skipping OPEN.", sub.maxOpenTrades, strategyId);
          return;
       }
 

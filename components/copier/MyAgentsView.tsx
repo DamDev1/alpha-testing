@@ -170,20 +170,26 @@ export default function MyAgentsView() {
     const builtActive: Omit<AgentSlot, 'slotNumber'>[] = [];
 
     // 1. Active subscriptions paired with matching CopierAccount
+    // Multiple active agents can share the same MT5 account (Option 1)
     for (const sub of activeSubs) {
       usedSubIds.add(sub.id);
-      const matchedAcc = accounts.find(
-        (a) =>
-          !usedAccIds.has(a.id) &&
-          (a.login === sub.mt5Login ||
-            a.connectedTraderName === sub.traderName)
-      );
+      const matchedAcc =
+        accounts.find(
+          (a) =>
+            a.login === sub.mt5Login &&
+            a.server.toLowerCase() === sub.mt5Server.toLowerCase()
+        ) ||
+        accounts.find((a) => a.login === sub.mt5Login) ||
+        accounts.find(
+          (a) => !usedAccIds.has(a.id) && a.connectedTraderName === sub.traderName
+        );
       if (matchedAcc) usedAccIds.add(matchedAcc.id);
 
       const relPositions = openPositions.filter(
         (p) =>
-          (matchedAcc && p.copierLogin === matchedAcc.login) ||
           p.subscriptionId === sub.id ||
+          (p.strategyId === sub.strategyId &&
+            (!p.copierLogin || p.copierLogin === sub.mt5Login)) ||
           p.traderName === sub.traderName
       );
       const floatingSum = relPositions.reduce((sum, p) => sum + (p.floatingProfit || 0), 0);
@@ -223,7 +229,7 @@ export default function MyAgentsView() {
         account: matchedAcc,
         todayProfit: todayClosed + floatingSum,
         sinceStartProfit: sinceStart,
-        openTradesCount: matchedAcc?.openPositionsCount ?? relPositions.length,
+        openTradesCount: relPositions.length,
         lastTradeSummary,
         lastTradeTime,
       });
@@ -243,7 +249,8 @@ export default function MyAgentsView() {
       });
     }
 
-    // 3. Remaining paid active agent licenses that don't have an account/sub yet
+    // 3. Remaining paid active agent licenses that don't have a leader yet
+    // (Can reuse an existing MT5 account or connect a new MT5 account)
     const paidRemaining = Math.max(0, maxAllowed - builtActive.length);
     for (let i = 0; i < paidRemaining; i++) {
       builtActive.push({
@@ -282,7 +289,7 @@ export default function MyAgentsView() {
     return result;
   }, [activeSubs, accounts, openPositions, tradeHistory, maxAllowed, activeAgents, nowMs]);
 
-  const usedCount = Math.max(activeSubs.length, accounts.length);
+  const usedCount = activeSubs.length;
   const totalCapDisplay = Math.max(3, maxAllowed);
   const canAddAccount = accounts.length < maxAllowed;
 
@@ -575,7 +582,7 @@ export default function MyAgentsView() {
 
                         {slot.account ? (
                           <Link
-                            href={`/my-mt5-accounts/${slot.account.id}`}
+                            href={`/my-mt5-accounts/${slot.account.id}?subscriptionId=${encodeURIComponent(sub.id)}`}
                             className="inline-flex h-11 items-center justify-center rounded-full border border-[#DDD7C8] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37]"
                           >
                             Settings
