@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
@@ -135,6 +135,12 @@ export default function MarketplaceView() {
   const [selectedStrategyForSubscribe, setSelectedStrategyForSubscribe] =
     useState<TraderStrategy | null>(null);
   const [isSubscribeDrawerOpen, setIsSubscribeDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (user?.role === 'ADMIN') {
+      router.replace('/admin/marketplace');
+    }
+  }, [user?.role, router]);
 
   const activeCopiedIds = useMemo(() => {
     const set = new Set<string>();

@@ -1,33 +1,32 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useTrading } from '@/context/TradingContext';
-import { Badge, Button, Card } from '@/components/ui';
+import { motion } from 'framer-motion';
 import {
-  User,
+  AlertCircle,
+  ArrowRight,
+  Building,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useTrading } from '@/context/TradingContext';
+import {
   PayoutRequestItem,
   PlatformSettingsConfig,
   Subscription,
   TraderStrategy,
+  User,
 } from '@/types';
-import {
-  ShieldCheck,
-  X,
-  ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  Users,
-  Settings,
-  Building,
-  ArrowRight,
-} from 'lucide-react';
 
 export default function AdminPortalView() {
-  const {
-    strategies,
-    subscriptions: contextSubscriptions,
-  } = useTrading();
+  const { strategies, subscriptions: contextSubscriptions } = useTrading();
 
   const [users, setUsers] = useState<User[]>([]);
   const [payoutRequests, setPayoutRequests] = useState<PayoutRequestItem[]>([]);
@@ -40,9 +39,14 @@ export default function AdminPortalView() {
     minProbationTrades: 3,
     minProbationGainPercent: 10,
     autoApproveAfterHours: 24,
+    syncAgentMonthlyPrice: 10,
   });
+  const [refreshing, setRefreshing] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fetchAdminOverview = useCallback(async () => {
     try {
@@ -50,9 +54,12 @@ export default function AdminPortalView() {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.users)) setUsers(data.users);
-        if (Array.isArray(data.payoutRequests)) setPayoutRequests(data.payoutRequests);
-        if (Array.isArray(data.subscriptions)) setAllSubscriptions(data.subscriptions);
-        if (Array.isArray(data.strategies)) setAdminStrategies(data.strategies);
+        if (Array.isArray(data.payoutRequests))
+          setPayoutRequests(data.payoutRequests);
+        if (Array.isArray(data.subscriptions))
+          setAllSubscriptions(data.subscriptions);
+        if (Array.isArray(data.strategies))
+          setAdminStrategies(data.strategies);
         if (data.settings) setSettings(data.settings);
       }
     } catch {
@@ -66,15 +73,33 @@ export default function AdminPortalView() {
     });
   }, [fetchAdminOverview]);
 
-  const subsList = allSubscriptions.length > 0 ? allSubscriptions : contextSubscriptions;
-  const strategyList = adminStrategies.length > 0 ? adminStrategies : strategies;
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await fetchAdminOverview();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
-  const pendingTraders = strategyList.filter((s) => s.verifiedStatus === 'PENDING_REVIEW');
-  const verifiedTraders = strategyList.filter((s) => s.verifiedStatus === 'VERIFIED');
+  const subsList =
+    allSubscriptions.length > 0 ? allSubscriptions : contextSubscriptions;
+  const strategyList =
+    adminStrategies.length > 0 ? adminStrategies : strategies;
+
+  const pendingTraders = strategyList.filter(
+    (s) => s.verifiedStatus === 'PENDING_REVIEW'
+  );
+  const verifiedTraders = strategyList.filter(
+    (s) => s.verifiedStatus === 'VERIFIED'
+  );
   const copyTraders = users.filter((u) => u.role === 'COPIER');
   const pendingPayouts = payoutRequests.filter((p) => p.status === 'PENDING');
   const activeSubs = subsList.filter((s) => s.status === 'ACTIVE');
-  const platformRevenue = activeSubs.reduce((sum, s) => sum + (s.platformFee || 0), 0);
+  const platformRevenue = activeSubs.reduce(
+    (sum, s) => sum + (s.platformFee || 0),
+    0
+  );
 
   const handlePayoutDecision = async (
     payoutId: string,
@@ -105,258 +130,336 @@ export default function AdminPortalView() {
   };
 
   return (
-    <div className="space-y-6 pb-8 lg:pb-12 max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="border-b border-alpha-border pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
             Admin Overview
           </h1>
-          <p className="text-xs text-alpha-navy/70 mt-1">
-            Platform metrics and Real Trader bank payout approval queue.
+          <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
+            Platform metrics, Leader verification queues, and payout approvals.
           </p>
         </div>
 
-        <Link
-          href="/browse-traders"
-          className="px-3.5 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 shrink-0"
-        >
-          <span>View Marketplace</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            disabled={refreshing}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37] disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw
+              className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            />
+            <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+
+          <Link
+            href="/admin/marketplace"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B5B37] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#09472B]"
+          >
+            <span>Admin Marketplace</span>
+            <ExternalLink className="size-3.5" />
+          </Link>
+        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Link href="/admin/traders" className="block">
-          <Card hoverable padding="md">
-            <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
-              Pending Traders
-            </span>
-            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
-              {pendingTraders.length}
-            </span>
-            <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
-              Review queue <ArrowRight className="w-3 h-3" />
-            </span>
-          </Card>
-        </Link>
-
-        <Link href="/admin/traders" className="block">
-          <Card hoverable padding="md">
-            <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
-              Approved Traders
-            </span>
-            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
-              {verifiedTraders.length}
-            </span>
-            <span className="text-[10px] text-alpha-navy/60 mt-0.5 block">
-              Live on marketplace
-            </span>
-          </Card>
-        </Link>
-
-        <Link href="/admin/copy-traders" className="block">
-          <Card hoverable padding="md">
-            <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
-              Copy Traders
-            </span>
-            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
-              {copyTraders.length}
-            </span>
-            <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
-              View portfolios <ArrowRight className="w-3 h-3" />
-            </span>
-          </Card>
-        </Link>
-
-        <Card padding="md">
-          <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
-            Pending Payouts
-          </span>
-          <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-black mt-1 block">
-            {pendingPayouts.length}
-          </span>
-          <span className="text-[10px] text-alpha-navy/60 mt-0.5 block">
-            Bank transfer queue
-          </span>
-        </Card>
-
-        <Link href="/admin/rules" className="block col-span-2 md:col-span-1">
-          <Card hoverable padding="md">
-            <span className="text-[10px] text-alpha-navy/70 font-semibold uppercase block">
+      {/* Forest-Green Revenue Hero Banner */}
+      <section className="relative overflow-hidden rounded-[28px] bg-[#0B5B37] p-6 text-white shadow-xs sm:p-7">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-white/8"
+        />
+        <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-[#F7C948]">
               Platform Cut ({settings.platformFeePercent}%)
             </span>
-            <span className="text-xl sm:text-2xl font-bold font-mono-nums text-alpha-navy mt-1 block">
+            <p className="mt-3 font-display font-mono-nums text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
               +${platformRevenue.toFixed(2)}
-            </span>
-            <span className="text-[10px] text-alpha-navy font-semibold mt-0.5 flex items-center gap-1">
-              Edit rules <ArrowRight className="w-3 h-3" />
-            </span>
-          </Card>
+            </p>
+            <p className="mt-1.5 text-xs text-white/80">
+              Active subscription fee cut across{' '}
+              <strong className="font-mono-nums text-white">
+                {activeSubs.length}
+              </strong>{' '}
+              active copying {activeSubs.length === 1 ? 'cycle' : 'cycles'} ·
+              Sync Agent fee{' '}
+              <strong className="font-mono-nums text-white">
+                ${(settings.syncAgentMonthlyPrice ?? 10).toFixed(2)}/mo
+              </strong>
+            </p>
+          </div>
+
+          <Link
+            href="/admin/rules"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#F7C948] px-5 text-xs font-extrabold text-[#111614] shadow-xs transition-colors hover:bg-[#EFC03B] sm:self-end"
+          >
+            <Settings className="size-3.5" />
+            <span>Edit platform rules</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* 4 KPI Stat Cards */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <Link
+          href="/admin/traders"
+          className="group rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <span className="text-[11px] font-semibold text-[#6B726D]">
+            Pending Leaders
+          </span>
+          <span className="mt-1.5 block font-display font-mono-nums text-3xl font-extrabold text-[#111614]">
+            {pendingTraders.length}
+          </span>
+          <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#0B5B37] group-hover:translate-x-0.5 transition-transform">
+            <span>Review queue</span>
+            <ArrowRight className="size-3" />
+          </span>
         </Link>
+
+        <Link
+          href="/admin/traders"
+          className="group rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <span className="text-[11px] font-semibold text-[#6B726D]">
+            Approved Leaders
+          </span>
+          <span className="mt-1.5 block font-display font-mono-nums text-3xl font-extrabold text-[#0B5B37]">
+            {verifiedTraders.length}
+          </span>
+          <span className="mt-2 block text-[11px] text-[#6B726D]">
+            Live on marketplace
+          </span>
+        </Link>
+
+        <Link
+          href="/admin/copy-traders"
+          className="group rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <span className="text-[11px] font-semibold text-[#6B726D]">
+            Copy Traders
+          </span>
+          <span className="mt-1.5 block font-display font-mono-nums text-3xl font-extrabold text-[#111614]">
+            {copyTraders.length}
+          </span>
+          <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#0B5B37] group-hover:translate-x-0.5 transition-transform">
+            <span>View portfolios</span>
+            <ArrowRight className="size-3" />
+          </span>
+        </Link>
+
+        <div className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs">
+          <span className="text-[11px] font-semibold text-[#6B726D]">
+            Pending Payouts
+          </span>
+          <span
+            className={`mt-1.5 block font-display font-mono-nums text-3xl font-extrabold ${
+              pendingPayouts.length > 0 ? 'text-[#9A6B16]' : 'text-[#111614]'
+            }`}
+          >
+            {pendingPayouts.length}
+          </span>
+          <span className="mt-2 block text-[11px] text-[#6B726D]">
+            Bank transfer queue
+          </span>
+        </div>
       </div>
 
-      {/* Quick Navigation Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Link href="/admin/traders">
-          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-alpha-black">Real Traders</h2>
-                <p className="text-xs text-alpha-navy/70">
-                  {pendingTraders.length} pending approval &bull; {verifiedTraders.length} approved
-                </p>
-              </div>
+      {/* Quick Directory Cards */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <Link
+          href="/admin/traders"
+          className="group flex items-center justify-between gap-3 rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#E5F4EC] text-[#0B5B37]">
+              <ShieldCheck className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                Leaders
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-[#6B726D]">
+                {pendingTraders.length} pending · {verifiedTraders.length}{' '}
+                approved
+              </p>
             </div>
-            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
-          </Card>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-[#0B5B37] transition-transform group-hover:translate-x-0.5" />
         </Link>
 
-        <Link href="/admin/copy-traders">
-          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-alpha-black">Copy Traders</h2>
-                <p className="text-xs text-alpha-navy/70">
-                  Inspect portfolios, PnL, trade history &amp; connected traders
-                </p>
-              </div>
+        <Link
+          href="/admin/copy-traders"
+          className="group flex items-center justify-between gap-3 rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-[#92610B]">
+              <Users className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                Copy Traders
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-[#6B726D]">
+                Portfolios, PnL, history &amp; linked leaders
+              </p>
             </div>
-            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
-          </Card>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-[#0B5B37] transition-transform group-hover:translate-x-0.5" />
         </Link>
 
-        <Link href="/admin/rules">
-          <Card hoverable padding="md" className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-alpha-navy text-alpha-orange flex items-center justify-center shrink-0">
-                <Settings className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-alpha-black">Platform Rules</h2>
-                <p className="text-xs text-alpha-navy/70">
-                  {settings.platformFeePercent}% fee &bull; Max {settings.maxCopiersPerTrader} copiers &bull; {settings.maxAllowedDrawdownPercent}% max DD
-                </p>
-              </div>
+        <Link
+          href="/admin/rules"
+          className="group flex items-center justify-between gap-3 rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#FAF7F0] text-[#111614] border border-[#E7E1D3]">
+              <Settings className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                Platform Rules
+              </h2>
+              <p className="mt-0.5 truncate font-mono-nums text-xs text-[#6B726D]">
+                {settings.platformFeePercent}% cut · Max{' '}
+                {settings.maxCopiersPerTrader} copiers ·{' '}
+                {settings.maxAllowedDrawdownPercent}% DD
+              </p>
             </div>
-            <ArrowRight className="w-4 h-4 shrink-0 text-alpha-navy" />
-          </Card>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-[#0B5B37] transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
 
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`p-3.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 ${
+          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
             feedback.type === 'success'
-              ? 'bg-alpha-navy/5 border-alpha-navy/30 text-alpha-navy'
-              : 'bg-alpha-orange/15 border-alpha-orange text-alpha-black'
+              ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+              : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
           }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <CheckCircle2 className="size-4 shrink-0" />
             ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
+              <AlertCircle className="size-4 shrink-0" />
             )}
             <span>{feedback.text}</span>
           </div>
           <button
+            type="button"
             onClick={() => setFeedback(null)}
-            className="text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
+            aria-label="Dismiss"
+            className="rounded-full p-1 hover:bg-black/5 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="size-3.5" />
           </button>
         </div>
       )}
 
-      {/* Real Trader Payout Withdrawal Queue */}
-      <Card className="space-y-4">
-        <div className="flex items-center justify-between border-b border-alpha-border pb-3">
+      {/* Leader Payout Withdrawal Queue */}
+      <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1ECE1] pb-4">
           <div className="min-w-0">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-              <Building className="w-4 h-4 shrink-0 text-alpha-navy" />
-              <span>Real Trader Payout Withdrawal Queue ({payoutRequests.length})</span>
+            <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111614]">
+              <Building className="size-4 shrink-0 text-[#0B5B37]" />
+              <span>
+                Leader Payout Withdrawal Queue ({payoutRequests.length})
+              </span>
             </h2>
-            <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-              Approve bank withdrawals from Real Trader earnings or return funds to their balance.
+            <p className="mt-0.5 text-xs text-[#6B726D]">
+              Approve bank transfers from Leader earnings or reject and return
+              funds to their available balance.
             </p>
           </div>
+          {pendingPayouts.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold text-[#92610B]">
+              <Clock className="size-3" />
+              <span>{pendingPayouts.length} pending</span>
+            </span>
+          )}
         </div>
 
         {payoutRequests.length === 0 ? (
-          <div className="text-center py-8 text-xs text-alpha-navy/70">
-            No withdrawal requests submitted by Real Traders yet.
+          <div className="py-10 text-center text-xs text-[#6B726D]">
+            No withdrawal requests submitted by Leaders yet.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="mt-4 space-y-3">
             {payoutRequests.map((req) => (
               <div
                 key={req.id}
-                className="p-4 rounded-xl border border-alpha-border bg-alpha-border/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                className="flex flex-col justify-between gap-3.5 rounded-2xl border border-[#E7E1D3] bg-[#FAF7F0] p-4 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm font-mono-nums text-alpha-black">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display font-mono-nums text-base font-extrabold text-[#111614]">
                       ${req.amount.toFixed(2)}
                     </span>
-                    <span className="font-semibold text-alpha-navy">
-                      {req.traderName} ({req.traderEmail})
+                    <span className="text-xs font-bold text-[#0B5B37]">
+                      {req.traderName}
                     </span>
-                    <Badge
-                      variant={
+                    <span className="text-xs text-[#6B726D]">
+                      ({req.traderEmail})
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                         req.status === 'PAID'
-                          ? 'profit'
+                          ? 'bg-[#E5F4EC] text-[#0B5B37]'
                           : req.status === 'REJECTED'
-                          ? 'loss'
-                          : 'warning'
-                      }
-                      size="xs"
+                            ? 'bg-[#FDF1F1] text-[#C93B2B]'
+                            : 'bg-[#FEF3C7] text-[#92610B]'
+                      }`}
                     >
                       {req.status}
-                    </Badge>
+                    </span>
                   </div>
-                  <p className="text-[11px] text-alpha-navy/70 font-mono-nums mt-1 break-words">
-                    Bank: <strong className="text-alpha-black">{req.bankName}</strong> &bull; Account:{' '}
-                    <strong className="text-alpha-black">{req.accountNumber}</strong> &bull; Requested:{' '}
+                  <p className="mt-1.5 break-words font-mono-nums text-[11.5px] text-[#5F6862]">
+                    Bank: <strong className="text-[#111614]">{req.bankName}</strong>{' '}
+                    · Account:{' '}
+                    <strong className="text-[#111614]">{req.accountNumber}</strong>{' '}
+                    · Requested:{' '}
                     {new Date(req.createdAt).toLocaleDateString()}
                   </p>
                 </div>
 
                 {req.status === 'PENDING' && (
-                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      isLoading={actionBusyId === req.id}
-                      onClick={() => handlePayoutDecision(req.id, 'REJECT_PAYOUT')}
-                      className="flex-1 sm:flex-initial"
+                  <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+                    <button
+                      type="button"
+                      disabled={actionBusyId === req.id}
+                      onClick={() =>
+                        void handlePayoutDecision(req.id, 'REJECT_PAYOUT')
+                      }
+                      className="h-9 flex-1 rounded-full border border-[#F5C6C2] bg-white px-4 text-xs font-bold text-[#C93B2B] transition-colors hover:bg-[#FDF1F1] disabled:opacity-50 sm:flex-initial cursor-pointer"
                     >
                       Reject &amp; Return
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="xs"
-                      isLoading={actionBusyId === req.id}
-                      onClick={() => handlePayoutDecision(req.id, 'APPROVE_PAYOUT')}
-                      className="flex-1 sm:flex-initial"
+                    </button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      disabled={actionBusyId === req.id}
+                      onClick={() =>
+                        void handlePayoutDecision(req.id, 'APPROVE_PAYOUT')
+                      }
+                      className="h-9 flex-1 rounded-full bg-[#0B5B37] px-4 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-50 sm:flex-initial cursor-pointer"
                     >
-                      Approve &amp; Mark Paid
-                    </Button>
+                      {actionBusyId === req.id
+                        ? 'Processing...'
+                        : 'Approve & Mark Paid'}
+                    </motion.button>
                   </div>
                 )}
               </div>
             ))}
           </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

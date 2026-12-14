@@ -1,32 +1,37 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import DashboardSidebar from '@/components/dashboard/Sidebar';
-import { Badge, Card, Spinner } from '@/components/ui';
-import { User, Subscription } from '@/types';
 import {
-  Users,
-  Search,
-  Ban,
-  Eye,
-  CheckCircle2,
   AlertCircle,
+  Ban,
+  CheckCircle2,
+  ChevronRight,
+  Eye,
+  Search,
+  Users,
   X,
 } from 'lucide-react';
+import AdminShell from '@/components/admin/AdminShell';
+import { Spinner } from '@/components/ui';
+import { Subscription, User } from '@/types';
+
+type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
 
 export default function AdminCopyTradersPage() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
 
   const [users, setUsers] = useState<User[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fetchCopyTraders = useCallback(async () => {
     setLoadingData(true);
@@ -35,7 +40,8 @@ export default function AdminCopyTradersPage() {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.users)) setUsers(data.users);
-        if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
+        if (Array.isArray(data.subscriptions))
+          setSubscriptions(data.subscriptions);
       }
     } catch {
       // ignore
@@ -45,35 +51,20 @@ export default function AdminCopyTradersPage() {
   }, []);
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        router.replace('/admin/login');
-      } else if (user.role !== 'ADMIN') {
-        router.replace('/dashboard');
-      } else {
-        queueMicrotask(() => {
-          void fetchCopyTraders();
-        });
-      }
-    }
-  }, [user, isLoading, router, fetchCopyTraders]);
-
-  if (isLoading || !user || user.role !== 'ADMIN') {
-    return (
-      <div className="min-h-screen surface-base flex flex-col items-center justify-center gap-3 text-xs text-theme-muted">
-        <Spinner size="lg" />
-        <span>Verifying Admin authorization...</span>
-      </div>
-    );
-  }
+    queueMicrotask(() => {
+      void fetchCopyTraders();
+    });
+  }, [fetchCopyTraders]);
 
   const copyTraders = users.filter((u) => u.role === 'COPIER');
 
   const filteredCopiers = copyTraders.filter((u) => {
-    const q = searchQuery.toLowerCase();
+    if (statusFilter === 'ACTIVE' && u.isSuspended) return false;
+    if (statusFilter === 'SUSPENDED' && !u.isSuspended) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
     return (
-      u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q)
+      u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
     );
   });
 
@@ -98,7 +89,8 @@ export default function AdminCopyTradersPage() {
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to update user status',
+        text:
+          err instanceof Error ? err.message : 'Failed to update user status',
       });
     } finally {
       setActionBusyId(null);
@@ -106,184 +98,233 @@ export default function AdminCopyTradersPage() {
   };
 
   return (
-    <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
-      <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
-        <DashboardSidebar currentTab="subscribers" setCurrentTab={() => {}} />
-      </Suspense>
-
-      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
-              Admin
-            </Link>
-            <span className="text-alpha-navy/50 shrink-0">/</span>
-            <span className="font-bold text-alpha-black truncate">Copy Traders</span>
-          </div>
-
-          <Badge variant="neutral" size="xs" icon={<Users className="w-3.5 h-3.5 shrink-0" />} className="shrink-0">
-            {copyTraders.length} Registered Copy Traders
-          </Badge>
-        </header>
-
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
-          {/* Page Header */}
-          <div className="border-b border-alpha-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
-                Copy Traders Directory
-              </h1>
-              <p className="text-xs text-alpha-navy/70 mt-1">
-                Click any Copy Trader to inspect their full portfolio, profit/loss, trade history, and connected Real Traders.
-              </p>
-            </div>
-
-            <div className="relative w-full sm:w-72 shrink-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-alpha-navy/60" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search copy trader by name or email..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
-              />
-            </div>
-          </div>
-
-          {feedback && (
-            <div
-              className={`p-3.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 ${
-                feedback.type === 'success'
-                  ? 'bg-alpha-navy/5 border-alpha-navy/30 text-alpha-navy'
-                  : 'bg-alpha-orange/15 border-alpha-orange text-alpha-black'
-              }`}
+    <AdminShell>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#6B726D]"
             >
-              <div className="flex items-center gap-2">
-                {feedback.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                )}
-                <span>{feedback.text}</span>
-              </div>
+              <Link href="/admin" className="hover:text-[#0B5B37]">
+                Admin
+              </Link>
+              <ChevronRight className="size-3.5" />
+              <span className="font-bold text-[#111614]">Copy Traders</span>
+            </nav>
+
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
+              Copy Traders Directory
+            </h1>
+            <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
+              Click any Copy Trader to inspect their full portfolio, PnL, trade
+              history, and connected Leaders.
+            </p>
+          </div>
+
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3.5 py-1.5 font-mono-nums text-xs font-bold text-[#0B5B37]">
+            <Users className="size-3.5" />
+            <span>{copyTraders.length} registered</span>
+          </span>
+        </div>
+
+        {/* Search + Filter Controls */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#6B726D]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search copy trader by name or email..."
+              className="h-11 w-full rounded-full border border-[#E5DFD1] bg-white pl-11 pr-9 text-sm text-[#111614] placeholder:text-[#8A928C] shadow-xs focus:border-[#0B5B37] focus:outline-none sm:text-xs"
+            />
+            {searchQuery && (
               <button
-                onClick={() => setFeedback(null)}
-                className="text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6B726D] hover:text-[#111614] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="size-4" />
               </button>
+            )}
+          </div>
+
+          <div className="inline-flex w-fit rounded-full bg-[#EDE7D7] p-1">
+            {(['ALL', 'ACTIVE', 'SUSPENDED'] as const).map((tab) => {
+              const active = statusFilter === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setStatusFilter(tab)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#0B5B37] text-white shadow-xs'
+                      : 'text-[#4B554F] hover:text-[#111614]'
+                  }`}
+                >
+                  {tab === 'ALL'
+                    ? 'All'
+                    : tab === 'ACTIVE'
+                      ? 'Active'
+                      : 'Suspended'}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Feedback Banner */}
+        {feedback && (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+              feedback.type === 'success'
+                ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+                : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="size-4 shrink-0" />
+              ) : (
+                <AlertCircle className="size-4 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              aria-label="Dismiss"
+              className="rounded-full p-1 hover:bg-black/5 cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Directory Table */}
+        <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+          {loadingData ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-14 text-xs text-[#6B726D]">
+              <Spinner size="md" />
+              <span>Loading Copy Traders...</span>
+            </div>
+          ) : filteredCopiers.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[#6B726D]">
+              No Copy Traders found matching your filters.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left font-mono-nums text-xs">
+                <thead>
+                  <tr className="border-b border-[#F1ECE1] font-sans text-[11px] font-bold text-[#6B726D]">
+                    <th className="pb-3 pr-3">Copy Trader</th>
+                    <th className="px-2.5 pb-3">Connected Leaders</th>
+                    <th className="px-2.5 pb-3">Wallet balance</th>
+                    <th className="px-2.5 pb-3">Status</th>
+                    <th className="pb-3 pl-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1ECE1]">
+                  {filteredCopiers.map((copier) => {
+                    const userSubs = subscriptions.filter(
+                      (s) =>
+                        s.copierUserId === copier.id && s.status === 'ACTIVE'
+                    );
+                    return (
+                      <tr
+                        key={copier.id}
+                        onClick={() =>
+                          router.push(`/admin/copy-traders/${copier.id}`)
+                        }
+                        className="cursor-pointer transition-colors hover:bg-[#FAF7F0]"
+                      >
+                        <td className="whitespace-nowrap py-3.5 pr-3 font-sans">
+                          <span className="block font-extrabold text-[#111614]">
+                            {copier.name}
+                          </span>
+                          <span className="text-[11px] text-[#6B726D]">
+                            {copier.email}
+                          </span>
+                        </td>
+
+                        <td className="px-2.5 py-3.5 font-sans">
+                          {userSubs.length === 0 ? (
+                            <span className="whitespace-nowrap text-[#8A928C]">
+                              No active leader
+                            </span>
+                          ) : (
+                            <div className="flex min-w-[140px] flex-wrap gap-1.5">
+                              {userSubs.map((sub) => (
+                                <span
+                                  key={sub.id}
+                                  className="rounded-full bg-[#E5F4EC] px-2.5 py-0.5 text-[11px] font-bold text-[#0B5B37]"
+                                >
+                                  {sub.traderName}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-extrabold text-[#0B5B37]">
+                          ${(copier.walletBalance || 0).toFixed(2)}
+                        </td>
+
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-sans">
+                          {copier.isSuspended ? (
+                            <span className="rounded-full bg-[#FDF1F1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C93B2B]">
+                              Suspended
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-[#E5F4EC] px-2.5 py-0.5 text-[10.5px] font-bold text-[#0B5B37]">
+                              Active
+                            </span>
+                          )}
+                        </td>
+
+                        <td
+                          className="whitespace-nowrap py-3.5 pl-2.5 text-right font-sans"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-2">
+                            <Link
+                              href={`/admin/copy-traders/${copier.id}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0B5B37] px-3.5 text-[11px] font-bold text-white transition-colors hover:bg-[#09472B]"
+                            >
+                              <Eye className="size-3" />
+                              <span>Portfolio</span>
+                            </Link>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleSuspendUser(copier)}
+                              disabled={actionBusyId === copier.id}
+                              className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                                copier.isSuspended
+                                  ? 'border-[#0B5B37] bg-[#E5F4EC] text-[#0B5B37] hover:bg-[#D4ECDF]'
+                                  : 'border-[#F5C6C2] bg-white text-[#C93B2B] hover:bg-[#FDF1F1]'
+                              }`}
+                            >
+                              <Ban className="size-3" />
+                              <span>
+                                {copier.isSuspended ? 'Unsuspend' : 'Suspend'}
+                              </span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
-
-          <Card className="p-5">
-            {loadingData ? (
-              <div className="text-center py-12 text-xs text-alpha-navy/70">
-                Loading Copy Traders...
-              </div>
-            ) : filteredCopiers.length === 0 ? (
-              <div className="text-center py-12 text-xs text-alpha-navy/70">
-                No Copy Traders found.
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                <table className="w-full min-w-[680px] text-left text-xs font-mono-nums">
-                  <thead>
-                    <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                      <th className="pb-2.5 pr-3 whitespace-nowrap">Copy Trader</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected Traders</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Wallet Balance</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Status</th>
-                      <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-alpha-border">
-                    {filteredCopiers.map((copier) => {
-                      const userSubs = subscriptions.filter(
-                        (s) => s.copierUserId === copier.id && s.status === 'ACTIVE'
-                      );
-                      return (
-                        <tr
-                          key={copier.id}
-                          onClick={() => router.push(`/admin/copy-traders/${copier.id}`)}
-                          className="hover:bg-alpha-border/25 transition-colors cursor-pointer"
-                        >
-                          <td className="py-3.5 pr-3 font-sans whitespace-nowrap">
-                            <span className="font-semibold text-alpha-black block">
-                              {copier.name}
-                            </span>
-                            <span className="text-[11px] text-alpha-navy/70">{copier.email}</span>
-                          </td>
-
-                          <td className="py-3.5 px-2.5 font-sans">
-                            {userSubs.length === 0 ? (
-                              <span className="text-alpha-navy/60 whitespace-nowrap">No active trader</span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1 min-w-[140px]">
-                                {userSubs.map((sub) => (
-                                  <span
-                                    key={sub.id}
-                                    className="px-2 py-0.5 rounded bg-alpha-navy/10 text-alpha-navy text-[11px] font-semibold"
-                                  >
-                                    {sub.traderName}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </td>
-
-                          <td className="py-3.5 px-2.5 font-bold text-alpha-navy whitespace-nowrap">
-                            ${(copier.walletBalance || 0).toFixed(2)}
-                          </td>
-
-                          <td className="py-3.5 px-2.5 font-sans whitespace-nowrap">
-                            {copier.isSuspended ? (
-                              <Badge variant="loss" size="xs">
-                                SUSPENDED
-                              </Badge>
-                            ) : (
-                              <Badge variant="profit" size="xs">
-                                ACTIVE
-                              </Badge>
-                            )}
-                          </td>
-
-                          <td
-                            className="py-3.5 pl-2.5 text-right font-sans whitespace-nowrap"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="inline-flex items-center gap-2">
-                              <Link
-                                href={`/admin/copy-traders/${copier.id}`}
-                                className="px-2.5 py-1 rounded-lg bg-alpha-navy text-alpha-white text-[11px] font-semibold flex items-center gap-1 hover:bg-alpha-navy/90 transition-colors"
-                              >
-                                <Eye className="w-3 h-3" />
-                                <span>Portfolio</span>
-                              </Link>
-
-                              <button
-                                onClick={() => handleToggleSuspendUser(copier)}
-                                disabled={actionBusyId === copier.id}
-                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-                                  copier.isSuspended
-                                    ? 'bg-alpha-navy text-alpha-white border-alpha-navy'
-                                    : 'bg-alpha-orange/20 border-alpha-orange text-alpha-black hover:bg-alpha-orange/30'
-                                }`}
-                              >
-                                <Ban className="w-3 h-3" />
-                                <span>{copier.isSuspended ? 'Unsuspend' : 'Suspend'}</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </div>
-      </main>
-    </div>
+        </section>
+      </div>
+    </AdminShell>
   );
 }

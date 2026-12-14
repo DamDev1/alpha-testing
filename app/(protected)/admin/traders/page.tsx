@@ -1,30 +1,27 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import { useTrading } from '@/context/TradingContext';
-import DashboardSidebar from '@/components/dashboard/Sidebar';
-import { Badge, Button, Card, Spinner } from '@/components/ui';
+import { motion } from 'framer-motion';
 import {
-  ShieldCheck,
-  Check,
-  X,
-  Trash2,
-  AlertTriangle,
-  ExternalLink,
-  Server,
-  Clock,
-  CheckCircle2,
   AlertCircle,
-  RotateCcw,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  ExternalLink,
   RefreshCw,
+  RotateCcw,
+  Server,
+  ShieldCheck,
+  Trash2,
+  X,
 } from 'lucide-react';
+import { useTrading } from '@/context/TradingContext';
+import AdminShell from '@/components/admin/AdminShell';
 
 export default function AdminTradersPage() {
-  const router = useRouter();
-  const { user, isLoading } = useAuth();
   const {
     strategies,
     approveStrategy,
@@ -33,7 +30,9 @@ export default function AdminTradersPage() {
     refreshData,
   } = useTrading();
 
-  const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
+  const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>(
+    {}
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -46,401 +45,475 @@ export default function AdminTradersPage() {
   };
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        router.replace('/admin/login');
-      } else if (user.role !== 'ADMIN') {
-        router.replace('/dashboard');
-      } else {
-        refreshData();
-      }
-    }
-  }, [user, isLoading, router, refreshData]);
+    void refreshData();
+  }, [refreshData]);
 
-  if (isLoading || !user || user.role !== 'ADMIN') {
-    return (
-      <div className="min-h-screen surface-base flex flex-col items-center justify-center gap-3 text-xs text-theme-muted">
-        <Spinner size="lg" />
-        <span>Verifying Admin authorization...</span>
-      </div>
-    );
-  }
-
-  const pending = strategies.filter((s) => s.verifiedStatus === 'PENDING_REVIEW');
+  const pending = strategies.filter(
+    (s) => s.verifiedStatus === 'PENDING_REVIEW'
+  );
   const verified = strategies.filter((s) => s.verifiedStatus === 'VERIFIED');
   const pausedOrRejected = strategies.filter(
     (s) => s.verifiedStatus === 'PAUSED' || s.verifiedStatus === 'REJECTED'
   );
 
   return (
-    <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
-      <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
-        <DashboardSidebar currentTab="setup" setCurrentTab={() => {}} />
-      </Suspense>
-
-      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
-              Admin
-            </Link>
-            <span className="text-alpha-navy/50 shrink-0">/</span>
-            <span className="font-bold text-alpha-black truncate">Real Traders</span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="p-1.5 rounded-lg border border-alpha-border text-alpha-navy/70 hover:text-alpha-black hover:bg-alpha-border/30 transition-colors disabled:opacity-50 cursor-pointer"
-              title="Refresh Queue"
+    <AdminShell>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#6B726D]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
-            <Badge variant="warning" size="xs" icon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}>
-              {pending.length} Pending &bull; {verified.length} Approved
-            </Badge>
-          </div>
-        </header>
+              <Link href="/admin" className="hover:text-[#0B5B37]">
+                Admin
+              </Link>
+              <ChevronRight className="size-3.5" />
+              <span className="font-bold text-[#111614]">Leaders</span>
+            </nav>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
-          {/* Page Header */}
-          <div className="border-b border-alpha-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
+              Leaders (Pending &amp; Approved)
+            </h1>
+            <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
+              Review live MT5 accounts in ownership or live verification and
+              manage approved Leaders on Marketplace.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1.5 font-mono-nums text-xs font-bold text-[#92610B]">
+              <Clock className="size-3.5" />
+              <span>{pending.length} pending</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1.5 font-mono-nums text-xs font-bold text-[#0B5B37]">
+              <ShieldCheck className="size-3.5" />
+              <span>{verified.length} approved</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={isRefreshing}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37] disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw
+                className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
+              <span>{isRefreshing ? 'Syncing...' : 'Refresh queue'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* ── 1. PENDING LEADERS ── */}
+        <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1ECE1] pb-4">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
-                Real Traders (Pending &amp; Approved)
-              </h1>
-              <p className="text-xs text-alpha-navy/70 mt-1">
-                Review MT5 accounts in ownership verification or live verification, and manage approved traders on Marketplace.
+              <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111614]">
+                <Clock className="size-4 text-[#9A6B16]" />
+                <span>Pending Approval ({pending.length})</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-[#6B726D]">
+                Unlisted from Marketplace until approved (or auto-published
+                after passing live verification).
               </p>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />}
-            >
-              {isRefreshing ? 'Syncing...' : 'Refresh Queue'}
-            </Button>
           </div>
 
-          {/* ── 1. PENDING TRADERS WAITING TO BE APPROVED ── */}
-          <Card className="p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-alpha-orange" />
-                  <span>Pending Traders Waiting for Approval ({pending.length})</span>
-                </h2>
-                <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                  Unlisted from Marketplace until approved (or auto-published 24h after passing live verification).
-                </p>
-              </div>
+          {pending.length === 0 ? (
+            <div className="py-12 text-center">
+              <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#E5F4EC] text-[#0B5B37]">
+                <CheckCircle2 className="size-6" />
+              </span>
+              <p className="mt-3 font-display text-sm font-extrabold text-[#111614]">
+                No pending Leaders right now
+              </p>
+              <p className="mt-1 text-xs text-[#6B726D]">
+                New live MT5 accounts awaiting ownership or verification review
+                appear here.
+              </p>
             </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {pending.map((strat) => {
+                const scorecard = strat.auditScorecard;
+                const isLive =
+                  scorecard?.isLiveAccount ??
+                  (!strat.mt5Server.toLowerCase().includes('demo') &&
+                    !strat.mt5Server.toLowerCase().includes('contest'));
+                const tradesLive =
+                  strat.probationTradesCount ?? strat.totalTrades ?? 0;
+                const ddLive =
+                  strat.drawdownPercent ?? scorecard?.maxDrawdownPercent ?? 0;
+                const gainLive =
+                  strat.probationGainPercent ?? strat.gainPercent ?? 0;
+                const winRate =
+                  strat.winRatePercent ?? scorecard?.winRatePercent ?? 0;
+                const flags = scorecard?.flags || [];
+                const probStage =
+                  strat.probationStatus === 'PASSED_WAITING_ADMIN'
+                    ? 'Ready for approval'
+                    : strat.probationStatus === 'MONITORING'
+                      ? 'Live verification'
+                      : 'Ownership pending';
 
-            {pending.length === 0 ? (
-              <div className="text-center py-10 text-xs text-alpha-navy/70 space-y-1">
-                <CheckCircle2 className="w-7 h-7 text-alpha-navy mx-auto mb-2 opacity-60" />
-                <p className="font-semibold text-alpha-black">No pending traders waiting for approval</p>
-                <p>When a Real Trader connects a live MT5 account, their ownership &amp; live verification status appears here.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {pending.map((strat) => {
-                  const scorecard = strat.auditScorecard;
-                  const isLive =
-                    scorecard?.isLiveAccount ??
-                    (!strat.mt5Server.toLowerCase().includes('demo') &&
-                      !strat.mt5Server.toLowerCase().includes('contest'));
-                  const tradesLive = strat.probationTradesCount ?? strat.totalTrades ?? 0;
-                  const ddLive = strat.drawdownPercent ?? scorecard?.maxDrawdownPercent ?? 0;
-                  const gainLive = strat.probationGainPercent ?? strat.gainPercent ?? 0;
-                  const winRate = strat.winRatePercent ?? scorecard?.winRatePercent ?? 0;
-                  const flags = scorecard?.flags || [];
-                  const probStage =
-                    strat.probationStatus === 'PASSED_WAITING_ADMIN'
-                      ? 'READY FOR APPROVAL (AUTO-PUBLISH PENDING)'
-                      : strat.probationStatus === 'MONITORING'
-                      ? 'LIVE VERIFICATION TRACKING'
-                      : 'OWNERSHIP PENDING';
-
-                  return (
-                    <div
-                      key={strat.id}
-                      className="p-4 sm:p-5 rounded-xl border border-alpha-border bg-alpha-border/15 space-y-4 text-xs"
-                    >
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-base text-alpha-black">
-                              {strat.traderName} &mdash; {strat.strategyTitle}
-                            </h3>
-                            <Badge variant={strat.probationStatus === 'PASSED_WAITING_ADMIN' ? 'profit' : 'warning'} size="xs">
-                              {probStage}
-                            </Badge>
-                          </div>
-                          <p className="text-alpha-navy/70 mt-1 font-mono-nums flex items-center gap-2 flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Server className="w-3.5 h-3.5 text-alpha-navy" />
-                              {strat.mt5Server} (#{strat.mt5Login})
-                            </span>
-                            <span>&bull;</span>
-                            <span>Fee: ${strat.monthlyPrice}/mo</span>
-                            <span>&bull;</span>
-                            <span>Bank: {strat.payoutBank} ({strat.payoutAccount})</span>
-                            {strat.autoApproveAt && (
-                              <>
-                                <span>&bull;</span>
-                                <span>Auto-publishes: {new Date(strat.autoApproveAt).toLocaleString()}</span>
-                              </>
-                            )}
-                          </p>
+                return (
+                  <div
+                    key={strat.id}
+                    className="space-y-4 rounded-2xl border border-[#E7E1D3] bg-[#FAF7F0] p-4 sm:p-5"
+                  >
+                    <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-base font-extrabold text-[#111614]">
+                            {strat.traderName} — {strat.strategyTitle}
+                          </h3>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                              strat.probationStatus === 'PASSED_WAITING_ADMIN'
+                                ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                : 'bg-[#FEF3C7] text-[#92610B]'
+                            }`}
+                          >
+                            {probStage}
+                          </span>
                         </div>
+                        <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-nums text-xs text-[#5F6862]">
+                          <span className="inline-flex items-center gap-1">
+                            <Server className="size-3.5 text-[#0B5B37]" />
+                            {strat.mt5Server} (#{strat.mt5Login})
+                          </span>
+                          <span>·</span>
+                          <span>Fee: ${strat.monthlyPrice}/mo</span>
+                          <span>·</span>
+                          <span>
+                            Bank: {strat.payoutBank} ({strat.payoutAccount})
+                          </span>
+                          {strat.autoApproveAt && (
+                            <>
+                              <span>·</span>
+                              <span>
+                                Auto-publishes:{' '}
+                                {new Date(strat.autoApproveAt).toLocaleString()}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      </div>
 
-                        <Link
-                          href={`/admin/traders/${strat.id}`}
-                          className="px-3 py-1.5 rounded-lg border border-alpha-border bg-alpha-white text-xs font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 shrink-0"
+                      <Link
+                        href={`/admin/traders/${strat.id}`}
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37]"
+                      >
+                        <span>Inspect profile</span>
+                        <ExternalLink className="size-3.5" />
+                      </Link>
+                    </div>
+
+                    {/* 6 Verification Metrics */}
+                    <div className="grid grid-cols-2 gap-2.5 font-mono-nums sm:grid-cols-3 lg:grid-cols-6">
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Connected with
+                        </span>
+                        <span className="mt-0.5 block text-sm font-extrabold text-[#111614]">
+                          $
+                          {(
+                            strat.probationBaselineBalance ??
+                            strat.initialBalance ??
+                            strat.balance ??
+                            0
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Current balance
+                        </span>
+                        <span className="mt-0.5 block text-sm font-extrabold text-[#0B5B37]">
+                          ${(strat.equity ?? strat.balance ?? 0).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Ownership &amp; server
+                        </span>
+                        <span
+                          className={`mt-0.5 block font-sans text-xs font-extrabold ${
+                            !isLive
+                              ? 'text-[#C93B2B]'
+                              : strat.ownershipVerified
+                                ? 'text-[#0B5B37]'
+                                : 'text-[#9A6B16]'
+                          }`}
                         >
-                          <span>Inspect Full Profile</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
+                          {isLive
+                            ? strat.ownershipVerified
+                              ? 'Verified live'
+                              : 'Awaiting proof'
+                            : 'Fail (Demo)'}
+                        </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono-nums">
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Connected With
-                          </span>
-                          <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            ${(strat.probationBaselineBalance ?? strat.initialBalance ?? strat.balance ?? 0).toLocaleString()}
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Current Balance
-                          </span>
-                          <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
-                            ${(strat.equity ?? strat.balance ?? 0).toLocaleString()}
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Ownership &amp; Server
-                          </span>
-                          <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {isLive ? (strat.ownershipVerified ? 'OWNERSHIP OK' : 'AWAITING OWNERSHIP') : 'FAIL (DEMO)'}
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Verified Trades
-                          </span>
-                          <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {tradesLive} Trades
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Max Drawdown
-                          </span>
-                          <span className="text-sm font-bold text-alpha-black mt-0.5 block">
-                            {ddLive.toFixed(1)}%
-                          </span>
-                        </div>
-
-                        <div className="bg-alpha-white p-3 rounded-lg border border-alpha-border">
-                          <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                            Win Rate &amp; Gain
-                          </span>
-                          <span className="text-sm font-bold text-alpha-navy mt-0.5 block">
-                            {winRate.toFixed(0)}% ({gainLive >= 0 ? `+${gainLive.toFixed(1)}` : gainLive.toFixed(1)}%)
-                          </span>
-                        </div>
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Verified trades
+                        </span>
+                        <span className="mt-0.5 block text-sm font-extrabold text-[#111614]">
+                          {tradesLive}
+                        </span>
                       </div>
 
-                      {flags.length > 0 && (
-                        <div className="p-3 rounded-lg bg-alpha-orange/15 border border-alpha-orange text-alpha-black space-y-1">
-                          <span className="text-[10px] uppercase font-bold flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            Audit Warnings:
-                          </span>
-                          <ul className="list-disc list-inside text-[11px] space-y-0.5">
-                            {flags.map((f, idx) => (
-                              <li key={idx}>{f}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Drawdown
+                        </span>
+                        <span className="mt-0.5 block text-sm font-extrabold text-[#111614]">
+                          {ddLive.toFixed(1)}%
+                        </span>
+                      </div>
 
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-alpha-border">
-                        <input
-                          type="text"
-                          value={rejectReasonMap[strat.id] || ''}
-                          onChange={(e) =>
-                            setRejectReasonMap((prev) => ({ ...prev, [strat.id]: e.target.value }))
-                          }
-                          placeholder="Optional rejection reason..."
-                          className="flex-1 px-3 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
-                        />
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => rejectStrategy(strat.id, rejectReasonMap[strat.id])}
-                            leftIcon={<X className="w-3.5 h-3.5" />}
-                          >
-                            Decline
-                          </Button>
-
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => approveStrategy(strat.id)}
-                            leftIcon={<Check className="w-3.5 h-3.5" />}
-                          >
-                            Approve &amp; Publish
-                          </Button>
-                        </div>
+                      <div className="rounded-2xl border border-[#E7E1D3] bg-white p-3">
+                        <span className="block font-sans text-[10.5px] font-semibold text-[#6B726D]">
+                          Win rate &amp; gain
+                        </span>
+                        <span
+                          className={`mt-0.5 block text-sm font-extrabold ${
+                            gainLive >= 0 ? 'text-[#0B5B37]' : 'text-[#C93B2B]'
+                          }`}
+                        >
+                          {winRate.toFixed(0)}% (
+                          {gainLive >= 0
+                            ? `+${gainLive.toFixed(1)}`
+                            : gainLive.toFixed(1)}
+                          %)
+                        </span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
 
-          {/* ── 2. APPROVED TRADERS ── */}
-          <Card className="p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black">
-                  Approved Real Traders ({verified.length})
-                </h2>
-                <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                  Live on Browse Traders. Feature top performers or auto-pause &amp; refund copiers if risk limits are breached.
-                </p>
-              </div>
+                    {flags.length > 0 && (
+                      <div className="space-y-1 rounded-2xl border border-[#F3D56A] bg-[#FEF9E3] p-3.5 text-xs text-[#5E521C]">
+                        <span className="flex items-center gap-1.5 font-extrabold text-[#111614]">
+                          <AlertCircle className="size-3.5 text-[#9A6B16]" />
+                          <span>Audit warnings</span>
+                        </span>
+                        <ul className="list-disc space-y-0.5 pl-5 text-[11.5px]">
+                          {flags.map((f, idx) => (
+                            <li key={idx}>{f}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Review Controls */}
+                    <div className="flex flex-col items-stretch justify-between gap-2.5 border-t border-[#E7E1D3] pt-3.5 sm:flex-row sm:items-center">
+                      <input
+                        type="text"
+                        value={rejectReasonMap[strat.id] || ''}
+                        onChange={(e) =>
+                          setRejectReasonMap((prev) => ({
+                            ...prev,
+                            [strat.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Optional decline reason..."
+                        className="h-10 flex-1 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none"
+                      />
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            rejectStrategy(strat.id, rejectReasonMap[strat.id])
+                          }
+                          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#F5C6C2] bg-white px-4 text-xs font-bold text-[#C93B2B] transition-colors hover:bg-[#FDF1F1] sm:flex-initial cursor-pointer"
+                        >
+                          <X className="size-3.5" />
+                          <span>Decline</span>
+                        </button>
+
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => approveStrategy(strat.id)}
+                          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] sm:flex-initial cursor-pointer"
+                        >
+                          <Check className="size-3.5" />
+                          <span>Approve &amp; publish</span>
+                        </motion.button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+          )}
+        </section>
 
-            {verified.length === 0 ? (
-              <div className="text-center py-8 text-xs text-alpha-navy/70">
-                No approved traders currently published live.
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                <table className="w-full min-w-[780px] text-left text-xs font-mono-nums">
-                  <thead>
-                    <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                      <th className="pb-2.5 pr-3 whitespace-nowrap">Trader</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">MT5 Server</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected With</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Current Balance</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Live Return</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Drawdown</th>
-                      <th className="pb-2.5 px-2.5 whitespace-nowrap">Copiers</th>
-                      <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-alpha-border">
-                    {verified.map((strat) => {
-                      const initBal = strat.initialBalance ?? strat.balance ?? 0;
-                      const currBal = strat.equity ?? strat.balance ?? 0;
-                      return (
-                      <tr key={strat.id} className="hover:bg-alpha-border/20 transition-colors">
-                        <td className="py-3 pr-3 font-sans whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
+        {/* ── 2. APPROVED LEADERS ── */}
+        <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+          <div className="border-b border-[#F1ECE1] pb-4">
+            <h2 className="font-display text-base font-extrabold text-[#111614]">
+              Approved Leaders ({verified.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-[#6B726D]">
+              Published live on Marketplace. Click any Leader to inspect trades,
+              connected copiers, and earnings.
+            </p>
+          </div>
+
+          {verified.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#6B726D]">
+              No approved Leaders currently published live.
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left font-mono-nums text-xs">
+                <thead>
+                  <tr className="border-b border-[#F1ECE1] font-sans text-[11px] font-bold text-[#6B726D]">
+                    <th className="pb-3 pr-3">Leader</th>
+                    <th className="px-2.5 pb-3">MT5 Server</th>
+                    <th className="px-2.5 pb-3">Connected with</th>
+                    <th className="px-2.5 pb-3">Current balance</th>
+                    <th className="px-2.5 pb-3">Return</th>
+                    <th className="px-2.5 pb-3">Drawdown</th>
+                    <th className="px-2.5 pb-3">Copiers</th>
+                    <th className="pb-3 pl-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1ECE1]">
+                  {verified.map((strat) => {
+                    const initBal = strat.initialBalance ?? strat.balance ?? 0;
+                    const currBal = strat.equity ?? strat.balance ?? 0;
+                    const gain = strat.gainPercent || 0;
+                    return (
+                      <tr
+                        key={strat.id}
+                        className="transition-colors hover:bg-[#FAF7F0]"
+                      >
+                        <td className="whitespace-nowrap py-3.5 pr-3 font-sans">
+                          <Link
+                            href={`/admin/traders/${strat.id}`}
+                            className="font-extrabold text-[#111614] hover:text-[#0B5B37] hover:underline"
+                          >
+                            {strat.traderName}
+                          </Link>
+                          <span className="block text-[11px] text-[#6B726D]">
+                            {strat.strategyTitle}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-3.5 text-[#5F6862]">
+                          {strat.mt5Server} (#{strat.mt5Login})
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-semibold text-[#111614]">
+                          $
+                          {initBal.toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-extrabold text-[#0B5B37]">
+                          $
+                          {currBal.toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-2.5 py-3.5 font-extrabold ${
+                            gain >= 0 ? 'text-[#0B5B37]' : 'text-[#C93B2B]'
+                          }`}
+                        >
+                          {gain >= 0
+                            ? `+${gain.toFixed(1)}%`
+                            : `${gain.toFixed(1)}%`}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-semibold text-[#111614]">
+                          {(strat.drawdownPercent || 0).toFixed(1)}%
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-3.5 font-bold text-[#111614]">
+                          {strat.subscribersCount || 0}
+                        </td>
+                        <td className="whitespace-nowrap py-3.5 pl-2.5 text-right font-sans">
+                          <div className="inline-flex items-center gap-2">
                             <Link
                               href={`/admin/traders/${strat.id}`}
-                              className="font-semibold text-alpha-black hover:underline"
+                              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDD7C8] bg-white px-3 text-[11px] font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37]"
                             >
-                              {strat.traderName}
+                              <span>Inspect</span>
+                              <ExternalLink className="size-3" />
                             </Link>
-                          </div>
-                        </td>
-                        <td className="py-3 px-2.5 text-alpha-navy/70 whitespace-nowrap">{strat.mt5Server} (#{strat.mt5Login})</td>
-                        <td className="py-3 px-2.5 font-semibold text-alpha-black whitespace-nowrap">
-                          ${initBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-3 px-2.5 font-bold text-alpha-navy whitespace-nowrap">
-                          ${currBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-3 px-2.5 font-bold text-alpha-navy whitespace-nowrap">+{(strat.gainPercent || 0).toFixed(1)}%</td>
-                        <td className="py-3 px-2.5 text-alpha-black whitespace-nowrap">{(strat.drawdownPercent || 0).toFixed(1)}%</td>
-                        <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">{strat.subscribersCount || 0}</td>
-                        <td className="py-3 pl-2.5 text-right font-sans whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            
-
                             <button
+                              type="button"
                               onClick={() => deleteStrategy(strat.id)}
-                              className="p-1.5 rounded-lg border border-alpha-border text-alpha-navy/70 hover:text-alpha-black hover:bg-alpha-border/30 transition-colors cursor-pointer"
-                              title="Delete Strategy"
+                              className="inline-flex size-8 items-center justify-center rounded-full border border-[#F5C6C2] bg-white text-[#C93B2B] transition-colors hover:bg-[#FDF1F1] cursor-pointer"
+                              title="Delete strategy"
+                              aria-label={`Delete ${strat.traderName}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="size-3.5" />
                             </button>
                           </div>
                         </td>
                       </tr>
                     );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-
-          {/* ── 3. AUTO-PAUSED OR DECLINED TRADERS ── */}
-          {pausedOrRejected.length > 0 && (
-            <Card className="space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-alpha-orange" />
-                <span>Auto-Paused &amp; Declined Traders ({pausedOrRejected.length})</span>
-              </h2>
-
-              <div className="space-y-3">
-                {pausedOrRejected.map((strat) => (
-                  <div
-                    key={strat.id}
-                    className="p-4 rounded-xl border border-alpha-border bg-alpha-border/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-alpha-black">
-                          {strat.traderName} &mdash; {strat.strategyTitle}
-                        </span>
-                        <Badge variant="loss" size="xs">
-                          {strat.verifiedStatus === 'PAUSED' ? 'AUTO-PAUSED' : 'DECLINED'}
-                        </Badge>
-                      </div>
-                      <p className="text-[11px] text-alpha-navy/70 mt-1">
-                        {strat.rejectionReason || 'Hidden from Browse Traders.'}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => approveStrategy(strat.id)}
-                        leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                      >
-                        Re-Verify &amp; Publish
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-      </main>
-    </div>
+        </section>
+
+        {/* ── 3. AUTO-PAUSED OR DECLINED LEADERS ── */}
+        {pausedOrRejected.length > 0 && (
+          <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+            <h2 className="flex items-center gap-2 border-b border-[#F1ECE1] pb-4 font-display text-base font-extrabold text-[#111614]">
+              <AlertTriangle className="size-4 shrink-0 text-[#C93B2B]" />
+              <span>
+                Auto-Paused &amp; Declined Leaders ({pausedOrRejected.length})
+              </span>
+            </h2>
+
+            <div className="mt-4 space-y-3">
+              {pausedOrRejected.map((strat) => (
+                <div
+                  key={strat.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E7E1D3] bg-[#FAF7F0] p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/admin/traders/${strat.id}`}
+                        className="font-display text-sm font-extrabold text-[#111614] hover:text-[#0B5B37] hover:underline"
+                      >
+                        {strat.traderName} — {strat.strategyTitle}
+                      </Link>
+                      <span className="rounded-full bg-[#FDF1F1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C93B2B]">
+                        {strat.verifiedStatus === 'PAUSED'
+                          ? 'Auto-paused'
+                          : 'Declined'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#5F6862]">
+                      {strat.rejectionReason || 'Hidden from Marketplace.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => approveStrategy(strat.id)}
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#0B5B37]/30 bg-white px-4 text-xs font-bold text-[#0B5B37] transition-colors hover:bg-[#E5F4EC] cursor-pointer"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Re-verify &amp; publish</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </AdminShell>
   );
 }
-

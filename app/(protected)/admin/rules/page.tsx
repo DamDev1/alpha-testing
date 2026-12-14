@@ -1,23 +1,22 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import DashboardSidebar from '@/components/dashboard/Sidebar';
-import { Badge, Button, Card, Input, Spinner } from '@/components/ui';
-import { PlatformSettingsConfig } from '@/types';
+import { motion } from 'framer-motion';
 import {
-  Settings,
-  CheckCircle2,
   AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Coins,
+  ShieldCheck,
+  Sliders,
   X,
 } from 'lucide-react';
+import AdminShell from '@/components/admin/AdminShell';
+import { Spinner } from '@/components/ui';
+import { PlatformSettingsConfig } from '@/types';
 
 export default function AdminPlatformRulesPage() {
-  const router = useRouter();
-  const { user, isLoading } = useAuth();
-
   const [settings, setSettings] = useState<PlatformSettingsConfig>({
     platformFeePercent: 10,
     maxCopiersPerTrader: 5,
@@ -29,7 +28,10 @@ export default function AdminPlatformRulesPage() {
   });
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fetchSettings = useCallback(async () => {
     setLoadingSettings(true);
@@ -47,27 +49,10 @@ export default function AdminPlatformRulesPage() {
   }, []);
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        router.replace('/admin/login');
-      } else if (user.role !== 'ADMIN') {
-        router.replace('/dashboard');
-      } else {
-        queueMicrotask(() => {
-          void fetchSettings();
-        });
-      }
-    }
-  }, [user, isLoading, router, fetchSettings]);
-
-  if (isLoading || !user || user.role !== 'ADMIN') {
-    return (
-      <div className="min-h-screen surface-base flex flex-col items-center justify-center gap-3 text-xs text-theme-muted">
-        <Spinner size="lg" />
-        <span>Verifying Admin authorization...</span>
-      </div>
-    );
-  }
+    queueMicrotask(() => {
+      void fetchSettings();
+    });
+  }, [fetchSettings]);
 
   const handleSaveRules = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,11 +72,15 @@ export default function AdminPlatformRulesPage() {
         throw new Error(data.error || 'Failed to save platform rules');
       }
       if (data.settings) setSettings(data.settings);
-      setFeedback({ type: 'success', text: data.message || 'Platform rules saved.' });
+      setFeedback({
+        type: 'success',
+        text: data.message || 'Platform rules saved.',
+      });
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to save platform rules',
+        text:
+          err instanceof Error ? err.message : 'Failed to save platform rules',
       });
     } finally {
       setSavingRules(false);
@@ -99,178 +88,289 @@ export default function AdminPlatformRulesPage() {
   };
 
   return (
-    <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
-      <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
-        <DashboardSidebar currentTab="overview" setCurrentTab={() => {}} />
-      </Suspense>
-
-      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
-            <Link href="/admin" className="text-alpha-navy/70 hover:text-alpha-black font-semibold shrink-0">
+    <AdminShell maxWidthClass="max-w-4xl">
+      <div className="space-y-6">
+        {/* Breadcrumb & Header */}
+        <div>
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#6B726D]"
+          >
+            <Link href="/admin" className="hover:text-[#0B5B37]">
               Admin
             </Link>
-            <span className="text-alpha-navy/50 shrink-0">/</span>
-            <span className="font-bold text-alpha-black truncate">Platform Rules</span>
-          </div>
+            <ChevronRight className="size-3.5" />
+            <span className="font-bold text-[#111614]">Platform Rules</span>
+          </nav>
 
-          <Badge variant="neutral" size="xs" icon={<Settings className="w-3.5 h-3.5 shrink-0" />} className="shrink-0">
-            Global Configuration
-          </Badge>
-        </header>
+          <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
+            Platform Rules &amp; Risk Thresholds
+          </h1>
+          <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
+            Configure fee percentages, Sync Agent pricing, copier quotas, and
+            live MT5 verification thresholds.
+          </p>
+        </div>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
-          <div className="border-b border-alpha-border pb-4">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
-              Platform Rules &amp; Risk Thresholds
-            </h1>
-            <p className="text-xs text-alpha-navy/70 mt-1">
-              Configure fee percentages, copier quotas, and live MT5 verification thresholds (auto-publishes after review timeout).
-            </p>
-          </div>
-
-          {feedback && (
-            <div
-              className={`p-3.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 ${
-                feedback.type === 'success'
-                  ? 'bg-alpha-navy/5 border-alpha-navy/30 text-alpha-navy'
-                  : 'bg-alpha-orange/15 border-alpha-orange text-alpha-black'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {feedback.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                )}
-                <span>{feedback.text}</span>
-              </div>
-              <button
-                onClick={() => setFeedback(null)}
-                className="text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+        {/* Feedback Banner */}
+        {feedback && (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+              feedback.type === 'success'
+                ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+                : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="size-4 shrink-0" />
+              ) : (
+                <AlertCircle className="size-4 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              aria-label="Dismiss"
+              className="rounded-full p-1 hover:bg-black/5 cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
 
-          <Card className="p-6 space-y-5">
-            {loadingSettings ? (
-              <div className="text-center py-8 text-xs text-alpha-navy/70">
-                Loading platform rules...
+        {loadingSettings ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-[#E7E1D3] bg-white py-16 text-xs text-[#6B726D]">
+            <Spinner size="md" />
+            <span>Loading platform rules...</span>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveRules} className="space-y-5">
+            {/* Group 1: Pricing & Fees */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-[#E5F4EC] text-[#0B5B37]">
+                  <Coins className="size-4" />
+                </span>
+                <div>
+                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                    Fees &amp; Sync Agent Pricing
+                  </h2>
+                  <p className="text-[11.5px] text-[#6B726D]">
+                    Controls platform commission on Leader fees and monthly Sync
+                    Agent pricing.
+                  </p>
+                </div>
               </div>
-            ) : (
-              <form onSubmit={handleSaveRules} className="space-y-5 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <Input
-                    label="Platform Subscription Fee Cut (%)"
+
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Platform subscription fee cut (%)
+                  </label>
+                  <input
                     type="number"
                     min="0"
                     max="50"
                     required
-                    value={String(settings.platformFeePercent)}
-                    onChange={(e) =>
-                      setSettings((s) => ({ ...s, platformFeePercent: Number(e.target.value) }))
-                    }
-                  />
-
-                  <Input
-                    label="Max Active Copiers Per Trader"
-                    type="number"
-                    min="1"
-                    max="10000"
-                    required
-                    value={String(settings.maxCopiersPerTrader)}
-                    onChange={(e) =>
-                      setSettings((s) => ({ ...s, maxCopiersPerTrader: Number(e.target.value) }))
-                    }
-                  />
-
-                  <Input
-                    label="Max Allowed Drawdown Threshold (%)"
-                    type="number"
-                    min="5"
-                    max="80"
-                    required
-                    value={String(settings.maxAllowedDrawdownPercent)}
+                    value={settings.platformFeePercent}
                     onChange={(e) =>
                       setSettings((s) => ({
                         ...s,
-                        maxAllowedDrawdownPercent: Number(e.target.value),
+                        platformFeePercent: Number(e.target.value),
                       }))
                     }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
                   />
+                  <p className="mt-1 text-[11px] text-[#6B726D]">
+                    Leaders keep{' '}
+                    <strong className="font-mono-nums text-[#0B5B37]">
+                      {Math.max(0, 100 - settings.platformFeePercent)}%
+                    </strong>{' '}
+                    of each Copier payment.
+                  </p>
+                </div>
 
-                  <Input
-                    label="Min Closed Trades Required (Live Verification)"
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={String(settings.minProbationTrades ?? 3)}
-                    onChange={(e) =>
-                      setSettings((s) => ({ ...s, minProbationTrades: Number(e.target.value) }))
-                    }
-                  />
-
-                  <Input
-                    label="Min Return Target (Live Verification %)"
-                    type="number"
-                    min="1"
-                    max="500"
-                    required
-                    value={String(settings.minProbationGainPercent ?? 10)}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        minProbationGainPercent: Number(e.target.value),
-                      }))
-                    }
-                  />
-
-                  <Input
-                    label="Auto-Publish Review Window (Hours)"
-                    type="number"
-                    min="1"
-                    max="168"
-                    required
-                    value={String(settings.autoApproveAfterHours ?? 24)}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        autoApproveAfterHours: Number(e.target.value),
-                      }))
-                    }
-                  />
-
-                  <Input
-                    label="Sync Agent Monthly Price ($)"
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Sync Agent monthly price (USD)
+                  </label>
+                  <input
                     type="number"
                     min="1"
                     max="500"
                     step="0.5"
                     required
-                    value={String(settings.syncAgentMonthlyPrice ?? 10)}
+                    value={settings.syncAgentMonthlyPrice ?? 10}
                     onChange={(e) =>
                       setSettings((s) => ({
                         ...s,
                         syncAgentMonthlyPrice: Number(e.target.value),
                       }))
                     }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                  />
+                  <p className="mt-1 text-[11px] text-[#6B726D]">
+                    Charged per active Sync Agent every 30 days.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Group 2: Risk & Capacity */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92610B]">
+                  <Sliders className="size-4" />
+                </span>
+                <div>
+                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                    Capacity &amp; Drawdown Limits
+                  </h2>
+                  <p className="text-[11.5px] text-[#6B726D]">
+                    Protects copiers from overcrowded strategies and excessive
+                    drawdown.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Max active copiers per Leader
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10000"
+                    required
+                    value={settings.maxCopiersPerTrader}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        maxCopiersPerTrader: Number(e.target.value),
+                      }))
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
                   />
                 </div>
 
-                <div className="pt-3 border-t border-alpha-border flex justify-end">
-                  <Button type="submit" variant="primary" size="sm" isLoading={savingRules} className="w-full sm:w-auto">
-                    Save Platform Rules
-                  </Button>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Max allowed drawdown threshold (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="80"
+                    required
+                    value={settings.maxAllowedDrawdownPercent}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        maxAllowedDrawdownPercent: Number(e.target.value),
+                      }))
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                  />
                 </div>
-              </form>
-            )}
-          </Card>
-        </div>
-      </main>
-    </div>
+              </div>
+            </section>
+
+            {/* Group 3: Live MT5 Verification */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-[#FAF7F0] text-[#0B5B37] border border-[#E7E1D3]">
+                  <ShieldCheck className="size-4" />
+                </span>
+                <div>
+                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                    Live MT5 Verification Thresholds
+                  </h2>
+                  <p className="text-[11.5px] text-[#6B726D]">
+                    Requirements before a new Leader passes live verification
+                    and auto-publishes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Min closed trades
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={settings.minProbationTrades ?? 3}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        minProbationTrades: Number(e.target.value),
+                      }))
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Min return target (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="500"
+                    required
+                    value={settings.minProbationGainPercent ?? 10}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        minProbationGainPercent: Number(e.target.value),
+                      }))
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                    Auto-publish window (hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="168"
+                    required
+                    value={settings.autoApproveAfterHours ?? 24}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        autoApproveAfterHours: Number(e.target.value),
+                      }))
+                    }
+                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <div className="flex justify-end">
+              <motion.button
+                type="submit"
+                whileTap={!savingRules ? { scale: 0.98 } : undefined}
+                disabled={savingRules}
+                className="flex h-12 w-full items-center justify-center rounded-full bg-[#0B5B37] px-8 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:cursor-not-allowed disabled:bg-[#C6D1CA] sm:w-auto cursor-pointer"
+              >
+                {savingRules ? 'Saving...' : 'Save platform rules'}
+              </motion.button>
+            </div>
+          </form>
+        )}
+      </div>
+    </AdminShell>
   );
 }
-

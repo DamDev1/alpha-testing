@@ -68,18 +68,18 @@ const traderMobileTabs = [
 
 const adminDesktopLinks = [
   { label: 'Admin', href: '/admin' },
-  { label: 'Traders', href: '/admin/traders' },
+  { label: 'Leaders', href: '/admin/traders' },
+  { label: 'Marketplace', href: '/admin/marketplace' },
   { label: 'Copiers', href: '/admin/copy-traders' },
-  { label: 'Marketplace', href: '/browse-traders' },
   { label: 'Leaderboard', href: '/leaderboard' },
   { label: 'Rules', href: '/admin/rules' },
 ];
 
 const adminMobileTabs = [
   { label: 'Admin', href: '/admin', Icon: ShieldCheck },
-  { label: 'Traders', href: '/admin/traders', Icon: Users },
+  { label: 'Leaders', href: '/admin/traders', Icon: Users },
+  { label: 'Market', href: '/admin/marketplace', Icon: Store },
   { label: 'Ranks', href: '/leaderboard', Icon: Trophy },
-  { label: 'Market', href: '/browse-traders', Icon: Store },
   { label: 'Rules', href: '/admin/rules', Icon: Settings },
 ];
 

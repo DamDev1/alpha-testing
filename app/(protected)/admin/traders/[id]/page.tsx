@@ -1,30 +1,34 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import { useTrading } from '@/context/TradingContext';
-import DashboardSidebar from '@/components/dashboard/Sidebar';
-import EquityGrowthChart from '@/components/dashboard/EquityGrowthChart';
-import { Badge, Button, Card, Spinner } from '@/components/ui';
-import { ClosedTrade, TraderStrategy } from '@/types';
+import { motion } from 'framer-motion';
 import {
-  ArrowLeft,
-  Server,
-  ShieldCheck,
-  Users,
-  Check,
-  X,
-  Trash2,
-  RotateCcw,
-  History,
-  CheckCircle2,
   AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronRight,
   Eye,
-  Search,
+  History,
   Landmark,
+  RotateCcw,
+  Search,
+  Server,
+  Trash2,
+  Users,
+  X,
 } from 'lucide-react';
+import { useTrading } from '@/context/TradingContext';
+import AdminShell from '@/components/admin/AdminShell';
+import { DesktopGrowthCard } from '@/components/traders/LeaderCharts';
+import {
+  getGrowthSeries,
+  ProfileTimeframe,
+} from '@/components/traders/leaderAnalytics';
+import { Spinner } from '@/components/ui';
+import { ClosedTrade, TraderStrategy } from '@/types';
 
 interface SubscriberRow {
   id: string;
@@ -67,7 +71,6 @@ interface AdminTraderProfileResponse {
 export default function AdminTraderProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const { user, isLoading } = useAuth();
   const {
     approveStrategy,
     rejectStrategy,
@@ -81,9 +84,16 @@ export default function AdminTraderProfilePage() {
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [tradeFilter, setTradeFilter] = useState<'ALL' | 'WINS' | 'LOSSES'>('ALL');
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [tradeFilter, setTradeFilter] = useState<'ALL' | 'WINS' | 'LOSSES'>(
+    'ALL'
+  );
   const [symbolSearch, setSymbolSearch] = useState('');
+  const [timeframe, setTimeframe] = useState<ProfileTimeframe>('1M');
+  const [nowMs] = useState<number>(() => Date.now());
 
   const fetchTraderProfile = useCallback(async () => {
     if (!strategyId) return;
@@ -102,18 +112,10 @@ export default function AdminTraderProfilePage() {
   }, [strategyId]);
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        router.replace('/admin/login');
-      } else if (user.role !== 'ADMIN') {
-        router.replace(`/dashboard/traders/${strategyId}`);
-      } else {
-        queueMicrotask(() => {
-          void fetchTraderProfile();
-        });
-      }
-    }
-  }, [user, isLoading, router, strategyId, fetchTraderProfile]);
+    queueMicrotask(() => {
+      void fetchTraderProfile();
+    });
+  }, [fetchTraderProfile]);
 
   const handleApprove = async () => {
     if (!data?.strategy) return;
@@ -123,7 +125,7 @@ export default function AdminTraderProfilePage() {
       await approveStrategy(data.strategy.id);
       setFeedback({
         type: 'success',
-        text: 'Real Trader approved and published live on Browse Traders.',
+        text: 'Leader approved and published live on Marketplace.',
       });
       await fetchTraderProfile();
     } catch (err: unknown) {
@@ -147,7 +149,7 @@ export default function AdminTraderProfilePage() {
       );
       setFeedback({
         type: 'success',
-        text: 'Real Trader strategy declined and kept unlisted.',
+        text: 'Leader strategy declined and kept unlisted.',
       });
       await fetchTraderProfile();
     } catch (err: unknown) {
@@ -193,7 +195,8 @@ export default function AdminTraderProfilePage() {
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to refund subscriber',
+        text:
+          err instanceof Error ? err.message : 'Failed to refund subscriber',
       });
     } finally {
       setActionBusy(null);
@@ -202,6 +205,11 @@ export default function AdminTraderProfilePage() {
 
   const trader = data?.strategy;
   const subscribers = data?.subscribers || [];
+
+  const growthSeries = useMemo(
+    () => (trader ? getGrowthSeries(trader, timeframe, nowMs) : null),
+    [trader, timeframe, nowMs]
+  );
 
   const filteredTrades = useMemo(() => {
     const list: ClosedTrade[] = trader?.recentTrades || [];
@@ -216,16 +224,9 @@ export default function AdminTraderProfilePage() {
     });
   }, [trader, tradeFilter, symbolSearch]);
 
-  if (isLoading || !user || user.role !== 'ADMIN') {
-    return (
-      <div className="min-h-screen surface-base flex flex-col items-center justify-center gap-3 text-xs text-theme-muted">
-        <Spinner size="lg" />
-        <span>Verifying Admin authorization...</span>
-      </div>
-    );
-  }
-
-  const initialBalance = trader ? trader.initialBalance ?? trader.balance ?? 0 : 0;
+  const initialBalance = trader
+    ? trader.initialBalance ?? trader.balance ?? 0
+    : 0;
   const currentBalance = trader ? trader.equity ?? trader.balance ?? 0 : 0;
   const balanceDelta = Number((currentBalance - initialBalance).toFixed(2));
   const isLiveServer = trader
@@ -235,594 +236,678 @@ export default function AdminTraderProfilePage() {
     : true;
 
   return (
-    <div className="min-h-screen surface-base text-theme-primary font-sans flex flex-col lg:flex-row">
-      <Suspense fallback={<div className="w-64 bg-[var(--bg-surface)] hidden lg:block" />}>
-        <DashboardSidebar currentTab="setup" setCurrentTab={() => {}} />
-      </Suspense>
-
-      <main className="flex-1 min-w-0 overflow-x-clip lg:ml-64 pt-14 lg:pt-0 min-h-screen flex flex-col">
-        <header className="border-b border-alpha-border bg-alpha-white px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-14 lg:top-0 z-20">
-          <div className="flex min-w-0 items-center gap-2 text-xs">
+    <AdminShell>
+      <div className="space-y-6">
+        {/* Breadcrumb */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#6B726D]"
+          >
             <Link
               href="/admin/traders"
-              className="text-alpha-navy/70 hover:text-alpha-black font-semibold flex items-center gap-1 shrink-0"
+              className="inline-flex items-center gap-1 hover:text-[#0B5B37]"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Real Traders</span>
+              <ArrowLeft className="size-3.5" />
+              <span>Leaders</span>
             </Link>
-            <span className="text-alpha-navy/50 shrink-0">/</span>
-            <span className="font-bold text-alpha-black truncate">
-              {trader?.traderName || 'Trader Profile'}
+            <ChevronRight className="size-3.5" />
+            <span className="truncate font-bold text-[#111614]">
+              {trader?.traderName || 'Leader Profile'}
             </span>
-          </div>
+          </nav>
 
           {trader && (
-            <Badge
-              variant={
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
                 trader.verifiedStatus === 'VERIFIED'
-                  ? 'profit'
-                  : trader.verifiedStatus === 'PAUSED' || trader.verifiedStatus === 'REJECTED'
-                  ? 'loss'
-                  : 'warning'
-              }
-              size="xs"
-              icon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
-              className="shrink-0"
+                  ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                  : trader.verifiedStatus === 'PAUSED' ||
+                      trader.verifiedStatus === 'REJECTED'
+                    ? 'bg-[#FDF1F1] text-[#C93B2B]'
+                    : 'bg-[#FEF3C7] text-[#92610B]'
+              }`}
             >
-              {trader.verifiedStatus === 'VERIFIED'
-                ? 'APPROVED & LIVE'
-                : trader.verifiedStatus === 'PAUSED'
-                ? 'AUTO-PAUSED'
-                : trader.verifiedStatus === 'REJECTED'
-                ? 'DECLINED'
-                : 'WAITING FOR APPROVAL'}
-            </Badge>
-          )}
-        </header>
-
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-24 sm:pb-24 lg:pb-8">
-          {loadingProfile ? (
-            <Card className="p-12 text-center text-xs text-alpha-navy/70">
-              Loading Real Trader audit &amp; portfolio...
-            </Card>
-          ) : !trader ? (
-            <Card className="p-12 text-center text-xs text-alpha-navy/70 space-y-3">
-              <p className="font-bold text-sm text-alpha-black">Real Trader Not Found</p>
-              <Link href="/admin/traders">
-                <Button variant="primary" size="sm">
-                  Back to Real Traders
-                </Button>
-              </Link>
-            </Card>
-          ) : (
-            <>
-              {/* ── 1. HERO PROFILE & ADMIN CONTROLS ── */}
-              <div className="rounded-2xl border border-alpha-border bg-alpha-white p-5 sm:p-6 shadow-xs space-y-4">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                  <div className="flex items-start sm:items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-alpha-navy text-alpha-orange flex items-center justify-center font-bold text-lg shrink-0">
-                      {trader.traderName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-alpha-black">
-                          {trader.traderName}
-                        </h1>
-                        <Badge
-                          variant={
-                            trader.verifiedStatus === 'VERIFIED'
-                              ? 'profit'
-                              : trader.verifiedStatus === 'PAUSED' ||
-                                trader.verifiedStatus === 'REJECTED'
-                              ? 'loss'
-                              : 'warning'
-                          }
-                          size="xs"
-                        >
-                          {trader.verifiedStatus === 'VERIFIED'
-                            ? 'VERIFIED REAL TRADER'
-                            : trader.verifiedStatus === 'PAUSED'
-                            ? 'AUTO-PAUSED'
-                            : trader.verifiedStatus === 'REJECTED'
-                            ? 'DECLINED'
-                            : 'PENDING APPROVAL'}
-                        </Badge>
-                      </div>
-                      <p className="text-xs font-semibold text-alpha-navy mt-0.5">
-                        {trader.strategyTitle}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-alpha-navy/70 font-mono-nums">
-                        <span className="flex items-center gap-1">
-                          <Server className="w-3.5 h-3.5 text-alpha-navy" />
-                          {trader.mt5Server} (#{trader.mt5Login})
-                        </span>
-                        <span>&bull;</span>
-                        <span>Subscription Fee: ${trader.monthlyPrice}/mo</span>
-                        {trader.payoutBank && (
-                          <>
-                            <span>&bull;</span>
-                            <span className="flex items-center gap-1 font-sans">
-                              <Landmark className="w-3.5 h-3.5 text-alpha-navy" />
-                              {trader.payoutBank} ({trader.payoutAccount})
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Admin Action Controls */}
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {trader.verifiedStatus === 'PENDING_REVIEW' && (
-                      <>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          isLoading={actionBusy === 'decline'}
-                          onClick={handleDecline}
-                          leftIcon={<X className="w-3.5 h-3.5" />}
-                        >
-                          Decline
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          isLoading={actionBusy === 'approve'}
-                          onClick={handleApprove}
-                          leftIcon={<Check className="w-3.5 h-3.5" />}
-                        >
-                          Approve &amp; Publish
-                        </Button>
-                      </>
-                    )}
-
-                    {(trader.verifiedStatus === 'PAUSED' ||
-                      trader.verifiedStatus === 'REJECTED') && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        isLoading={actionBusy === 'approve'}
-                        onClick={handleApprove}
-                        leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                      >
-                        Re-Verify &amp; Publish
-                      </Button>
-                    )}
-
-                    <button
-                      onClick={handleDelete}
-                      disabled={actionBusy === 'delete'}
-                      className="px-3 py-2 rounded-lg border border-alpha-border text-alpha-navy/70 hover:text-alpha-black hover:bg-alpha-border/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="Delete Real Trader Strategy"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Trader</span>
-                    </button>
-                  </div>
-                </div>
-
-                {trader.verifiedStatus === 'PENDING_REVIEW' && (
-                  <div className="pt-3 border-t border-alpha-border flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <input
-                      type="text"
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Optional rejection reason if declining this Real Trader..."
-                      className="flex-1 px-3 py-2 rounded-lg border border-alpha-border bg-alpha-white text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {feedback && (
-                <div
-                  className={`p-3.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 ${
-                    feedback.type === 'success'
-                      ? 'bg-alpha-navy/5 border-alpha-navy/30 text-alpha-navy'
-                      : 'bg-alpha-orange/15 border-alpha-orange text-alpha-black'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    {feedback.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                    )}
-                    <span>{feedback.text}</span>
-                  </div>
-                  <button
-                    onClick={() => setFeedback(null)}
-                    className="text-alpha-navy/60 hover:text-alpha-black cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* ── 2. CONNECTED CAPITAL VS CURRENT BALANCE & LIVE VERIFICATION METRICS ── */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 font-mono-nums">
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Connected Balance
-                  </span>
-                  <span className="text-lg font-bold text-alpha-black mt-1 block">
-                    ${initialBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                  <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    Starting MT5 capital
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Current Balance
-                  </span>
-                  <span className="text-lg font-bold text-alpha-navy mt-1 block">
-                    ${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                  <span className="text-[10px] text-alpha-navy font-semibold font-sans">
-                    {balanceDelta >= 0
-                      ? `+$${balanceDelta.toLocaleString()} since connected`
-                      : `-$${Math.abs(balanceDelta).toLocaleString()} since connected`}
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Live Return
-                  </span>
-                  <span className="text-lg font-bold text-alpha-navy mt-1 block">
-                    {(trader.gainPercent || 0) >= 0 ? `+${(trader.gainPercent || 0).toFixed(1)}%` : `${(trader.gainPercent || 0).toFixed(1)}%`}
-                  </span>
-                  <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    {trader.ownershipVerified ? 'Ownership verified' : 'Ownership pending'}
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Max Drawdown
-                  </span>
-                  <span className="text-lg font-bold text-alpha-black mt-1 block">
-                    {(trader.drawdownPercent || 0).toFixed(1)}%
-                  </span>
-                  <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    Limit: 30.0% max
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Win Rate
-                  </span>
-                  <span className="text-lg font-bold text-alpha-navy mt-1 block">
-                    {(trader.winRatePercent || 0).toFixed(1)}%
-                  </span>
-                  <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    {trader.totalTrades || 0} audited trades
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-alpha-border bg-alpha-white p-4">
-                  <span className="text-[10px] uppercase font-semibold text-alpha-navy/70 block font-sans">
-                    Broker Server
-                  </span>
-                  <span className="text-lg font-bold text-alpha-navy mt-1 block">
-                    {isLiveServer ? 'LIVE' : 'DEMO'}
-                  </span>
-                  <span className="text-[10px] text-alpha-navy/60 font-sans">
-                    {subscribers.filter((s) => s.status === 'ACTIVE').length} active copiers
-                  </span>
-                </div>
-              </div>
-
-              {/* ── 3. EQUITY GROWTH CURVE CHART ── */}
-              <EquityGrowthChart
-                gainPercent={trader.gainPercent}
-                initialBalance={initialBalance > 0 ? initialBalance : trader.balance || 0}
-                currentBalance={trader.balance}
-                currentEquity={trader.equity ?? trader.balance}
-                recentTrades={trader.recentTrades || []}
-                winRatePercent={trader.winRatePercent}
-                drawdownPercent={trader.drawdownPercent}
-                totalTrades={trader.totalTrades}
+              <span
+                className={`size-1.5 rounded-full ${
+                  trader.verifiedStatus === 'VERIFIED'
+                    ? 'bg-[#0B5B37]'
+                    : trader.verifiedStatus === 'PAUSED' ||
+                        trader.verifiedStatus === 'REJECTED'
+                      ? 'bg-[#C93B2B]'
+                      : 'bg-[#D97706]'
+                }`}
               />
-
-              {/* ── 4. COPY TRADERS CONNECTED TO THIS REAL TRADER ── */}
-              <Card className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-                  <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                      <Users className="w-4 h-4 text-alpha-navy" />
-                      <span>
-                        Copy Traders Connected to This Strategy (
-                        {subscribers.filter((s) => s.status === 'ACTIVE').length} active / {subscribers.length} total)
-                      </span>
-                    </h2>
-                    <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                      See how much each Copy Trader connected with and how much they currently have in their MT5 account.
-                    </p>
-                  </div>
-                </div>
-
-                {subscribers.length === 0 ? (
-                  <div className="text-center py-8 text-xs text-alpha-navy/70">
-                    No Copy Traders are currently subscribed to this Real Trader.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                    <table className="w-full min-w-[760px] text-left text-xs font-mono-nums">
-                      <thead>
-                        <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2.5 pr-3 whitespace-nowrap">Copy Trader</th>
-                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Target MT5</th>
-                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Connected Capital</th>
-                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Current Balance</th>
-                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Lot Sizing</th>
-                          <th className="pb-2.5 px-2.5 whitespace-nowrap">Status</th>
-                          <th className="pb-2.5 pl-2.5 text-right whitespace-nowrap">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-alpha-border">
-                        {subscribers.map((sub) => {
-                          const diff = Number((sub.currentEquity - sub.initialBalance).toFixed(2));
-                          return (
-                            <tr key={sub.id} className="hover:bg-alpha-border/20">
-                              <td className="py-3 pr-3 font-sans whitespace-nowrap">
-                                <Link
-                                  href={`/admin/copy-traders/${sub.copierUserId}`}
-                                  className="font-bold text-alpha-black hover:underline block"
-                                >
-                                  {sub.copierName}
-                                </Link>
-                                <span className="text-[10px] text-alpha-navy/65">
-                                  Expires {new Date(sub.expiryDate).toLocaleDateString()}
-                                </span>
-                              </td>
-                              <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">
-                                {sub.mt5Server} (#{sub.mt5Login})
-                              </td>
-                              <td className="py-3 px-2.5 font-semibold text-alpha-black whitespace-nowrap">
-                                ${sub.initialBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </td>
-                              <td className="py-3 px-2.5 whitespace-nowrap">
-                                <span className="font-bold text-alpha-navy block">
-                                  ${sub.currentEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </span>
-                                {sub.initialBalance > 0 && (
-                                  <span className="text-[10px] text-alpha-navy/70">
-                                    {diff >= 0
-                                      ? `+$${diff.toFixed(2)}`
-                                      : `-$${Math.abs(diff).toFixed(2)}`}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 px-2.5 text-alpha-navy whitespace-nowrap">
-                                {sub.lotSizingMode === 'PROPORTIONAL'
-                                  ? `${sub.lotMultiplier}x Prop`
-                                  : `${sub.lotSize} Lots`}
-                              </td>
-                              <td className="py-3 px-2.5 font-sans whitespace-nowrap">
-                                <Badge
-                                  variant={
-                                    sub.status === 'ACTIVE'
-                                      ? 'profit'
-                                      : sub.status === 'REFUNDED'
-                                      ? 'warning'
-                                      : 'neutral'
-                                  }
-                                  size="xs"
-                                >
-                                  {sub.status}
-                                </Badge>
-                              </td>
-                              <td className="py-3 pl-2.5 text-right font-sans whitespace-nowrap">
-                                <div className="inline-flex items-center gap-2">
-                                  <Link
-                                    href={`/admin/copy-traders/${sub.copierUserId}`}
-                                    className="px-2.5 py-1 rounded-lg border border-alpha-border bg-alpha-white text-[11px] font-semibold text-alpha-navy hover:bg-alpha-border/30 inline-flex items-center gap-1"
-                                  >
-                                    <Eye className="w-3 h-3" />
-                                    <span>Portfolio</span>
-                                  </Link>
-                                  {sub.status === 'ACTIVE' && (
-                                    <Button
-                                      variant="secondary"
-                                      size="xs"
-                                      isLoading={actionBusy === sub.id}
-                                      onClick={() => handleRefundSubscriber(sub.id)}
-                                    >
-                                      Refund to Wallet
-                                    </Button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </Card>
-
-              <Card className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-alpha-border pb-3">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                    <History className="w-4 h-4 shrink-0 text-alpha-navy" />
-                    <span>Trade History ({filteredTrades.length})</span>
-                  </h2>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 sm:flex-initial min-w-[160px]">
-                      <Search className="w-3.5 h-3.5 text-alpha-navy/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={symbolSearch}
-                        onChange={(e) => setSymbolSearch(e.target.value)}
-                        placeholder="Search symbol..."
-                        className="w-full pl-8 pr-3 py-1.5 sm:py-1 rounded-lg border border-alpha-border bg-alpha-white text-base sm:text-xs text-alpha-black placeholder:text-alpha-navy/50 focus:outline-none focus:border-alpha-navy"
-                      />
-                    </div>
-
-                    <div className="inline-flex rounded-lg border border-alpha-border bg-alpha-border/30 p-0.5 text-[11px] font-semibold">
-                      {(['ALL', 'WINS', 'LOSSES'] as const).map((f) => (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => setTradeFilter(f)}
-                          className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                            tradeFilter === f
-                              ? 'bg-alpha-navy text-alpha-white'
-                              : 'text-alpha-navy/70 hover:text-alpha-navy'
-                          }`}
-                        >
-                          {f === 'ALL' ? 'All' : f === 'WINS' ? 'Profits' : 'Losses'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {filteredTrades.length === 0 ? (
-                  <div className="text-center py-8 text-xs text-alpha-navy/70">
-                    No closed trades recorded in the audited ledger matching your filter.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                    <table className="w-full min-w-[640px] text-left text-xs font-mono-nums">
-                      <thead>
-                        <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2 pr-3 whitespace-nowrap">Symbol</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Lots</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Entry &rarr; Exit</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Closed</th>
-                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Realized PnL</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-alpha-border">
-                        {filteredTrades.map((trade) => {
-                          const profit = trade.profit ?? 0;
-                          return (
-                            <tr key={trade.id} className="hover:bg-alpha-border/20">
-                              <td className="py-2.5 pr-3 font-bold text-alpha-black whitespace-nowrap">{trade.symbol}</td>
-                              <td className="py-2.5 px-2.5 whitespace-nowrap">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    trade.type === 'BUY'
-                                      ? 'bg-alpha-orange/25 text-alpha-navy'
-                                      : 'bg-alpha-border text-alpha-navy'
-                                  }`}
-                                >
-                                  {trade.type}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">{trade.lots}</td>
-                              <td className="py-2.5 px-2.5 text-alpha-black whitespace-nowrap">
-                                {trade.openPrice} &rarr; {trade.closePrice}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-alpha-navy/70 whitespace-nowrap">
-                                {trade.closeTime || '—'}
-                              </td>
-                              <td className="py-2.5 pl-2.5 text-right font-bold whitespace-nowrap">
-                                <span
-                                  className={
-                                    profit >= 0 ? 'text-alpha-navy' : 'text-alpha-black'
-                                  }
-                                >
-                                  {profit >= 0
-                                    ? `+$${profit.toFixed(2)}`
-                                    : `-$${Math.abs(profit).toFixed(2)}`}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </Card>
-
-              {/* ── 6. REAL TRADER WALLET HISTORY ── */}
-              <Card className="space-y-4">
-                <div className="flex items-center justify-between border-b border-alpha-border pb-3">
-                  <div className="min-w-0">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-alpha-black flex items-center gap-2">
-                      <Landmark className="w-4 h-4 shrink-0 text-alpha-navy" />
-                      <span>
-                        Real Trader Wallet History ({(data?.walletHistory || []).length})
-                      </span>
-                    </h2>
-                    <p className="text-[11px] text-alpha-navy/70 mt-0.5">
-                      Trader Earnings Wallet (Available: ${(data?.walletBalance || 0).toFixed(2)} &bull; Total Withdrawn: ${(data?.totalWithdrawn || 0).toFixed(2)}).
-                    </p>
-                  </div>
-                </div>
-
-                {!data?.walletHistory || data.walletHistory.length === 0 ? (
-                  <div className="text-center py-8 text-xs text-alpha-navy/70">
-                    No wallet transactions recorded for this Real Trader yet.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                    <table className="w-full min-w-[600px] text-left text-xs font-mono-nums">
-                      <thead>
-                        <tr className="border-b border-alpha-border text-alpha-navy/70 text-[10px] uppercase font-sans">
-                          <th className="pb-2 pr-3 whitespace-nowrap">Date</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Type</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Description</th>
-                          <th className="pb-2 px-2.5 whitespace-nowrap">Status</th>
-                          <th className="pb-2 pl-2.5 text-right whitespace-nowrap">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-alpha-border">
-                        {data.walletHistory.map((tx) => (
-                          <tr key={tx.id} className="hover:bg-alpha-border/20">
-                            <td className="py-2.5 pr-3 text-alpha-navy/70 whitespace-nowrap">
-                              {new Date(tx.createdAt).toLocaleDateString()}
-                            </td>
-                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
-                              <Badge
-                                variant={
-                                  tx.direction === 'CREDIT' ? 'profit' : 'warning'
-                                }
-                                size="xs"
-                              >
-                                {tx.type}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-2.5 font-sans text-alpha-black min-w-[180px]">{tx.description}</td>
-                            <td className="py-2.5 px-2.5 font-sans whitespace-nowrap">
-                              <Badge
-                                variant={
-                                  tx.status === 'COMPLETED'
-                                    ? 'profit'
-                                    : tx.status === 'REJECTED'
-                                    ? 'loss'
-                                    : 'warning'
-                                }
-                                size="xs"
-                              >
-                                {tx.status}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 pl-2.5 text-right font-bold text-alpha-navy whitespace-nowrap">
-                              {tx.direction === 'CREDIT' ? '+' : '-'}${tx.amount.toFixed(2)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </Card>
-            </>
+              {trader.verifiedStatus === 'VERIFIED'
+                ? 'Approved & Live'
+                : trader.verifiedStatus === 'PAUSED'
+                  ? 'Auto-Paused'
+                  : trader.verifiedStatus === 'REJECTED'
+                    ? 'Declined'
+                    : 'Pending Approval'}
+            </span>
           )}
         </div>
-      </main>
-    </div>
+
+        {loadingProfile ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-[#E7E1D3] bg-white py-16 text-xs text-[#6B726D]">
+            <Spinner size="md" />
+            <span>Loading Leader audit &amp; portfolio...</span>
+          </div>
+        ) : !trader ? (
+          <div className="rounded-3xl border border-[#E7E1D3] bg-white p-12 text-center shadow-xs">
+            <p className="font-display text-base font-extrabold text-[#111614]">
+              Leader not found
+            </p>
+            <Link
+              href="/admin/traders"
+              className="mt-4 inline-flex h-10 items-center rounded-full bg-[#0B5B37] px-5 text-xs font-bold text-white hover:bg-[#09472B]"
+            >
+              Back to Leaders
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* ── 1. HERO PROFILE & ADMIN CONTROLS ── */}
+            <section className="space-y-4 rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+                <div className="flex items-start gap-4 sm:items-center">
+                  <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#F7C948] font-display text-lg font-extrabold text-[#111614] shadow-xs">
+                    {trader.traderName.slice(0, 2).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="font-display text-xl font-extrabold tracking-tight text-[#111614] sm:text-2xl">
+                        {trader.traderName}
+                      </h1>
+                    </div>
+                    <p className="mt-0.5 text-xs font-bold text-[#0B5B37]">
+                      {trader.strategyTitle}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-nums text-xs text-[#5F6862]">
+                      <span className="inline-flex items-center gap-1">
+                        <Server className="size-3.5 text-[#0B5B37]" />
+                        {trader.mt5Server} (#{trader.mt5Login})
+                      </span>
+                      <span>·</span>
+                      <span>Fee: ${trader.monthlyPrice}/mo</span>
+                      {trader.payoutBank && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-sans">
+                            <Landmark className="size-3.5 text-[#0B5B37]" />
+                            {trader.payoutBank} ({trader.payoutAccount})
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Admin Actions */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {trader.verifiedStatus === 'PENDING_REVIEW' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={actionBusy === 'decline'}
+                        onClick={() => void handleDecline()}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#F5C6C2] bg-white px-4 text-xs font-bold text-[#C93B2B] transition-colors hover:bg-[#FDF1F1] disabled:opacity-50 cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                        <span>
+                          {actionBusy === 'decline' ? 'Declining...' : 'Decline'}
+                        </span>
+                      </button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        disabled={actionBusy === 'approve'}
+                        onClick={() => void handleApprove()}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Check className="size-3.5" />
+                        <span>
+                          {actionBusy === 'approve'
+                            ? 'Approving...'
+                            : 'Approve & publish'}
+                        </span>
+                      </motion.button>
+                    </>
+                  )}
+
+                  {(trader.verifiedStatus === 'PAUSED' ||
+                    trader.verifiedStatus === 'REJECTED') && (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      disabled={actionBusy === 'approve'}
+                      onClick={() => void handleApprove()}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B5B37] px-5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-50 cursor-pointer"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>Re-verify &amp; publish</span>
+                    </motion.button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete()}
+                    disabled={actionBusy === 'delete'}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#F5C6C2] bg-[#FDF1F1] px-4 text-xs font-bold text-[#C93B2B] transition-colors hover:bg-[#C93B2B] hover:text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>
+                      {actionBusy === 'delete' ? 'Deleting...' : 'Delete'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {trader.verifiedStatus === 'PENDING_REVIEW' && (
+                <div className="border-t border-[#F1ECE1] pt-3.5">
+                  <input
+                    type="text"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Optional decline reason if rejecting this Leader..."
+                    className="h-10 w-full rounded-full border border-[#DDD7C8] bg-[#FAF7F0] px-4 text-xs text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              )}
+            </section>
+
+            {/* Feedback Banner */}
+            {feedback && (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+                  feedback.type === 'success'
+                    ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+                    : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {feedback.type === 'success' ? (
+                    <CheckCircle2 className="size-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="size-4 shrink-0" />
+                  )}
+                  <span>{feedback.text}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  className="rounded-full p-1 hover:bg-black/5 cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* ── 2. 6 KPI METRICS ── */}
+            <div className="grid grid-cols-2 gap-3 font-mono-nums sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Connected balance
+                </span>
+                <span className="mt-1 block font-display text-lg font-extrabold text-[#111614]">
+                  $
+                  {initialBalance.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+                <span className="font-sans text-[10.5px] text-[#7A827D]">
+                  Starting MT5 capital
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Current balance
+                </span>
+                <span className="mt-1 block font-display text-lg font-extrabold text-[#0B5B37]">
+                  $
+                  {currentBalance.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+                <span
+                  className={`font-sans text-[10.5px] font-semibold ${
+                    balanceDelta >= 0 ? 'text-[#0B5B37]' : 'text-[#C93B2B]'
+                  }`}
+                >
+                  {balanceDelta >= 0
+                    ? `+$${balanceDelta.toLocaleString()} delta`
+                    : `-$${Math.abs(balanceDelta).toLocaleString()} delta`}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Live return
+                </span>
+                <span
+                  className={`mt-1 block font-display text-lg font-extrabold ${
+                    (trader.gainPercent || 0) >= 0
+                      ? 'text-[#0B5B37]'
+                      : 'text-[#C93B2B]'
+                  }`}
+                >
+                  {(trader.gainPercent || 0) >= 0
+                    ? `+${(trader.gainPercent || 0).toFixed(1)}%`
+                    : `${(trader.gainPercent || 0).toFixed(1)}%`}
+                </span>
+                <span className="font-sans text-[10.5px] text-[#7A827D]">
+                  {trader.ownershipVerified
+                    ? 'Ownership verified'
+                    : 'Ownership pending'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Drawdown
+                </span>
+                <span className="mt-1 block font-display text-lg font-extrabold text-[#111614]">
+                  {(trader.drawdownPercent || 0).toFixed(1)}%
+                </span>
+                <span className="font-sans text-[10.5px] text-[#7A827D]">
+                  Limit: 30.0% max
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Win rate
+                </span>
+                <span className="mt-1 block font-display text-lg font-extrabold text-[#0B5B37]">
+                  {(trader.winRatePercent || 0).toFixed(1)}%
+                </span>
+                <span className="font-sans text-[10.5px] text-[#7A827D]">
+                  {trader.totalTrades || 0} audited trades
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#E7E1D3] bg-white p-4 shadow-xs">
+                <span className="block font-sans text-[11px] font-semibold text-[#6B726D]">
+                  Broker server
+                </span>
+                <span
+                  className={`mt-1 block font-display text-lg font-extrabold ${
+                    isLiveServer ? 'text-[#0B5B37]' : 'text-[#C93B2B]'
+                  }`}
+                >
+                  {isLiveServer ? 'LIVE' : 'DEMO'}
+                </span>
+                <span className="font-sans text-[10.5px] text-[#7A827D]">
+                  {subscribers.filter((s) => s.status === 'ACTIVE').length}{' '}
+                  active copiers
+                </span>
+              </div>
+            </div>
+
+            {/* ── 3. ACCOUNT GROWTH CHART ── */}
+            {growthSeries && (
+              <DesktopGrowthCard
+                series={growthSeries}
+                timeframe={timeframe}
+                onTimeframeChange={setTimeframe}
+              />
+            )}
+
+            {/* ── 4. CONNECTED COPIERS ── */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="border-b border-[#F1ECE1] pb-4">
+                <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111614]">
+                  <Users className="size-4 text-[#0B5B37]" />
+                  <span>
+                    Connected Copy Traders (
+                    {subscribers.filter((s) => s.status === 'ACTIVE').length}{' '}
+                    active / {subscribers.length} total)
+                  </span>
+                </h2>
+                <p className="mt-0.5 text-xs text-[#6B726D]">
+                  Inspect connected MT5 equity, lot sizing, and issue wallet
+                  refunds if required.
+                </p>
+              </div>
+
+              {subscribers.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#6B726D]">
+                  No Copy Traders are currently subscribed to this Leader.
+                </div>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left font-mono-nums text-xs">
+                    <thead>
+                      <tr className="border-b border-[#F1ECE1] font-sans text-[11px] font-bold text-[#6B726D]">
+                        <th className="pb-3 pr-3">Copy Trader</th>
+                        <th className="px-2.5 pb-3">Target MT5</th>
+                        <th className="px-2.5 pb-3">Connected capital</th>
+                        <th className="px-2.5 pb-3">Current balance</th>
+                        <th className="px-2.5 pb-3">Lot sizing</th>
+                        <th className="px-2.5 pb-3">Status</th>
+                        <th className="pb-3 pl-2.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1ECE1]">
+                      {subscribers.map((sub) => {
+                        const diff = Number(
+                          (sub.currentEquity - sub.initialBalance).toFixed(2)
+                        );
+                        return (
+                          <tr
+                            key={sub.id}
+                            className="transition-colors hover:bg-[#FAF7F0]"
+                          >
+                            <td className="whitespace-nowrap py-3 pr-3 font-sans">
+                              <Link
+                                href={`/admin/copy-traders/${sub.copierUserId}`}
+                                className="block font-extrabold text-[#111614] hover:text-[#0B5B37] hover:underline"
+                              >
+                                {sub.copierName}
+                              </Link>
+                              <span className="text-[10.5px] text-[#6B726D]">
+                                Expires{' '}
+                                {new Date(sub.expiryDate).toLocaleDateString()}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-[#5F6862]">
+                              {sub.mt5Server} (#{sub.mt5Login})
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 font-semibold text-[#111614]">
+                              $
+                              {sub.initialBalance.toLocaleString('en-US', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3">
+                              <span className="block font-extrabold text-[#0B5B37]">
+                                $
+                                {sub.currentEquity.toLocaleString('en-US', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </span>
+                              {sub.initialBalance > 0 && (
+                                <span
+                                  className={`text-[10.5px] font-semibold ${
+                                    diff >= 0
+                                      ? 'text-[#0B5B37]'
+                                      : 'text-[#C93B2B]'
+                                  }`}
+                                >
+                                  {diff >= 0
+                                    ? `+$${diff.toFixed(2)}`
+                                    : `-$${Math.abs(diff).toFixed(2)}`}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 text-[#111614]">
+                              {sub.lotSizingMode === 'PROPORTIONAL'
+                                ? `${sub.lotMultiplier}x Prop`
+                                : `${sub.lotSize} Lots`}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3 font-sans">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                  sub.status === 'ACTIVE'
+                                    ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                    : sub.status === 'REFUNDED'
+                                      ? 'bg-[#FEF3C7] text-[#92610B]'
+                                      : 'bg-[#F1ECE1] text-[#5F6862]'
+                                }`}
+                              >
+                                {sub.status}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap py-3 pl-2.5 text-right font-sans">
+                              <div className="inline-flex items-center gap-2">
+                                <Link
+                                  href={`/admin/copy-traders/${sub.copierUserId}`}
+                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDD7C8] bg-white px-3 text-[11px] font-bold text-[#111614] hover:border-[#0B5B37]/40 hover:text-[#0B5B37]"
+                                >
+                                  <Eye className="size-3" />
+                                  <span>Portfolio</span>
+                                </Link>
+                                {sub.status === 'ACTIVE' && (
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy === sub.id}
+                                    onClick={() =>
+                                      void handleRefundSubscriber(sub.id)
+                                    }
+                                    className="inline-flex h-8 items-center rounded-full border border-[#F5C6C2] bg-[#FDF1F1] px-3 text-[11px] font-bold text-[#C93B2B] hover:bg-[#C93B2B] hover:text-white disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {actionBusy === sub.id
+                                      ? 'Refunding...'
+                                      : 'Refund to Wallet'}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* ── 5. TRADE HISTORY ── */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex flex-col justify-between gap-3 border-b border-[#F1ECE1] pb-4 sm:flex-row sm:items-center">
+                <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111614]">
+                  <History className="size-4 text-[#0B5B37]" />
+                  <span>Trade History ({filteredTrades.length})</span>
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-[160px] flex-1 sm:flex-initial">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#6B726D]" />
+                    <input
+                      type="text"
+                      value={symbolSearch}
+                      onChange={(e) => setSymbolSearch(e.target.value)}
+                      placeholder="Search symbol..."
+                      className="h-9 w-full rounded-full border border-[#DDD7C8] bg-[#FAF7F0] pl-8 pr-3 text-xs text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="inline-flex rounded-full bg-[#EDE7D7] p-0.5 text-[11px] font-bold">
+                    {(['ALL', 'WINS', 'LOSSES'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setTradeFilter(f)}
+                        className={`rounded-full px-3 py-1 transition-colors cursor-pointer ${
+                          tradeFilter === f
+                            ? 'bg-[#0B5B37] text-white'
+                            : 'text-[#4B554F] hover:text-[#111614]'
+                        }`}
+                      >
+                        {f === 'ALL'
+                          ? 'All'
+                          : f === 'WINS'
+                            ? 'Profits'
+                            : 'Losses'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {filteredTrades.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#6B726D]">
+                  No closed trades recorded matching your filter.
+                </div>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left font-mono-nums text-xs">
+                    <thead>
+                      <tr className="border-b border-[#F1ECE1] font-sans text-[11px] font-bold text-[#6B726D]">
+                        <th className="pb-2.5 pr-3">Symbol</th>
+                        <th className="px-2.5 pb-2.5">Side</th>
+                        <th className="px-2.5 pb-2.5">Lots</th>
+                        <th className="px-2.5 pb-2.5">Entry → Exit</th>
+                        <th className="px-2.5 pb-2.5">Closed</th>
+                        <th className="pb-2.5 pl-2.5 text-right">
+                          Realized PnL
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1ECE1]">
+                      {filteredTrades.map((trade) => {
+                        const profit = trade.profit ?? 0;
+                        return (
+                          <tr
+                            key={trade.id}
+                            className="transition-colors hover:bg-[#FAF7F0]"
+                          >
+                            <td className="whitespace-nowrap py-2.5 pr-3 font-extrabold text-[#111614]">
+                              {trade.symbol}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                  trade.type === 'BUY'
+                                    ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                    : 'bg-[#FDF1F1] text-[#C93B2B]'
+                                }`}
+                              >
+                                {trade.type}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-[#111614]">
+                              {trade.lots}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-[#5F6862]">
+                              {trade.openPrice} → {trade.closePrice}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-[#6B726D]">
+                              {trade.closeTime || '—'}
+                            </td>
+                            <td className="whitespace-nowrap py-2.5 pl-2.5 text-right font-extrabold">
+                              <span
+                                className={
+                                  profit >= 0
+                                    ? 'text-[#0B5B37]'
+                                    : 'text-[#C93B2B]'
+                                }
+                              >
+                                {profit >= 0
+                                  ? `+$${profit.toFixed(2)}`
+                                  : `-$${Math.abs(profit).toFixed(2)}`}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* ── 6. LEADER WALLET HISTORY ── */}
+            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+              <div className="border-b border-[#F1ECE1] pb-4">
+                <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111614]">
+                  <Landmark className="size-4 text-[#0B5B37]" />
+                  <span>
+                    Leader Earnings Wallet History (
+                    {(data?.walletHistory || []).length})
+                  </span>
+                </h2>
+                <p className="mt-0.5 font-mono-nums text-xs text-[#6B726D]">
+                  Available:{' '}
+                  <strong className="text-[#0B5B37]">
+                    ${(data?.walletBalance || 0).toFixed(2)}
+                  </strong>{' '}
+                  · Total Withdrawn:{' '}
+                  <strong className="text-[#111614]">
+                    ${(data?.totalWithdrawn || 0).toFixed(2)}
+                  </strong>
+                </p>
+              </div>
+
+              {!data?.walletHistory || data.walletHistory.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#6B726D]">
+                  No wallet transactions recorded for this Leader yet.
+                </div>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-left font-mono-nums text-xs">
+                    <thead>
+                      <tr className="border-b border-[#F1ECE1] font-sans text-[11px] font-bold text-[#6B726D]">
+                        <th className="pb-2.5 pr-3">Date</th>
+                        <th className="px-2.5 pb-2.5">Type</th>
+                        <th className="px-2.5 pb-2.5">Description</th>
+                        <th className="px-2.5 pb-2.5">Status</th>
+                        <th className="pb-2.5 pl-2.5 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1ECE1]">
+                      {data.walletHistory.map((tx) => (
+                        <tr
+                          key={tx.id}
+                          className="transition-colors hover:bg-[#FAF7F0]"
+                        >
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-[#6B726D]">
+                            {new Date(tx.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-sans">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                tx.direction === 'CREDIT'
+                                  ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                  : 'bg-[#FEF3C7] text-[#92610B]'
+                              }`}
+                            >
+                              {tx.type}
+                            </span>
+                          </td>
+                          <td className="min-w-[180px] px-2.5 py-2.5 font-sans text-[#111614]">
+                            {tx.description}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2.5 font-sans">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                tx.status === 'COMPLETED'
+                                  ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                  : tx.status === 'FAILED'
+                                    ? 'bg-[#FDF1F1] text-[#C93B2B]'
+                                    : 'bg-[#FEF3C7] text-[#92610B]'
+                              }`}
+                            >
+                              {tx.status}
+                            </span>
+                          </td>
+                          <td
+                            className={`whitespace-nowrap py-2.5 pl-2.5 text-right font-extrabold ${
+                              tx.direction === 'CREDIT'
+                                ? 'text-[#0B5B37]'
+                                : 'text-[#111614]'
+                            }`}
+                          >
+                            {tx.direction === 'CREDIT' ? '+' : '-'}$
+                            {tx.amount.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </AdminShell>
   );
 }
-
