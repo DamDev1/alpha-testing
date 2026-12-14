@@ -260,7 +260,10 @@ export default function AdminPortalView() {
           </span>
         </Link>
 
-        <div className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs">
+        <Link
+          href="/admin/payouts"
+          className="group rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs transition-all hover:border-[#0B5B37]/40"
+        >
           <span className="text-[11px] font-semibold text-[#6B726D]">
             Pending Payouts
           </span>
@@ -271,10 +274,11 @@ export default function AdminPortalView() {
           >
             {pendingPayouts.length}
           </span>
-          <span className="mt-2 block text-[11px] text-[#6B726D]">
-            Bank transfer queue
+          <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#0B5B37] transition-transform group-hover:translate-x-0.5">
+            <span>Confirm payouts</span>
+            <ArrowRight className="size-3" />
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* Quick Directory Cards */}
@@ -386,12 +390,21 @@ export default function AdminPortalView() {
               funds to their available balance.
             </p>
           </div>
-          {pendingPayouts.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold text-[#92610B]">
-              <Clock className="size-3" />
-              <span>{pendingPayouts.length} pending</span>
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {pendingPayouts.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold text-[#92610B]">
+                <Clock className="size-3" />
+                <span>{pendingPayouts.length} pending</span>
+              </span>
+            )}
+            <Link
+              href="/admin/payouts"
+              className="inline-flex items-center gap-1 rounded-full border border-[#DDD7C8] bg-[#FAF7F0] px-3 py-1 text-[11px] font-bold text-[#0B5B37] hover:bg-[#E5F4EC]"
+            >
+              <span>Manage all</span>
+              <ArrowRight className="size-3" />
+            </Link>
+          </div>
         </div>
 
         {payoutRequests.length === 0 ? (

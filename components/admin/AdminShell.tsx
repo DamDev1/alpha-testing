@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Activity,
+  Banknote,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -26,6 +27,7 @@ const getServerSnapshot = () => false;
 const ADMIN_DESKTOP_NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/traders', label: 'Leaders', icon: ShieldCheck },
+  { href: '/admin/payouts', label: 'Payouts', icon: Banknote },
   { href: '/admin/marketplace', label: 'Marketplace', icon: Store },
   { href: '/admin/copy-traders', label: 'Copiers', icon: Users },
   { href: '/admin/audit', label: 'Audit', icon: Activity },
@@ -35,7 +37,7 @@ const ADMIN_DESKTOP_NAV = [
 const ADMIN_MOBILE_NAV = [
   { href: '/admin', mobileLabel: 'Overview', icon: LayoutDashboard },
   { href: '/admin/traders', mobileLabel: 'Leaders', icon: ShieldCheck },
-  { href: '/admin/marketplace', mobileLabel: 'Market', icon: Store },
+  { href: '/admin/payouts', mobileLabel: 'Payouts', icon: Banknote },
   { href: '/admin/copy-traders', mobileLabel: 'Copiers', icon: Users },
   { href: '/admin/audit', mobileLabel: 'Audit', icon: Activity },
 ] as const;
@@ -193,6 +195,14 @@ export default function AdminShell({
                       </div>
 
                       <div className="py-1">
+                        <Link
+                          href="/admin/payouts"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#2E3632] transition-colors hover:bg-[#FAF7F0] hover:text-[#0B5B37]"
+                        >
+                          <Banknote className="size-3.5 text-[#0B5B37]" />
+                          <span>Payout Requests</span>
+                        </Link>
                         <Link
                           href="/admin/marketplace"
                           onClick={() => setMenuOpen(false)}
