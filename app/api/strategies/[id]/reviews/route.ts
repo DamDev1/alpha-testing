@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
@@ -8,7 +9,7 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(req: NextRequest, context: RouteContext) {
+async function handleGET(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 }
 
-export async function POST(req: NextRequest, context: RouteContext) {
+async function handlePOST(req: NextRequest, context: RouteContext) {
   try {
     const token = req.cookies.get('token')?.value;
     const authHeader = req.headers.get('authorization');
@@ -88,3 +89,6 @@ export async function POST(req: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withAudit(handleGET);
+export const POST = withAudit(handlePOST);

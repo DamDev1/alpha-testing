@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
@@ -17,7 +18,7 @@ function cleanBankField(val: unknown, isAccount: boolean): string {
   return trimmed;
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   try {
     const cookieToken = req.cookies.get('token')?.value;
     const authHeader = req.headers.get('authorization');
@@ -93,3 +94,5 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const PATCH = withAudit(handlePATCH);

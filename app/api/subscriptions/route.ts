@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Subscription from '@/models/Subscription';
@@ -19,7 +20,7 @@ import {
   syncFleetCopierConfig,
 } from '@/lib/fleet';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
     if (!token) {
@@ -105,7 +106,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
     const authHeader = req.headers.get('authorization');
@@ -512,3 +513,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withAudit(handleGET);
+export const POST = withAudit(handlePOST);

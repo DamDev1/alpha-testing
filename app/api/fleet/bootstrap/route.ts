@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
@@ -39,7 +40,7 @@ async function handleBootstrap(req: NextRequest) {
   return NextResponse.json(result, { status: result.ok ? 200 : 502 });
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     return await handleBootstrap(req);
   } catch (error: unknown) {
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     return await handleBootstrap(req);
   } catch (error: unknown) {
@@ -56,3 +57,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withAudit(handleGET);
+export const POST = withAudit(handlePOST);

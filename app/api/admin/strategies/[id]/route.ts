@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Strategy from '@/models/Strategy';
@@ -222,21 +223,21 @@ async function handleAdminAction(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   return handleAdminAction(req, context);
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   return handleAdminAction(req, context);
 }
 
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -260,3 +261,7 @@ export async function DELETE(
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const PATCH = withAudit(handlePATCH);
+export const POST = withAudit(handlePOST);
+export const DELETE = withAudit(handleDELETE);

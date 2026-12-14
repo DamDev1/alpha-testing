@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
@@ -7,7 +8,7 @@ import {
   sendPasswordResetOtpEmail,
 } from '@/lib/email';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : '';
@@ -46,3 +47,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const POST = withAudit(handlePOST);

@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
@@ -11,7 +12,7 @@ function safeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const signature = req.headers.get('verif-hash');
     const secretHash = process.env.FLUTTERWAVE_WEBHOOK_HASH?.trim();
@@ -81,3 +82,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const POST = withAudit(handlePOST);

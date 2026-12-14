@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
@@ -12,7 +13,7 @@ import { settleSubscriptionGuarantee } from '@/lib/escrow';
 import { dispatchNotification } from '@/lib/notifications';
 import { getUserWalletHistory } from '@/lib/walletHistory';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
     if (!token) {
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const token = req.cookies.get('token')?.value;
     if (!token) {
@@ -405,3 +406,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withAudit(handleGET);
+export const POST = withAudit(handlePOST);

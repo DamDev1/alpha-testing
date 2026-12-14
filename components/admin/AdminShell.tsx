@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
+  Activity,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -22,12 +23,21 @@ const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
-const ADMIN_NAV_ITEMS = [
-  { href: '/admin', label: 'Overview', mobileLabel: 'Overview', icon: LayoutDashboard },
-  { href: '/admin/traders', label: 'Leaders', mobileLabel: 'Leaders', icon: ShieldCheck },
-  { href: '/admin/marketplace', label: 'Marketplace', mobileLabel: 'Market', icon: Store },
-  { href: '/admin/copy-traders', label: 'Copiers', mobileLabel: 'Copiers', icon: Users },
-  { href: '/admin/rules', label: 'Rules', mobileLabel: 'Rules', icon: Settings },
+const ADMIN_DESKTOP_NAV = [
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin/traders', label: 'Leaders', icon: ShieldCheck },
+  { href: '/admin/marketplace', label: 'Marketplace', icon: Store },
+  { href: '/admin/copy-traders', label: 'Copiers', icon: Users },
+  { href: '/admin/audit', label: 'Audit', icon: Activity },
+  { href: '/admin/rules', label: 'Rules', icon: Settings },
+] as const;
+
+const ADMIN_MOBILE_NAV = [
+  { href: '/admin', mobileLabel: 'Overview', icon: LayoutDashboard },
+  { href: '/admin/traders', mobileLabel: 'Leaders', icon: ShieldCheck },
+  { href: '/admin/marketplace', mobileLabel: 'Market', icon: Store },
+  { href: '/admin/copy-traders', mobileLabel: 'Copiers', icon: Users },
+  { href: '/admin/audit', mobileLabel: 'Audit', icon: Activity },
 ] as const;
 
 interface AdminShellProps {
@@ -121,7 +131,7 @@ export default function AdminShell({
               aria-label="Admin navigation"
               className="hidden items-center gap-6 md:flex"
             >
-              {ADMIN_NAV_ITEMS.map((item) => {
+              {ADMIN_DESKTOP_NAV.map((item) => {
                 const active = isNavItemActive(pathname, item.href);
                 return (
                   <Link
@@ -200,6 +210,14 @@ export default function AdminShell({
                           <span>Leaderboard</span>
                         </Link>
                         <Link
+                          href="/admin/audit"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#2E3632] transition-colors hover:bg-[#FAF7F0] hover:text-[#0B5B37]"
+                        >
+                          <Activity className="size-3.5 text-[#0B5B37]" />
+                          <span>Audit &amp; Monitor</span>
+                        </Link>
+                        <Link
                           href="/admin/rules"
                           onClick={() => setMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#2E3632] transition-colors hover:bg-[#FAF7F0] hover:text-[#0B5B37]"
@@ -242,7 +260,7 @@ export default function AdminShell({
               className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E7E1D3] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
             >
               <div className="grid h-[58px] grid-cols-5">
-                {ADMIN_NAV_ITEMS.map((item) => {
+                {ADMIN_MOBILE_NAV.map((item) => {
                   const Icon = item.icon;
                   const active = isNavItemActive(pathname, item.href);
                   return (

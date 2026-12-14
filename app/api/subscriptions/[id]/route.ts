@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/mongodb';
@@ -213,7 +214,7 @@ async function recordClosedPositions(sub: ISubscription, closed: MT5ClosedPositi
   }
 }
 
-export async function PATCH(req: NextRequest, context: RouteContext) {
+async function handlePATCH(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
 
@@ -375,3 +376,5 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const PATCH = withAudit(handlePATCH);

@@ -3,6 +3,7 @@ import Subscription from '@/models/Subscription';
 import Strategy from '@/models/Strategy';
 import CopierAccount from '@/models/CopierAccount';
 import { decryptPassword } from '@/lib/crypto';
+import { recordAuditEvent } from '@/lib/audit';
 
 export type FleetRole = 'MASTER' | 'COPIER';
 
@@ -133,11 +134,21 @@ export function generateFleetSyncKey(): string {
 async function fetchJsonWithTimeout<T>(
   url: string,
   init: RequestInit,
-  timeoutMs: number = DEFAULT_TIMEOUT_MS
-): Promise<{ status: number; data: T | null; error?: string }> {
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  options?: { skipAudit?: boolean }
+): Promise<{ status: number; data: T | null; error?: string; durationMs?: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const apiKey = getFleetApiKey();
+  const startMs = Date.now();
+  const method = (init.method || 'GET').toUpperCase();
+  let safePath = url;
+  try {
+    const parsedUrl = new URL(url);
+    safePath = `${parsedUrl.host}${parsedUrl.pathname}`;
+  } catch {
+    // keep raw string
+  }
 
   try {
     const res = await fetch(url, {
@@ -150,6 +161,7 @@ async function fetchJsonWithTimeout<T>(
         ...(init.headers || {}),
       },
     });
+    const durationMs = Date.now() - startMs;
     const text = await res.text();
     let parsed: T | null = null;
     if (text) {
@@ -159,11 +171,51 @@ async function fetchJsonWithTimeout<T>(
         parsed = null;
       }
     }
-    return { status: res.status, data: parsed };
+
+    if (!options?.skipAudit && (res.status >= 400 || durationMs >= 2000)) {
+      const errMsg =
+        parsed &&
+        typeof parsed === 'object' &&
+        'error' in parsed &&
+        typeof (parsed as { error?: unknown }).error === 'string'
+          ? (parsed as { error: string }).error
+          : undefined;
+      void recordAuditEvent({
+        category: 'FLEET',
+        method,
+        route: `fleet:${safePath}`,
+        statusCode: res.status,
+        durationMs,
+        actorRole: 'SYSTEM',
+        summary:
+          res.status >= 400
+            ? `Fleet call failed (${res.status}): ${safePath}`
+            : `Slow Fleet call (${durationMs}ms): ${safePath}`,
+        errorMessage: errMsg,
+      });
+    }
+
+    return { status: res.status, data: parsed, durationMs };
   } catch (err: unknown) {
+    const durationMs = Date.now() - startMs;
     const message =
       err instanceof Error ? err.message : 'Fleet service request failed';
-    return { status: 0, data: null, error: message };
+
+    if (!options?.skipAudit) {
+      void recordAuditEvent({
+        category: 'FLEET',
+        level: 'ERROR',
+        method,
+        route: `fleet:${safePath}`,
+        statusCode: 0,
+        durationMs,
+        actorRole: 'SYSTEM',
+        summary: `Fleet unreachable: ${safePath}`,
+        errorMessage: message,
+      });
+    }
+
+    return { status: 0, data: null, error: message, durationMs };
   } finally {
     clearTimeout(timer);
   }
@@ -900,4 +952,119 @@ export async function ensureUserFleetRoomsRunning(
 
   userEnsureInFlight.set(cacheKey, work);
   return work;
+}
+
+export interface FleetServiceProbe {
+  configured: boolean;
+  reachable: boolean;
+  statusCode: number;
+  latencyMs: number;
+  urlHost?: string;
+  uptimeSec?: number;
+  details?: Record<string, unknown>;
+  error?: string;
+}
+
+export interface LiveFleetHealthSnapshot {
+  executionMode: string;
+  checkedAt: string;
+  signalServer: FleetServiceProbe;
+  orchestrator: FleetServiceProbe;
+  runningContainerKeys: string[];
+}
+
+export async function pingFleetHealth(): Promise<LiveFleetHealthSnapshot> {
+  const executionMode = process.env.EXECUTION_MODE?.trim() || 'legacy';
+  const signalUrl = getSignalServerUrl();
+  const orchUrl = getFleetOrchestratorUrl();
+
+  const probeEndpoint = async (
+    baseUrl: string | null,
+    path: string
+  ): Promise<FleetServiceProbe> => {
+    if (!baseUrl) {
+      return {
+        configured: false,
+        reachable: false,
+        statusCode: 0,
+        latencyMs: 0,
+        error: 'Not configured in environment',
+      };
+    }
+    let urlHost = baseUrl;
+    try {
+      urlHost = new URL(baseUrl).host;
+    } catch {
+      // keep raw
+    }
+    const res = await fetchJsonWithTimeout<Record<string, unknown>>(
+      `${baseUrl}${path}`,
+      { method: 'GET' },
+      5000,
+      { skipAudit: true }
+    );
+    const ok = res.status >= 200 && res.status < 300;
+    return {
+      configured: true,
+      reachable: ok,
+      statusCode: res.status,
+      latencyMs: res.durationMs ?? 0,
+      urlHost,
+      uptimeSec:
+        typeof res.data?.uptimeSec === 'number'
+          ? res.data.uptimeSec
+          : undefined,
+      details: res.data ?? undefined,
+      error: ok
+        ? undefined
+        : res.error ||
+          (typeof res.data?.error === 'string'
+            ? res.data.error
+            : `HTTP ${res.status}`),
+    };
+  };
+
+  const [signalServer, orchestrator, containersRes] = await Promise.all([
+    probeEndpoint(signalUrl, '/health'),
+    probeEndpoint(orchUrl, '/health'),
+    orchUrl
+      ? fetchJsonWithTimeout<{
+          containers?: Array<{ accountKey?: string; status?: string }>;
+          nodes?: Array<{
+            containers?: Array<{ accountKey?: string; status?: string }>;
+          }>;
+        }>(`${orchUrl}/containers/status`, { method: 'GET' }, 5000, {
+          skipAudit: true,
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const runningKeys = new Set<string>();
+  const statusData = containersRes?.data;
+  if (statusData?.containers && Array.isArray(statusData.containers)) {
+    for (const c of statusData.containers) {
+      if (c.accountKey && (!c.status || c.status === 'RUNNING')) {
+        runningKeys.add(c.accountKey);
+      }
+    }
+  }
+  if (statusData?.nodes && Array.isArray(statusData.nodes)) {
+    for (const n of statusData.nodes) {
+      if (Array.isArray(n.containers)) {
+        for (const c of n.containers) {
+          if (c.accountKey && (!c.status || c.status === 'RUNNING')) {
+            runningKeys.add(c.accountKey);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    executionMode,
+    checkedAt: new Date().toISOString(),
+    signalServer,
+    orchestrator,
+    runningContainerKeys: Array.from(runningKeys),
+  };
 }

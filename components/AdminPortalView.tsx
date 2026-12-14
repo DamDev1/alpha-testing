@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
+  Activity,
   AlertCircle,
   ArrowRight,
   Building,
@@ -154,6 +155,14 @@ export default function AdminPortalView() {
             />
             <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
+
+          <Link
+            href="/admin/audit"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37]"
+          >
+            <Activity className="size-3.5 text-[#0B5B37]" />
+            <span>Audit &amp; Health</span>
+          </Link>
 
           <Link
             href="/admin/marketplace"

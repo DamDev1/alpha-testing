@@ -1,3 +1,4 @@
+import { withAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import User from '@/models/User';
@@ -23,7 +24,7 @@ function requireAdmin(req: NextRequest) {
   return user;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const admin = requireAdmin(req);
     if (!admin) {
@@ -166,7 +167,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const admin = requireAdmin(req);
     if (!admin) {
@@ -336,3 +337,5 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export const GET = withAudit(handleGET);
+export const POST = withAudit(handlePOST);
