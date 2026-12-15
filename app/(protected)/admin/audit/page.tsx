@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Play,
   Radio,
   RefreshCw,
   Search,
@@ -149,6 +150,7 @@ export default function AdminAuditPage() {
   const [fleetHealth, setFleetHealth] = useState<FleetHealthData | null>(null);
   const [loading, setLoading] = useState(true);
   const [pingingFleet, setPingingFleet] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [agentHealthFilter, setAgentHealthFilter] =
@@ -235,6 +237,37 @@ export default function AdminAuditPage() {
     return () => clearInterval(id);
   }, [autoRefresh, fetchAudit]);
 
+  const handleBootstrapAllMt5 = async () => {
+    setBootstrapping(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/fleet/bootstrap', { method: 'POST' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          (Array.isArray(json.errors) && json.errors[0]) ||
+            json.error ||
+            'Failed to start MT5 rooms'
+        );
+      }
+      setFeedback({
+        type: 'success',
+        text: `Fleet bootstrap complete: ${json.mastersProvisioned ?? 0} leaders started (${json.mastersRunning ?? 0} already running), ${json.copiersProvisioned ?? 0} copiers started (${json.copiersRunning ?? 0} already running).`,
+      });
+      await fetchAudit(true);
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Failed to start MT5 rooms on Fleet',
+      });
+    } finally {
+      setBootstrapping(false);
+    }
+  };
+
   const handleClearRoutineLogs = async () => {
     setClearing(true);
     setFeedback(null);
@@ -313,8 +346,8 @@ export default function AdminAuditPage() {
               Audit &amp; System Monitor
             </h1>
             <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
-              30-day retention · Captures all 4xx/5xx errors, slow requests
-              (&gt;2s), API write actions, and live VPS / MT5 Fleet health.
+              Live VPS health, MT5 agents, and a 30-day log of API actions and
+              errors.
             </p>
           </div>
 
@@ -333,6 +366,17 @@ export default function AdminAuditPage() {
               />
               <span>{autoRefresh ? 'Live (15s)' : 'Auto-refresh'}</span>
             </button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={bootstrapping}
+              onClick={() => void handleBootstrapAllMt5()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F7C948] px-4 text-xs font-extrabold text-[#111614] shadow-xs transition-colors hover:bg-[#EFC03B] disabled:opacity-50 cursor-pointer"
+            >
+              <Play className="size-3.5 fill-current" />
+              <span>{bootstrapping ? 'Starting all...' : 'Start all MT5s'}</span>
+            </motion.button>
 
             <motion.button
               type="button"

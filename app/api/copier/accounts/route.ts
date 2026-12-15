@@ -15,6 +15,7 @@ import {
   buildFleetAccountKey,
   ensureUserFleetRoomsRunning,
   generateFleetSyncKey,
+  getRunningFleetAccountKeys,
   isFleetExecutionEnabled,
   provisionCopierContainer,
   syncFleetCopierConfig,
@@ -55,7 +56,12 @@ async function handleGET(req: NextRequest) {
     // 1. Fetch user's copier accounts
     let accounts = await CopierAccount.find({ userId: decoded.userId }).lean();
 
-    if (isFleetExecutionEnabled()) {
+    const fleetEnabled = isFleetExecutionEnabled();
+    const runningFleetKeys = fleetEnabled
+      ? await getRunningFleetAccountKeys(false).catch(() => null)
+      : null;
+
+    if (fleetEnabled) {
       void ensureUserFleetRoomsRunning(decoded.userId, decoded.role).catch(() => null);
     }
 
@@ -236,6 +242,17 @@ async function handleGET(req: NextRequest) {
           ? snap.positions.filter((p) => p.isAlphaSync).length
           : 0;
 
+        const accountKey = buildFleetAccountKey('COPIER', acc.login, acc.server);
+        const hbMs = acc.fleetLastHeartbeatAt
+          ? new Date(acc.fleetLastHeartbeatAt).getTime()
+          : 0;
+        const freshHeartbeat = hbMs > 0 && Date.now() - hbMs <= 3 * 60 * 1000;
+        const fleetLiveRunning = fleetEnabled
+          ? runningFleetKeys !== null
+            ? runningFleetKeys.has(accountKey) || freshHeartbeat
+            : freshHeartbeat || acc.fleetStatus === 'RUNNING'
+          : (acc.status || 'ONLINE') === 'ONLINE';
+
         return {
           id: String(acc._id),
           accountName: acc.accountName || `Account #${acc.login}`,
@@ -253,6 +270,8 @@ async function handleGET(req: NextRequest) {
           connectedTraderName: acc.connectedTraderName || null,
           connectedSubscriptionId: acc.connectedSubscriptionId ? String(acc.connectedSubscriptionId) : null,
           status: acc.status || 'ONLINE',
+          fleetStatus: acc.fleetStatus || 'NONE',
+          fleetLiveRunning,
           openPositionsCount,
           alphaSyncPositionsCount,
           createdAt: acc.createdAt,

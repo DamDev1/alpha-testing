@@ -118,21 +118,33 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
     return () => clearInterval(id);
   }, []);
 
-  const handleSyncLiveMt5 = async () => {
-    setSyncingMt5(true);
-    try {
-      await fetch('/api/strategies/sync', { method: 'POST' }).catch(() => null);
-      await refreshData();
-      setNowMs(Date.now());
-    } finally {
-      setSyncingMt5(false);
-    }
-  };
-
   const myStrategy = useMemo(
     () => selectPrimaryTraderStrategy(strategies, user),
     [strategies, user]
   );
+
+  const [mt5Notice, setMt5Notice] = useState<string | null>(null);
+
+  const handleSyncLiveMt5 = async () => {
+    setSyncingMt5(true);
+    setMt5Notice(null);
+    try {
+      const startRes = await fetch('/api/strategies/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ strategyId: myStrategy?.id }),
+      }).catch(() => null);
+      const startJson = startRes ? await startRes.json().catch(() => null) : null;
+      await fetch('/api/strategies/sync', { method: 'POST' }).catch(() => null);
+      await refreshData();
+      setNowMs(Date.now());
+      if (startJson?.message) {
+        setMt5Notice(startJson.message);
+      }
+    } finally {
+      setSyncingMt5(false);
+    }
+  };
 
   const status = myStrategy?.verifiedStatus;
   const displayName = myStrategy?.traderName || user?.name || 'Leader';
@@ -411,7 +423,7 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
               className="inline-flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#111614] bg-white px-4 text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#FAF7F0] disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw className={`size-3.5 ${syncingMt5 ? 'animate-spin' : ''}`} />
-              <span>{syncingMt5 ? 'Syncing...' : 'Refresh MT5'}</span>
+              <span>{syncingMt5 ? 'Starting MT5...' : 'Start / Refresh MT5'}</span>
             </motion.button>
           )}
 
@@ -434,6 +446,18 @@ export default function RealTraderDashboard({}: RealTraderDashboardProps) {
       </div>
 
       {/* ── HERO ROW: FOREST-GREEN EARNINGS CARD + DESKTOP MT5 STATUS CARD ── */}
+      {mt5Notice && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#D8E9DF] bg-[#E8F4ED] px-4 py-3 text-xs font-semibold text-[#0B5B37]">
+          <span>{mt5Notice}</span>
+          <button
+            type="button"
+            onClick={() => setMt5Notice(null)}
+            className="font-extrabold hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left 8 cols: Forest-Green Earnings Hero Card */}
         <motion.section

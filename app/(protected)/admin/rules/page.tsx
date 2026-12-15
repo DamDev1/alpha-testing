@@ -5,16 +5,47 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   ChevronRight,
   Coins,
+  Megaphone,
   ShieldCheck,
   Sliders,
   X,
 } from 'lucide-react';
 import AdminShell from '@/components/admin/AdminShell';
 import { Spinner } from '@/components/ui';
-import { PlatformSettingsConfig } from '@/types';
+import { AnnouncementTone, PlatformSettingsConfig } from '@/types';
+
+const ANNOUNCEMENT_PRESETS: Array<{
+  label: string;
+  tone: AnnouncementTone;
+  title: string;
+  message: string;
+}> = [
+  {
+    label: 'Upcoming update (MT5 restart)',
+    tone: 'warning',
+    title: 'Scheduled Update Coming Soon',
+    message:
+      'We are rolling out a quick platform update shortly. MT5 agents will briefly disconnect — once the update finishes, open My Agents and tap Start Agent to resume.',
+  },
+  {
+    label: 'Update live — restart your Agent',
+    tone: 'success',
+    title: 'Update Complete',
+    message:
+      'Phollo has been updated with new improvements. Please open My Agents (or My Strategy for Leaders) and click Start Agent if your MT5 shows offline.',
+  },
+  {
+    label: 'General notice',
+    tone: 'info',
+    title: 'Platform Notice',
+    message:
+      'Everything is running normally. Contact support if you need help reconnecting your MT5 account.',
+  },
+];
 
 export default function AdminPlatformRulesPage() {
   const [settings, setSettings] = useState<PlatformSettingsConfig>({
@@ -25,9 +56,14 @@ export default function AdminPlatformRulesPage() {
     minProbationGainPercent: 10,
     autoApproveAfterHours: 24,
     syncAgentMonthlyPrice: 10,
+    announcementEnabled: false,
+    announcementTitle: '',
+    announcementMessage: '',
+    announcementTone: 'warning',
   });
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -36,7 +72,7 @@ export default function AdminPlatformRulesPage() {
   const fetchSettings = useCallback(async () => {
     setLoadingSettings(true);
     try {
-      const res = await fetch('/api/admin/overview');
+      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.settings) setSettings(data.settings);
@@ -53,6 +89,46 @@ export default function AdminPlatformRulesPage() {
       void fetchSettings();
     });
   }, [fetchSettings]);
+
+  const handleSaveAnnouncement = async (nextEnabled?: boolean) => {
+    const enabled =
+      typeof nextEnabled === 'boolean'
+        ? nextEnabled
+        : Boolean(settings.announcementEnabled);
+
+    setSavingAnnouncement(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/overview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'UPDATE_ANNOUNCEMENT',
+          announcementEnabled: enabled,
+          announcementTitle: settings.announcementTitle || '',
+          announcementMessage: settings.announcementMessage || '',
+          announcementTone: settings.announcementTone || 'warning',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to save announcement');
+      }
+      if (data.settings) setSettings(data.settings);
+      setFeedback({
+        type: 'success',
+        text: data.message || 'Announcement updated.',
+      });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error ? err.message : 'Failed to save announcement',
+      });
+    } finally {
+      setSavingAnnouncement(false);
+    }
+  };
 
   const handleSaveRules = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +163,8 @@ export default function AdminPlatformRulesPage() {
     }
   };
 
+  const tone: AnnouncementTone = settings.announcementTone || 'warning';
+
   return (
     <AdminShell maxWidthClass="max-w-4xl">
       <div className="space-y-6">
@@ -104,11 +182,11 @@ export default function AdminPlatformRulesPage() {
           </nav>
 
           <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
-            Platform Rules &amp; Risk Thresholds
+            Platform Rules &amp; Update Notices
           </h1>
           <p className="mt-1 text-xs text-[#5F6862] sm:text-sm">
-            Configure fee percentages, Sync Agent pricing, copier quotas, and
-            live MT5 verification thresholds.
+            Broadcast upcoming update banners to all users and configure fee
+            splits, copier limits, and verification thresholds.
           </p>
         </div>
 
@@ -146,229 +224,434 @@ export default function AdminPlatformRulesPage() {
             <span>Loading platform rules...</span>
           </div>
         ) : (
-          <form onSubmit={handleSaveRules} className="space-y-5">
-            {/* Group 1: Pricing & Fees */}
-            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
-              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-[#E5F4EC] text-[#0B5B37]">
-                  <Coins className="size-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
-                    Fees &amp; Sync Agent Pricing
-                  </h2>
-                  <p className="text-[11.5px] text-[#6B726D]">
-                    Controls platform commission on Leader fees and monthly Sync
-                    Agent pricing.
-                  </p>
+          <div className="space-y-6">
+            {/* ── EDITABLE UPDATE ANNOUNCEMENT BANNER ── */}
+            <section className="rounded-3xl border-[1.5px] border-[#F3D56A] bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F1ECE1] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-[#92610B]">
+                    <Megaphone className="size-5" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-base font-extrabold text-[#111614]">
+                      System Update Announcement Banner
+                    </h2>
+                    <p className="text-xs text-[#6B726D]">
+                      Shown at the top of the app for all Copy Traders and
+                      Leaders when turned on.
+                    </p>
+                  </div>
                 </div>
+
+                {/* Live Status Toggle */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((s) => ({
+                      ...s,
+                      announcementEnabled: !s.announcementEnabled,
+                    }))
+                  }
+                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                    settings.announcementEnabled
+                      ? 'bg-[#0B5B37] text-white'
+                      : 'bg-[#EDE7D7] text-[#525B56]'
+                  }`}
+                >
+                  <span
+                    className={`size-2 rounded-full ${
+                      settings.announcementEnabled
+                        ? 'bg-[#F7C948]'
+                        : 'bg-[#8A928C]'
+                    }`}
+                  />
+                  <span>
+                    {settings.announcementEnabled ? 'Banner ON' : 'Banner OFF'}
+                  </span>
+                </button>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Platform subscription fee cut (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="50"
-                    required
-                    value={settings.platformFeePercent}
-                    onChange={(e) =>
+              {/* Quick Templates */}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-[#6B726D]">
+                  Quick fill:
+                </span>
+                {ANNOUNCEMENT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
                       setSettings((s) => ({
                         ...s,
-                        platformFeePercent: Number(e.target.value),
+                        announcementEnabled: true,
+                        announcementTone: preset.tone,
+                        announcementTitle: preset.title,
+                        announcementMessage: preset.message,
                       }))
                     }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                  <p className="mt-1 text-[11px] text-[#6B726D]">
-                    Leaders keep{' '}
-                    <strong className="font-mono-nums text-[#0B5B37]">
-                      {Math.max(0, 100 - settings.platformFeePercent)}%
-                    </strong>{' '}
-                    of each Copier payment.
-                  </p>
+                    className="rounded-full border border-[#DDD7C8] bg-[#FAF7F0] px-3 py-1 text-[11px] font-bold text-[#111614] transition-colors hover:border-[#0B5B37]/40 hover:text-[#0B5B37] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Banner title
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={settings.announcementTitle || ''}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          announcementTitle: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. Scheduled Update Coming Soon"
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 text-xs font-semibold text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Banner style
+                    </label>
+                    <select
+                      value={tone}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          announcementTone: e.target.value as AnnouncementTone,
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 text-xs font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none cursor-pointer"
+                    >
+                      <option value="warning">Warning (Upcoming update)</option>
+                      <option value="success">Success (Update complete)</option>
+                      <option value="info">Info (General notice)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Sync Agent monthly price (USD)
+                    Message shown to users
                   </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="500"
-                    step="0.5"
-                    required
-                    value={settings.syncAgentMonthlyPrice ?? 10}
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={settings.announcementMessage || ''}
                     onChange={(e) =>
                       setSettings((s) => ({
                         ...s,
-                        syncAgentMonthlyPrice: Number(e.target.value),
+                        announcementMessage: e.target.value,
                       }))
                     }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    placeholder="Write what users should know about the upcoming update or restart..."
+                    className="w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] p-3.5 text-xs leading-relaxed text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:bg-white focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#6B726D]">
-                    Charged per active Sync Agent every 30 days.
-                  </p>
+                </div>
+
+                {/* Live Preview */}
+                {(settings.announcementTitle || settings.announcementMessage) && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6B726D]">
+                      Live user preview
+                    </span>
+                    <div
+                      className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs ${
+                        tone === 'success'
+                          ? 'border-[#08462A] bg-[#0B5B37] text-white'
+                          : tone === 'info'
+                            ? 'border-[#CFE5D8] bg-[#E8F4ED] text-[#0B5B37]'
+                            : 'border-[#F3D56A] bg-[#FEF3C7] text-[#5E521C]'
+                      }`}
+                    >
+                      {tone === 'success' ? (
+                        <CheckCircle2 className="size-4 shrink-0 text-[#F7C948]" />
+                      ) : tone === 'warning' ? (
+                        <AlertTriangle className="size-4 shrink-0 text-[#9A6B16]" />
+                      ) : (
+                        <Megaphone className="size-4 shrink-0 text-[#0B5B37]" />
+                      )}
+                      <p className="min-w-0 flex-1 leading-relaxed">
+                        {settings.announcementTitle && (
+                          <strong
+                            className={`mr-1.5 font-extrabold ${
+                              tone === 'success' ? 'text-white' : 'text-[#111614]'
+                            }`}
+                          >
+                            {settings.announcementTitle}:
+                          </strong>
+                        )}
+                        <span>
+                          {settings.announcementMessage ||
+                            'Your announcement text will appear here.'}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                  {settings.announcementEnabled && (
+                    <button
+                      type="button"
+                      disabled={savingAnnouncement}
+                      onClick={() => void handleSaveAnnouncement(false)}
+                      className="h-10 rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#525B56] transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 cursor-pointer"
+                    >
+                      Turn off banner
+                    </button>
+                  )}
+
+                  <motion.button
+                    type="button"
+                    whileTap={!savingAnnouncement ? { scale: 0.98 } : undefined}
+                    disabled={savingAnnouncement}
+                    onClick={() => void handleSaveAnnouncement()}
+                    className="h-10 rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingAnnouncement
+                      ? 'Saving...'
+                      : settings.announcementEnabled
+                        ? 'Publish announcement'
+                        : 'Save announcement'}
+                  </motion.button>
                 </div>
               </div>
             </section>
 
-            {/* Group 2: Risk & Capacity */}
-            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
-              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92610B]">
-                  <Sliders className="size-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
-                    Capacity &amp; Drawdown Limits
-                  </h2>
-                  <p className="text-[11.5px] text-[#6B726D]">
-                    Protects copiers from overcrowded strategies and excessive
-                    drawdown.
-                  </p>
+            {/* ── PLATFORM RULES FORM ── */}
+            <form onSubmit={handleSaveRules} className="space-y-5">
+              {/* Group 1: Pricing & Fees */}
+              <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+                <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-[#E5F4EC] text-[#0B5B37]">
+                    <Coins className="size-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                      Fees &amp; Sync Agent Pricing
+                    </h2>
+                    <p className="text-[11.5px] text-[#6B726D]">
+                      Controls platform commission on Leader fees and monthly
+                      Sync Agent pricing.
+                    </p>
+                  </div>
                 </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Platform subscription fee cut (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="50"
+                      required
+                      value={settings.platformFeePercent}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          platformFeePercent: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                    <p className="mt-1 text-[11px] text-[#6B726D]">
+                      Leaders keep{' '}
+                      <strong className="font-mono-nums text-[#0B5B37]">
+                        {Math.max(0, 100 - settings.platformFeePercent)}%
+                      </strong>{' '}
+                      of each Copier payment.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Sync Agent monthly price (USD)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="500"
+                      step="0.5"
+                      required
+                      value={settings.syncAgentMonthlyPrice ?? 10}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          syncAgentMonthlyPrice: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                    <p className="mt-1 text-[11px] text-[#6B726D]">
+                      Charged per active Sync Agent every 30 days.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Group 2: Risk & Capacity */}
+              <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+                <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92610B]">
+                    <Sliders className="size-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                      Capacity &amp; Drawdown Limits
+                    </h2>
+                    <p className="text-[11.5px] text-[#6B726D]">
+                      Protects copiers from overcrowded strategies and excessive
+                      drawdown.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Max active copiers per Leader
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10000"
+                      required
+                      value={settings.maxCopiersPerTrader}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          maxCopiersPerTrader: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Max allowed drawdown threshold (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="80"
+                      required
+                      value={settings.maxAllowedDrawdownPercent}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          maxAllowedDrawdownPercent: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Group 3: Live MT5 Verification */}
+              <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
+                <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
+                  <span className="flex size-9 items-center justify-center rounded-xl border border-[#E7E1D3] bg-[#FAF7F0] text-[#0B5B37]">
+                    <ShieldCheck className="size-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-extrabold text-[#111614]">
+                      Live MT5 Verification Thresholds
+                    </h2>
+                    <p className="text-[11.5px] text-[#6B726D]">
+                      Requirements before a new Leader passes live verification
+                      and auto-publishes.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Min closed trades
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      value={settings.minProbationTrades ?? 3}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          minProbationTrades: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Min return target (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="500"
+                      required
+                      value={settings.minProbationGainPercent ?? 10}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          minProbationGainPercent: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#111614]">
+                      Auto-publish window (hours)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="168"
+                      required
+                      value={settings.autoApproveAfterHours ?? 24}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          autoApproveAfterHours: Number(e.target.value),
+                        }))
+                      }
+                      className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <div className="flex justify-end">
+                <motion.button
+                  type="submit"
+                  whileTap={!savingRules ? { scale: 0.98 } : undefined}
+                  disabled={savingRules}
+                  className="flex h-12 w-full items-center justify-center rounded-full bg-[#0B5B37] px-8 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:cursor-not-allowed disabled:bg-[#C6D1CA] sm:w-auto cursor-pointer"
+                >
+                  {savingRules ? 'Saving...' : 'Save platform rules'}
+                </motion.button>
               </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Max active copiers per Leader
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000"
-                    required
-                    value={settings.maxCopiersPerTrader}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        maxCopiersPerTrader: Number(e.target.value),
-                      }))
-                    }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Max allowed drawdown threshold (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="80"
-                    required
-                    value={settings.maxAllowedDrawdownPercent}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        maxAllowedDrawdownPercent: Number(e.target.value),
-                      }))
-                    }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Group 3: Live MT5 Verification */}
-            <section className="rounded-3xl border border-[#E7E1D3] bg-white p-5 shadow-xs sm:p-6">
-              <div className="flex items-center gap-2.5 border-b border-[#F1ECE1] pb-4">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-[#FAF7F0] text-[#0B5B37] border border-[#E7E1D3]">
-                  <ShieldCheck className="size-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-sm font-extrabold text-[#111614]">
-                    Live MT5 Verification Thresholds
-                  </h2>
-                  <p className="text-[11.5px] text-[#6B726D]">
-                    Requirements before a new Leader passes live verification
-                    and auto-publishes.
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Min closed trades
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={settings.minProbationTrades ?? 3}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        minProbationTrades: Number(e.target.value),
-                      }))
-                    }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Min return target (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="500"
-                    required
-                    value={settings.minProbationGainPercent ?? 10}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        minProbationGainPercent: Number(e.target.value),
-                      }))
-                    }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-[#111614]">
-                    Auto-publish window (hours)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="168"
-                    required
-                    value={settings.autoApproveAfterHours ?? 24}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        autoApproveAfterHours: Number(e.target.value),
-                      }))
-                    }
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-[#FAF7F0] px-4 font-mono-nums text-sm font-bold text-[#111614] focus:border-[#0B5B37] focus:bg-white focus:outline-none sm:text-xs"
-                  />
-                </div>
-              </div>
-            </section>
-
-            <div className="flex justify-end">
-              <motion.button
-                type="submit"
-                whileTap={!savingRules ? { scale: 0.98 } : undefined}
-                disabled={savingRules}
-                className="flex h-12 w-full items-center justify-center rounded-full bg-[#0B5B37] px-8 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:cursor-not-allowed disabled:bg-[#C6D1CA] sm:w-auto cursor-pointer"
-              >
-                {savingRules ? 'Saving...' : 'Save platform rules'}
-              </motion.button>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
       </div>
     </AdminShell>

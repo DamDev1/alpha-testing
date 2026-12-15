@@ -4,7 +4,11 @@ import React, { useState, use, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MotionConfig, motion } from 'framer-motion';
-import { useCopierAccount, useUpdateCopierAccount } from '@/lib/queries';
+import {
+  useCopierAccount,
+  useStartCopierAgent,
+  useUpdateCopierAccount,
+} from '@/lib/queries';
 import CopierTopNav from '@/components/copier/CopierTopNav';
 import {
   EditAgentModal,
@@ -23,6 +27,7 @@ import {
   Clock,
   Eye,
   Layers,
+  Play,
   RefreshCw,
   Server,
   ShieldCheck,
@@ -56,8 +61,13 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
     account?.connectedTrader?.subscriptionId || subscriptionIdParam || undefined;
 
   const updateMutation = useUpdateCopierAccount(accountId);
+  const startAgentMutation = useStartCopierAgent();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [startNotice, setStartNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [filterScope, setFilterScope] = useState<'alphasync' | 'all'>('alphasync');
 
   // Edit agent modal (Risk & Lot Size + MT5 Account)
@@ -78,6 +88,23 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
+  };
+
+  const handleRestartAgent = async () => {
+    setStartNotice(null);
+    try {
+      const res = await startAgentMutation.mutateAsync(accountId);
+      setStartNotice({
+        type: 'success',
+        text: res.message || 'Agent started! Your MT5 is coming back online.',
+      });
+      await refetch();
+    } catch (err: unknown) {
+      setStartNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to start MT5 agent.',
+      });
+    }
   };
 
   const handleSaveAgent = async (payload: EditAgentSavePayload) => {
@@ -152,10 +179,17 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
             <h1 className="font-mono-nums text-2xl font-extrabold tracking-tight text-[#111614] sm:text-3xl">
               Account #{account.login}
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1 text-xs font-bold text-[#0B5B37]">
-              <span className="size-2 rounded-full bg-[#16A34A]" />
-              Live MT5 sync
-            </span>
+            {account.fleetLiveRunning === false ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-bold text-[#92610B]">
+                <span className="size-2 rounded-full bg-[#D97706]" />
+                Offline
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1 text-xs font-bold text-[#0B5B37]">
+                <span className="size-2 rounded-full bg-[#16A34A]" />
+                Live MT5 sync
+              </span>
+            )}
           </div>
           <p className="mt-1 truncate text-xs text-[#6B726D]">
             {account.server}
@@ -194,6 +228,21 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {account.fleetLiveRunning === false && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => void handleRestartAgent()}
+              disabled={startAgentMutation.isPending}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#F7C948] px-4 text-xs font-extrabold text-[#111614] shadow-xs transition-colors hover:bg-[#EFC03B] disabled:opacity-60 cursor-pointer"
+            >
+              <Play className="size-3.5 fill-current" />
+              <span>
+                {startAgentMutation.isPending ? 'Starting MT5...' : 'Start Agent'}
+              </span>
+            </motion.button>
+          )}
+
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
@@ -216,6 +265,25 @@ function AccountDetailsContent({ paramsPromise }: { paramsPromise: Promise<{ id:
           </motion.button>
         </div>
       </div>
+
+      {startNotice && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            startNotice.type === 'success'
+              ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+              : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
+          }`}
+        >
+          <span>{startNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setStartNotice(null)}
+            className="font-extrabold hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 4 Financial Metric Cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

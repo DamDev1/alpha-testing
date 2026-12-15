@@ -100,6 +100,8 @@ export interface SyncAgentItem {
   expiryDate: string;
 }
 
+export type AnnouncementTone = 'info' | 'warning' | 'success';
+
 export interface PlatformSettingsConfig {
   platformFeePercent: number;
   maxCopiersPerTrader: number;
@@ -110,6 +112,11 @@ export interface PlatformSettingsConfig {
   minTrades90Days?: number;
   usdToNgnRate?: number;
   syncAgentMonthlyPrice?: number;
+  announcementEnabled?: boolean;
+  announcementTitle?: string;
+  announcementMessage?: string;
+  announcementTone?: AnnouncementTone;
+  announcementUpdatedAt?: string;
 }
 
 export interface ClosedTrade {

@@ -9,13 +9,19 @@ import {
   Bot,
   CheckCircle2,
   Lock,
+  Play,
   Plus,
   RefreshCw,
   Server,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
-import { queryKeys, useCopierAccounts, useTradeHistory } from '@/lib/queries';
+import {
+  queryKeys,
+  useCopierAccounts,
+  useStartCopierAgent,
+  useTradeHistory,
+} from '@/lib/queries';
 import CopierTopNav from '@/components/copier/CopierTopNav';
 import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
@@ -36,6 +42,8 @@ interface CopierAccountItem {
   connectedTraderName?: string | null;
   connectedStrategyTitle?: string | null;
   status?: string;
+  fleetStatus?: string;
+  fleetLiveRunning?: boolean;
   openPositionsCount: number;
   alphaSyncPositionsCount?: number;
 }
@@ -117,6 +125,34 @@ export default function MyAgentsView() {
   const [pauseTarget, setPauseTarget] = useState<Subscription | null>(null);
   const [pausing, setPausing] = useState(false);
   const [pauseError, setPauseError] = useState('');
+
+  // Self-start MT5 Agent state
+  const startAgentMutation = useStartCopierAgent();
+  const [startingAccountId, setStartingAccountId] = useState<string | null>(null);
+  const [agentActionNotice, setAgentActionNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const handleStartAgent = async (accountId: string) => {
+    setStartingAccountId(accountId);
+    setAgentActionNotice(null);
+    try {
+      const res = await startAgentMutation.mutateAsync(accountId);
+      setAgentActionNotice({
+        type: 'success',
+        text: res.message || 'Agent started! Your MT5 is booting back online.',
+      });
+      await refetch();
+    } catch (err: unknown) {
+      setAgentActionNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to start agent.',
+      });
+    } finally {
+      setStartingAccountId(null);
+    }
+  };
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 15_000);
@@ -438,6 +474,33 @@ export default function MyAgentsView() {
             </div>
           </div>
 
+          {/* Self-Start Agent Feedback */}
+          {agentActionNotice && (
+            <div
+              className={`mt-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+                agentActionNotice.type === 'success'
+                  ? 'border-[#D8E9DF] bg-[#E8F4ED] text-[#0B5B37]'
+                  : 'border-[#F5C6C2] bg-[#FDF1F1] text-[#C93B2B]'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {agentActionNotice.type === 'success' ? (
+                  <CheckCircle2 className="size-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="size-4 shrink-0" />
+                )}
+                <span>{agentActionNotice.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAgentActionNotice(null)}
+                className="font-extrabold hover:underline cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {/* Agent Slots Grid (Mobile stacked matching screenshot, Desktop 3-column grid) */}
           {loading ? (
             <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 md:gap-5">
@@ -455,6 +518,10 @@ export default function MyAgentsView() {
                   const sub = slot.subscription;
                   const todayPos = slot.todayProfit >= 0;
                   const sincePos = slot.sinceStartProfit >= 0;
+                  const isMt5Offline = slot.account?.fleetLiveRunning === false;
+                  const isStartingThis =
+                    Boolean(slot.account?.id) &&
+                    startingAccountId === slot.account?.id;
 
                   return (
                     <motion.article
@@ -466,7 +533,9 @@ export default function MyAgentsView() {
                         delay: idx * 0.05,
                         ease: [0.22, 1, 0.36, 1],
                       }}
-                      className="flex flex-col justify-between rounded-3xl border-[1.5px] border-[#0B5B37] bg-white p-5 shadow-xs"
+                      className={`flex flex-col justify-between rounded-3xl border-[1.5px] bg-white p-5 shadow-xs ${
+                        isMt5Offline ? 'border-[#EAB308]' : 'border-[#0B5B37]'
+                      }`}
                     >
                       <div>
                         {/* Card Top */}
@@ -474,11 +543,26 @@ export default function MyAgentsView() {
                           <h2 className="text-lg font-extrabold text-[#111614]">
                             Agent {slot.slotNumber}
                           </h2>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1 text-xs font-bold text-[#0B5B37]">
-                            <span className="size-2 rounded-full bg-[#16A34A]" />
-                            Running
-                          </span>
+                          {isMt5Offline ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-bold text-[#92610B]">
+                              <span className="size-2 rounded-full bg-[#D97706]" />
+                              Offline
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F4EC] px-3 py-1 text-xs font-bold text-[#0B5B37]">
+                              <span className="size-2 rounded-full bg-[#16A34A]" />
+                              Running
+                            </span>
+                          )}
                         </div>
+
+                        {isMt5Offline && slot.account && (
+                          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#F3D56A] bg-[#FEF9E3] px-3.5 py-2.5 text-[11px] text-[#5E521C]">
+                            <span className="font-semibold">
+                              MT5 closed after a server update. Tap Start Agent to resume.
+                            </span>
+                          </div>
+                        )}
 
                         {/* Leader Inner Box */}
                         <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-2xl bg-[#FAF6EE] p-3.5">
@@ -566,35 +650,52 @@ export default function MyAgentsView() {
                         </p>
                       </div>
 
-                      {/* Pause & Settings Buttons */}
-                      <div className="mt-4 grid grid-cols-2 gap-2.5">
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.97 }}
-                          onClick={() => {
-                            setPauseError('');
-                            setPauseTarget(sub);
-                          }}
-                          className="h-11 rounded-full border-[1.5px] border-[#111614] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#FAF7F0] cursor-pointer"
-                        >
-                          Pause
-                        </motion.button>
-
-                        {slot.account ? (
-                          <Link
-                            href={`/my-mt5-accounts/${slot.account.id}?subscriptionId=${encodeURIComponent(sub.id)}`}
-                            className="inline-flex h-11 items-center justify-center rounded-full border border-[#DDD7C8] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37]"
+                      {/* Start (only when offline) / Pause & Settings Buttons */}
+                      <div className="mt-4 space-y-2">
+                        {isMt5Offline && slot.account && (
+                          <motion.button
+                            type="button"
+                            whileTap={!isStartingThis ? { scale: 0.98 } : undefined}
+                            disabled={isStartingThis}
+                            onClick={() => void handleStartAgent(slot.account!.id)}
+                            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#0B5B37] text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-60 cursor-pointer"
                           >
-                            Settings
-                          </Link>
-                        ) : (
-                          <Link
-                            href="/wallet"
-                            className="inline-flex h-11 items-center justify-center rounded-full border border-[#DDD7C8] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37]"
-                          >
-                            Settings
-                          </Link>
+                            <Play className="size-3.5 fill-current" />
+                            <span>
+                              {isStartingThis ? 'Starting MT5...' : 'Start Agent'}
+                            </span>
+                          </motion.button>
                         )}
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => {
+                              setPauseError('');
+                              setPauseTarget(sub);
+                            }}
+                            className="h-11 rounded-full border-[1.5px] border-[#111614] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#FAF7F0] cursor-pointer"
+                          >
+                            Pause
+                          </motion.button>
+
+                          {slot.account ? (
+                            <Link
+                              href={`/my-mt5-accounts/${slot.account.id}?subscriptionId=${encodeURIComponent(sub.id)}`}
+                              className="inline-flex h-11 items-center justify-center rounded-full border border-[#DDD7C8] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37]"
+                            >
+                              Settings
+                            </Link>
+                          ) : (
+                            <Link
+                              href="/wallet"
+                              className="inline-flex h-11 items-center justify-center rounded-full border border-[#DDD7C8] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:border-[#0B5B37]/45 hover:text-[#0B5B37]"
+                            >
+                              Settings
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     </motion.article>
                   );

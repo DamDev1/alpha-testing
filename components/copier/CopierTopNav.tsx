@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
 import LandingBrand from '@/components/landing/LandingBrand';
+import PlatformAnnouncementBanner from '@/components/common/PlatformAnnouncementBanner';
 
 const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -333,6 +334,8 @@ export default function CopierTopNav({ onOpenNotifications }: CopierTopNavProps)
           </div>
         </div>
       </header>
+
+      <PlatformAnnouncementBanner />
 
       {/* Mobile Fixed 5-Tab Bottom Navigation Bar (Portaled to body to prevent iOS Safari detachment) */}
       {mounted &&

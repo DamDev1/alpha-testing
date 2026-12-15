@@ -12,6 +12,7 @@ import {
   buildFleetAccountKey,
   deprovisionCopierContainerIfIdle,
   generateFleetSyncKey,
+  getRunningFleetAccountKeys,
   isFleetExecutionEnabled,
   provisionCopierContainer,
   syncFleetCopierConfig,
@@ -295,6 +296,21 @@ async function handleGET(req: NextRequest, context: RouteContext) {
           isAlphaSync: false,
         }));
 
+    const fleetEnabled = isFleetExecutionEnabled();
+    const runningFleetKeys = fleetEnabled
+      ? await getRunningFleetAccountKeys(false).catch(() => null)
+      : null;
+    const accountKey = buildFleetAccountKey('COPIER', account.login, account.server);
+    const hbMs = account.fleetLastHeartbeatAt
+      ? new Date(account.fleetLastHeartbeatAt).getTime()
+      : 0;
+    const freshHeartbeat = hbMs > 0 && Date.now() - hbMs <= 3 * 60 * 1000;
+    const fleetLiveRunning = fleetEnabled
+      ? runningFleetKeys !== null
+        ? runningFleetKeys.has(accountKey) || freshHeartbeat
+        : freshHeartbeat || account.fleetStatus === 'RUNNING'
+      : (account.status || 'ONLINE') === 'ONLINE';
+
     return NextResponse.json({
       account: {
         id: String(account._id),
@@ -308,6 +324,8 @@ async function handleGET(req: NextRequest, context: RouteContext) {
         currency: account.currency || 'USD',
         leverage: account.leverage || 500,
         status: account.status || 'ONLINE',
+        fleetStatus: account.fleetStatus || 'NONE',
+        fleetLiveRunning,
         connectedTrader,
         connectedTraders,
         connectedAt: account.createdAt,

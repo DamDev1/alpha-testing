@@ -38,6 +38,8 @@ export interface CopierAccountItem {
   connectedTraderName?: string | null;
   connectedStrategyTitle?: string | null;
   status?: string;
+  fleetStatus?: string;
+  fleetLiveRunning?: boolean;
   connectedAt?: string;
   isSimulated?: boolean;
 }
@@ -246,6 +248,29 @@ export function useBuySyncAgent() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+    },
+  });
+}
+
+// ── START / RESTART A COPIER MT5 AGENT ROOM ──
+export function useStartCopierAgent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (accountId: string) => {
+      const res = await fetch(
+        `/api/copier/accounts/${encodeURIComponent(accountId)}/start`,
+        { method: 'POST' }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to start MT5 agent.');
+      }
+      return data as { success: boolean; status?: string; message: string };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all });
     },
   });
 }

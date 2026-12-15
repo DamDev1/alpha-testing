@@ -273,7 +273,63 @@ async function handlePOST(req: NextRequest) {
       });
     }
 
-    // 5. UPDATE GLOBAL PLATFORM SETTINGS
+    // 5. UPDATE ANNOUNCEMENT / SYSTEM UPDATE BANNER
+    if (action === 'UPDATE_ANNOUNCEMENT') {
+      const announcementEnabled = Boolean(body.announcementEnabled);
+      const announcementTitle = String(body.announcementTitle ?? '').trim().slice(0, 120);
+      const announcementMessage = String(body.announcementMessage ?? '').trim().slice(0, 500);
+      const rawTone = String(body.announcementTone ?? 'warning').toLowerCase();
+      const announcementTone =
+        rawTone === 'info' || rawTone === 'success' || rawTone === 'warning'
+          ? rawTone
+          : 'warning';
+
+      if (announcementEnabled && !announcementMessage) {
+        return NextResponse.json(
+          { error: 'Please enter an announcement message before turning the banner on.' },
+          { status: 400 }
+        );
+      }
+
+      const updated = await PlatformSettings.findOneAndUpdate(
+        { key: 'GLOBAL' },
+        {
+          $set: {
+            key: 'GLOBAL',
+            announcementEnabled,
+            announcementTitle,
+            announcementMessage,
+            announcementTone,
+            announcementUpdatedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      return NextResponse.json({
+        success: true,
+        settings: {
+          platformFeePercent: updated.platformFeePercent,
+          maxCopiersPerTrader: updated.maxCopiersPerTrader,
+          maxAllowedDrawdownPercent: updated.maxAllowedDrawdownPercent,
+          minProbationTrades: updated.minProbationTrades,
+          minProbationGainPercent: updated.minProbationGainPercent,
+          autoApproveAfterHours: updated.autoApproveAfterHours,
+          minTrades90Days: updated.minProbationTrades,
+          syncAgentMonthlyPrice: updated.syncAgentMonthlyPrice ?? 10,
+          announcementEnabled: Boolean(updated.announcementEnabled),
+          announcementTitle: updated.announcementTitle || '',
+          announcementMessage: updated.announcementMessage || '',
+          announcementTone: updated.announcementTone || 'warning',
+          announcementUpdatedAt: updated.announcementUpdatedAt?.toISOString(),
+        },
+        message: announcementEnabled
+          ? 'Update announcement published to all users.'
+          : 'Update announcement turned off.',
+      });
+    }
+
+    // 6. UPDATE GLOBAL PLATFORM SETTINGS
     if (action === 'UPDATE_PLATFORM_SETTINGS') {
       const platformFeePercent = Math.min(50, Math.max(0, Number(body.platformFeePercent ?? 10)));
       const maxCopiersPerTrader = Math.min(10000, Math.max(1, Number(body.maxCopiersPerTrader ?? 5)));
@@ -298,19 +354,38 @@ async function handlePOST(req: NextRequest) {
         Math.max(1, Number(body.syncAgentMonthlyPrice ?? 10))
       );
 
+      const updateFields: Record<string, unknown> = {
+        key: 'GLOBAL',
+        platformFeePercent,
+        maxCopiersPerTrader,
+        maxAllowedDrawdownPercent,
+        minProbationTrades,
+        minProbationGainPercent,
+        autoApproveAfterHours,
+        minTrades90Days: minProbationTrades,
+        syncAgentMonthlyPrice,
+      };
+
+      if (body.announcementEnabled !== undefined) {
+        updateFields.announcementEnabled = Boolean(body.announcementEnabled);
+        updateFields.announcementUpdatedAt = new Date();
+      }
+      if (body.announcementTitle !== undefined) {
+        updateFields.announcementTitle = String(body.announcementTitle).trim().slice(0, 120);
+      }
+      if (body.announcementMessage !== undefined) {
+        updateFields.announcementMessage = String(body.announcementMessage).trim().slice(0, 500);
+      }
+      if (body.announcementTone !== undefined) {
+        const t = String(body.announcementTone).toLowerCase();
+        if (t === 'info' || t === 'warning' || t === 'success') {
+          updateFields.announcementTone = t;
+        }
+      }
+
       const updated = await PlatformSettings.findOneAndUpdate(
         { key: 'GLOBAL' },
-        {
-          key: 'GLOBAL',
-          platformFeePercent,
-          maxCopiersPerTrader,
-          maxAllowedDrawdownPercent,
-          minProbationTrades,
-          minProbationGainPercent,
-          autoApproveAfterHours,
-          minTrades90Days: minProbationTrades,
-          syncAgentMonthlyPrice,
-        },
+        { $set: updateFields },
         { upsert: true, new: true }
       );
 
@@ -325,6 +400,11 @@ async function handlePOST(req: NextRequest) {
           autoApproveAfterHours: updated.autoApproveAfterHours,
           minTrades90Days: updated.minProbationTrades,
           syncAgentMonthlyPrice: updated.syncAgentMonthlyPrice ?? 10,
+          announcementEnabled: Boolean(updated.announcementEnabled),
+          announcementTitle: updated.announcementTitle || '',
+          announcementMessage: updated.announcementMessage || '',
+          announcementTone: updated.announcementTone || 'warning',
+          announcementUpdatedAt: updated.announcementUpdatedAt?.toISOString(),
         },
         message: 'Global platform rules updated and saved to MongoDB.',
       });

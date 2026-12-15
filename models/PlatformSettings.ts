@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import { PlatformSettingsConfig } from '@/types';
+import { AnnouncementTone, PlatformSettingsConfig } from '@/types';
 
 export interface IPlatformSettings extends Document {
   key: string;
@@ -12,6 +12,11 @@ export interface IPlatformSettings extends Document {
   minTrades90Days: number;
   usdToNgnRate: number;
   syncAgentMonthlyPrice: number;
+  announcementEnabled?: boolean;
+  announcementTitle?: string;
+  announcementMessage?: string;
+  announcementTone?: AnnouncementTone;
+  announcementUpdatedAt?: Date;
   updatedAt: Date;
 }
 
@@ -27,9 +32,25 @@ const PlatformSettingsSchema = new Schema<IPlatformSettings>(
     minTrades90Days: { type: Number, default: 3, min: 1, max: 500 },
     usdToNgnRate: { type: Number, default: 1600, min: 100 },
     syncAgentMonthlyPrice: { type: Number, default: 10, min: 1, max: 500 },
+    announcementEnabled: { type: Boolean, default: false },
+    announcementTitle: { type: String, default: '', trim: true, maxlength: 120 },
+    announcementMessage: { type: String, default: '', trim: true, maxlength: 500 },
+    announcementTone: {
+      type: String,
+      enum: ['info', 'warning', 'success'],
+      default: 'warning',
+    },
+    announcementUpdatedAt: { type: Date },
   },
   { timestamps: true }
 );
+
+if (
+  mongoose.models.PlatformSettings &&
+  !mongoose.models.PlatformSettings.schema.path('announcementEnabled')
+) {
+  delete mongoose.models.PlatformSettings;
+}
 
 const PlatformSettings: Model<IPlatformSettings> =
   mongoose.models.PlatformSettings ||
@@ -50,6 +71,10 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
         minTrades90Days: 3,
         usdToNgnRate: 1600,
         syncAgentMonthlyPrice: 10,
+        announcementEnabled: false,
+        announcementTitle: '',
+        announcementMessage: '',
+        announcementTone: 'warning',
       });
     }
     return {
@@ -62,6 +87,13 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       minTrades90Days: doc.minProbationTrades ?? doc.minTrades90Days ?? 3,
       usdToNgnRate: doc.usdToNgnRate || 1600,
       syncAgentMonthlyPrice: doc.syncAgentMonthlyPrice ?? 10,
+      announcementEnabled: Boolean(doc.announcementEnabled),
+      announcementTitle: doc.announcementTitle || '',
+      announcementMessage: doc.announcementMessage || '',
+      announcementTone: doc.announcementTone || 'warning',
+      announcementUpdatedAt: doc.announcementUpdatedAt
+        ? doc.announcementUpdatedAt.toISOString()
+        : undefined,
     };
   } catch {
     return {
@@ -74,9 +106,12 @@ export async function getPlatformSettings(): Promise<PlatformSettingsConfig> {
       minTrades90Days: 3,
       usdToNgnRate: 1600,
       syncAgentMonthlyPrice: 10,
+      announcementEnabled: false,
+      announcementTitle: '',
+      announcementMessage: '',
+      announcementTone: 'warning',
     };
   }
 }
 
 export default PlatformSettings;
-
