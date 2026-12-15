@@ -75,7 +75,7 @@ export async function dispatchNotification(payload: NotificationPayload): Promis
       if (targetEmail) {
         await sendEmail({
           to: targetEmail,
-          subject: `[Phollo] ${payload.title}`,
+          subject: `  ${payload.title}`,
           html: buildNotificationEmailHtml({
             title: payload.title,
             message: payload.message,

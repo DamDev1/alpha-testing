@@ -9,6 +9,11 @@ import PlatformSettings, { getPlatformSettings } from '@/models/PlatformSettings
 import { verifyToken } from '@/lib/auth';
 import { dispatchNotification } from '@/lib/notifications';
 import {
+  PlatformUpdateEmailMode,
+  sendPlatformUpdateBroadcast,
+} from '@/lib/email';
+import { UserRole } from '@/types';
+import {
   formatStrategyDto,
   promoteOverdueVerifiedStrategies,
 } from '@/lib/strategyVerification';
@@ -273,7 +278,7 @@ async function handlePOST(req: NextRequest) {
       });
     }
 
-    // 5. UPDATE ANNOUNCEMENT / SYSTEM UPDATE BANNER
+    // 5. UPDATE ANNOUNCEMENT / SYSTEM UPDATE LOCKOUT & MAINTENANCE EMAILS
     if (action === 'UPDATE_ANNOUNCEMENT') {
       const announcementEnabled = Boolean(body.announcementEnabled);
       const announcementTitle = String(body.announcementTitle ?? '').trim().slice(0, 120);
@@ -283,10 +288,12 @@ async function handlePOST(req: NextRequest) {
         rawTone === 'info' || rawTone === 'success' || rawTone === 'warning'
           ? rawTone
           : 'warning';
+      const sendEmailToUsers = Boolean(body.sendEmailToUsers);
+      const rawEmailMode = String(body.emailMode ?? '').toUpperCase();
 
       if (announcementEnabled && !announcementMessage) {
         return NextResponse.json(
-          { error: 'Please enter an announcement message before turning the banner on.' },
+          { error: 'Please enter a message before turning on the update lockout screen.' },
           { status: 400 }
         );
       }
@@ -306,6 +313,71 @@ async function handlePOST(req: NextRequest) {
         { upsert: true, new: true }
       );
 
+      let emailStats: {
+        totalRecipients: number;
+        deliveredCount: number;
+        failedCount: number;
+        error?: string;
+      } | null = null;
+
+      if (sendEmailToUsers) {
+        const mode: PlatformUpdateEmailMode =
+          rawEmailMode === 'MAINTENANCE' ||
+          rawEmailMode === 'UPDATE_COMPLETE' ||
+          rawEmailMode === 'NOTICE'
+            ? (rawEmailMode as PlatformUpdateEmailMode)
+            : !announcementEnabled
+              ? 'UPDATE_COMPLETE'
+              : announcementTone === 'warning'
+                ? 'MAINTENANCE'
+                : announcementTone === 'success'
+                  ? 'UPDATE_COMPLETE'
+                  : 'NOTICE';
+
+        const emailTitle =
+          mode === 'UPDATE_COMPLETE' && !announcementEnabled
+            ? 'Phollo is Back Online'
+            : announcementTitle ||
+              (mode === 'MAINTENANCE'
+                ? 'Scheduled Maintenance Underway'
+                : 'Platform Update from Phollo');
+
+        const emailMessage =
+          mode === 'UPDATE_COMPLETE' && !announcementEnabled
+            ? 'Maintenance is complete and Phollo is live again. Open My Agents (or My Strategy for Leaders) and tap Start Agent if your MT5 shows offline.'
+            : announcementMessage ||
+              'Phollo is currently performing a quick platform update. Please check back in a few minutes.';
+
+        const activeUsers = await User.find({
+          role: { $in: ['COPIER', 'TRADER'] },
+          isSuspended: { $ne: true },
+        })
+          .select('name email role')
+          .lean();
+
+        emailStats = await sendPlatformUpdateBroadcast({
+          recipients: activeUsers.map((u) => ({
+            email: u.email,
+            name: u.name,
+            role: u.role as UserRole,
+          })),
+          title: emailTitle,
+          message: emailMessage,
+          mode,
+        });
+      }
+
+      const baseMsg = announcementEnabled
+        ? 'Site locked for update/maintenance.'
+        : 'Site unlocked and open to users.';
+      const emailSummary = emailStats
+        ? emailStats.totalRecipients === 0
+          ? ' No active users to email.'
+          : emailStats.failedCount === 0
+            ? ` Emailed ${emailStats.deliveredCount} user${emailStats.deliveredCount === 1 ? '' : 's'}.`
+            : ` Emailed ${emailStats.deliveredCount}/${emailStats.totalRecipients} users (${emailStats.failedCount} failed${emailStats.error ? `: ${emailStats.error}` : ''}).`
+        : '';
+
       return NextResponse.json({
         success: true,
         settings: {
@@ -323,9 +395,69 @@ async function handlePOST(req: NextRequest) {
           announcementTone: updated.announcementTone || 'warning',
           announcementUpdatedAt: updated.announcementUpdatedAt?.toISOString(),
         },
-        message: announcementEnabled
-          ? 'Update announcement published to all users.'
-          : 'Update announcement turned off.',
+        ...(emailStats ? { emailStats } : {}),
+        message: `${baseMsg}${emailSummary}`,
+      });
+    }
+
+    // 5b. SEND STANDALONE PLATFORM UPDATE / MAINTENANCE EMAIL WITHOUT LOCKING SITE
+    if (action === 'SEND_PLATFORM_UPDATE_EMAIL') {
+      const title = String(body.announcementTitle ?? '').trim().slice(0, 120);
+      const message = String(body.announcementMessage ?? '').trim().slice(0, 500);
+      const rawTone = String(body.announcementTone ?? 'warning').toLowerCase();
+      const rawMode = String(body.emailMode ?? '').toUpperCase();
+
+      if (!message) {
+        return NextResponse.json(
+          { error: 'Please write a message before emailing users.' },
+          { status: 400 }
+        );
+      }
+
+      const mode: PlatformUpdateEmailMode =
+        rawMode === 'MAINTENANCE' ||
+        rawMode === 'UPDATE_COMPLETE' ||
+        rawMode === 'NOTICE'
+          ? (rawMode as PlatformUpdateEmailMode)
+          : rawTone === 'warning'
+            ? 'MAINTENANCE'
+            : rawTone === 'success'
+              ? 'UPDATE_COMPLETE'
+              : 'NOTICE';
+
+      const activeUsers = await User.find({
+        role: { $in: ['COPIER', 'TRADER'] },
+        isSuspended: { $ne: true },
+      })
+        .select('name email role')
+        .lean();
+
+      const emailStats = await sendPlatformUpdateBroadcast({
+        recipients: activeUsers.map((u) => ({
+          email: u.email,
+          name: u.name,
+          role: u.role as UserRole,
+        })),
+        title:
+          title ||
+          (mode === 'MAINTENANCE'
+            ? 'Scheduled Maintenance Notice'
+            : mode === 'UPDATE_COMPLETE'
+              ? 'Phollo Update Complete'
+              : 'Platform Update from Phollo'),
+        message,
+        mode,
+      });
+
+      return NextResponse.json({
+        success: true,
+        emailStats,
+        message:
+          emailStats.totalRecipients === 0
+            ? 'No active Copiers or Leaders found to email.'
+            : emailStats.failedCount === 0
+              ? `Update email sent to ${emailStats.deliveredCount} active user${emailStats.deliveredCount === 1 ? '' : 's'}.`
+              : `Sent to ${emailStats.deliveredCount}/${emailStats.totalRecipients} users (${emailStats.failedCount} failed${emailStats.error ? `: ${emailStats.error}` : ''}).`,
       });
     }
 

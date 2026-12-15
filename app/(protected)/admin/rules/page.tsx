@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Coins,
+  Mail,
   Megaphone,
   ShieldCheck,
   Sliders,
@@ -64,6 +65,7 @@ export default function AdminPlatformRulesPage() {
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
   const [savingAnnouncement, setSavingAnnouncement] = useState(false);
+  const [sendEmailToUsers, setSendEmailToUsers] = useState(true);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -90,11 +92,19 @@ export default function AdminPlatformRulesPage() {
     });
   }, [fetchSettings]);
 
-  const handleSaveAnnouncement = async (nextEnabled?: boolean) => {
+  const handleSaveAnnouncement = async (options?: {
+    nextEnabled?: boolean;
+    sendEmail?: boolean;
+    emailMode?: 'MAINTENANCE' | 'UPDATE_COMPLETE' | 'NOTICE';
+  }) => {
     const enabled =
-      typeof nextEnabled === 'boolean'
-        ? nextEnabled
+      typeof options?.nextEnabled === 'boolean'
+        ? options.nextEnabled
         : Boolean(settings.announcementEnabled);
+    const shouldEmail =
+      typeof options?.sendEmail === 'boolean'
+        ? options.sendEmail
+        : sendEmailToUsers;
 
     setSavingAnnouncement(true);
     setFeedback(null);
@@ -108,6 +118,8 @@ export default function AdminPlatformRulesPage() {
           announcementTitle: settings.announcementTitle || '',
           announcementMessage: settings.announcementMessage || '',
           announcementTone: settings.announcementTone || 'warning',
+          sendEmailToUsers: shouldEmail,
+          ...(options?.emailMode ? { emailMode: options.emailMode } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -124,6 +136,38 @@ export default function AdminPlatformRulesPage() {
         type: 'error',
         text:
           err instanceof Error ? err.message : 'Failed to save announcement',
+      });
+    } finally {
+      setSavingAnnouncement(false);
+    }
+  };
+
+  const handleSendUpdateEmailOnly = async () => {
+    setSavingAnnouncement(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/overview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'SEND_PLATFORM_UPDATE_EMAIL',
+          announcementTitle: settings.announcementTitle || '',
+          announcementMessage: settings.announcementMessage || '',
+          announcementTone: settings.announcementTone || 'warning',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to email users');
+      }
+      setFeedback({
+        type: 'success',
+        text: data.message || 'Update email sent to all active users.',
+      });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to email users',
       });
     } finally {
       setSavingAnnouncement(false);
@@ -416,15 +460,75 @@ export default function AdminPlatformRulesPage() {
                   </div>
                 )}
 
+                {/* Email Broadcast Toggle */}
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E7E1D3] bg-[#FAF7F0] p-3.5 transition-colors hover:border-[#0B5B37]/40">
+                  <input
+                    type="checkbox"
+                    checked={sendEmailToUsers}
+                    onChange={(e) => setSendEmailToUsers(e.target.checked)}
+                    className="mt-0.5 size-4 rounded border-[#DDD7C8] accent-[#0B5B37] cursor-pointer"
+                  />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <span className="flex items-center gap-1.5 font-extrabold text-[#111614]">
+                      <Mail className="size-3.5 text-[#0B5B37]" />
+                      <span>
+                        Email all active Leaders &amp; Copiers about this
+                        maintenance / update
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[#6B726D]">
+                      Sends a branded Phollo maintenance or update email to
+                      every active user so they know right away (even if they
+                      aren&rsquo;t on the site).
+                    </span>
+                  </div>
+                </label>
+
                 <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                  {settings.announcementEnabled && (
+                  {settings.announcementEnabled ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={savingAnnouncement}
+                        onClick={() =>
+                          void handleSaveAnnouncement({
+                            nextEnabled: false,
+                            sendEmail: false,
+                          })
+                        }
+                        className="h-10 rounded-full border border-[#DDD7C8] bg-white px-4 text-xs font-bold text-[#525B56] transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 cursor-pointer"
+                      >
+                        Unlock silently
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={savingAnnouncement}
+                        onClick={() =>
+                          void handleSaveAnnouncement({
+                            nextEnabled: false,
+                            sendEmail: true,
+                            emailMode: 'UPDATE_COMPLETE',
+                          })
+                        }
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#F7C948] px-5 text-xs font-extrabold text-[#111614] shadow-xs transition-colors hover:bg-[#EFC03B] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Mail className="size-3.5" />
+                        <span>Unlock &amp; email &ldquo;Back Online&rdquo;</span>
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      disabled={savingAnnouncement}
-                      onClick={() => void handleSaveAnnouncement(false)}
-                      className="h-10 rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#525B56] transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 cursor-pointer"
+                      disabled={
+                        savingAnnouncement ||
+                        !settings.announcementMessage?.trim()
+                      }
+                      onClick={() => void handleSendUpdateEmailOnly()}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#0B5B37]/30 bg-white px-4 text-xs font-extrabold text-[#0B5B37] transition-colors hover:bg-[#E8F4ED] disabled:opacity-50 cursor-pointer"
                     >
-                      Turn off &amp; unlock site
+                      <Mail className="size-3.5" />
+                      <span>Email users only (keep site open)</span>
                     </button>
                   )}
 
@@ -436,10 +540,14 @@ export default function AdminPlatformRulesPage() {
                     className="h-10 rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#09472B] disabled:opacity-50 cursor-pointer"
                   >
                     {savingAnnouncement
-                      ? 'Saving...'
+                      ? 'Sending & saving...'
                       : settings.announcementEnabled
-                        ? 'Lock site & publish notice'
-                        : 'Save notice'}
+                        ? sendEmailToUsers
+                          ? 'Lock site & email users'
+                          : 'Lock site (no email)'
+                        : sendEmailToUsers
+                          ? 'Save & email users'
+                          : 'Save notice'}
                   </motion.button>
                 </div>
               </div>
