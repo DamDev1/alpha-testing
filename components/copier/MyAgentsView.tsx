@@ -8,11 +8,9 @@ import {
   AlertCircle,
   Bot,
   CheckCircle2,
-  Lock,
   Play,
   Plus,
   RefreshCw,
-  Server,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTrading } from '@/context/TradingContext';
@@ -24,9 +22,10 @@ import {
 } from '@/lib/queries';
 import CopierTopNav from '@/components/copier/CopierTopNav';
 import { BuySyncAgentModal } from '@/components/copier/BuySyncAgentModal';
+import { ConnectMt5Modal } from '@/components/copier/ConnectMt5Modal';
+import { StopCopyingModal } from '@/components/traders/StopCopyingModal';
 import NotificationDrawer from '@/components/dashboard/NotificationDrawer';
 import LiveReplicationToast from '@/components/dashboard/LiveReplicationToast';
-import { Modal } from '@/components/ui';
 import { Subscription, SyncAgentItem } from '@/types';
 
 interface CopierAccountItem {
@@ -123,8 +122,6 @@ export default function MyAgentsView() {
 
   // Pause / Stop Copying modal
   const [pauseTarget, setPauseTarget] = useState<Subscription | null>(null);
-  const [pausing, setPausing] = useState(false);
-  const [pauseError, setPauseError] = useState('');
 
   // Self-start MT5 Agent state
   const startAgentMutation = useStartCopierAgent();
@@ -395,21 +392,13 @@ export default function MyAgentsView() {
     }
   };
 
-  const handleConfirmPause = async (closeOpenPositions: boolean) => {
-    if (!pauseTarget) return;
-    setPausing(true);
-    setPauseError('');
-    try {
-      await cancelSubscription(pauseTarget.id, { closeOpenPositions });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
-      setPauseTarget(null);
-    } catch (err: unknown) {
-      setPauseError(
-        err instanceof Error ? err.message : 'Unable to pause copying right now.'
-      );
-    } finally {
-      setPausing(false);
-    }
+  const handleConfirmStopCopying = async (
+    subscriptionId: string,
+    closeOpenPositions: boolean
+  ) => {
+    await cancelSubscription(subscriptionId, { closeOpenPositions });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+    setPauseTarget(null);
   };
 
   return (
@@ -672,7 +661,6 @@ export default function MyAgentsView() {
                             type="button"
                             whileTap={{ scale: 0.97 }}
                             onClick={() => {
-                              setPauseError('');
                               setPauseTarget(sub);
                             }}
                             className="h-11 rounded-full border-[1.5px] border-[#111614] bg-white text-xs font-extrabold text-[#111614] transition-colors hover:bg-[#FAF7F0] cursor-pointer"
@@ -911,171 +899,39 @@ export default function MyAgentsView() {
         </main>
 
         {/* ── MODAL: PAUSE / STOP COPYING ── */}
-        <Modal
+        <StopCopyingModal
           isOpen={Boolean(pauseTarget)}
-          onClose={() => !pausing && setPauseTarget(null)}
-          title={pauseTarget ? `Pause ${pauseTarget.traderName}?` : 'Pause copying'}
-          size="sm"
-          className="bg-[#FAF7F0] border-[#E7E1D3] text-[#111614]"
-        >
-          <div className="space-y-4 text-xs">
-            <p className="leading-relaxed text-[#5F6862]">
-              Stopping auto-copy prevents new trades from{' '}
-              <strong className="text-[#111614]">{pauseTarget?.traderName}</strong>{' '}
-              from opening on your MT5 account. Choose how to handle any currently open trades:
-            </p>
-
-            {pauseError && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[#F5C6C2] bg-[#FDF1F1] p-3 font-semibold text-[#C93B2B]">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{pauseError}</span>
-              </div>
-            )}
-
-            <div className="space-y-2.5 pt-1">
-              <button
-                type="button"
-                disabled={pausing}
-                onClick={() => void handleConfirmPause(false)}
-                className="w-full rounded-full bg-[#0B5B37] px-5 py-3 text-xs font-extrabold text-white transition-colors hover:bg-[#09472B] disabled:opacity-60 cursor-pointer"
-              >
-                {pausing ? 'Pausing...' : 'Pause & keep open trades'}
-              </button>
-
-              <button
-                type="button"
-                disabled={pausing}
-                onClick={() => void handleConfirmPause(true)}
-                className="w-full rounded-full border border-[#F5C6C2] bg-[#FDF1F1] px-5 py-3 text-xs font-extrabold text-[#C93B2B] transition-colors hover:bg-[#FBE2E2] disabled:opacity-60 cursor-pointer"
-              >
-                {pausing ? 'Closing...' : 'Pause & close all copied trades'}
-              </button>
-
-              <button
-                type="button"
-                disabled={pausing}
-                onClick={() => setPauseTarget(null)}
-                className="w-full rounded-full border border-[#DDD7C8] bg-white px-5 py-2.5 text-xs font-bold text-[#111614] transition-colors hover:bg-[#F4EFE4] cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Modal>
+          onClose={() => setPauseTarget(null)}
+          traderName={pauseTarget?.traderName || 'this leader'}
+          monthlyPrice={pauseTarget?.monthlyPrice ?? 0}
+          activeSubscriptions={pauseTarget ? [pauseTarget] : []}
+          openPositions={openPositions}
+          onConfirmStop={handleConfirmStopCopying}
+        />
 
         {/* ── MODAL: CONNECT NEW MT5 ACCOUNT ── */}
-        <Modal
+        <ConnectMt5Modal
           isOpen={showAddModal}
-          onClose={() => setShowAddModal(false)}
-          title={
-            <div className="flex items-center gap-2 text-[#111614]">
-              <Server className="size-5 text-[#0B5B37]" />
-              <span>Connect MT5 Account ({accounts.length + 1}/{Math.max(1, maxAllowed)})</span>
-            </div>
-          }
-          description="We verify your login with your broker, then store it encrypted."
-          size="md"
-          className="bg-[#FAF7F0] border-[#E7E1D3] text-[#111614]"
-        >
-          <div className="space-y-4">
-            {formError && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[#F5C6C2] bg-[#FDF1F1] p-3.5 text-xs font-semibold text-[#C93B2B]">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            {formSuccess && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[#BFE3CE] bg-[#E5F4EC] p-3.5 text-xs font-semibold text-[#0B5B37]">
-                <CheckCircle2 className="size-4 shrink-0" />
-                <span>{formSuccess}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
-              <div>
-                <label className="mb-1.5 block font-bold text-[#111614]">
-                  Account nickname (optional)
-                </label>
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Main Exness Account"
-                  className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block font-bold text-[#111614]">
-                  MT5 broker server
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newServer}
-                  onChange={(e) => setNewServer(e.target.value)}
-                  placeholder="e.g. Exness-MT5Trial9 or ICMarkets-Live02"
-                  className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block font-bold text-[#111614]">
-                    Account login ID
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newLogin}
-                    onChange={(e) => setNewLogin(e.target.value)}
-                    placeholder="e.g. 477987786"
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 font-mono-nums text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block font-bold text-[#111614]">
-                    Trading password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="h-11 w-full rounded-2xl border border-[#DDD7C8] bg-white px-4 text-sm text-[#111614] placeholder:text-[#8A928C] focus:border-[#0B5B37] focus:outline-none sm:text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5 rounded-2xl border border-[#E7E1D3] bg-white p-3.5 text-xs text-[#5F6862]">
-                <Lock className="mt-0.5 size-4 shrink-0 text-[#0B5B37]" />
-                <span>
-                  Your trading password is encrypted with AES-256-GCM and used only to execute mirrored trades.
-                </span>
-              </div>
-
-              <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="h-11 w-full rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#111614] transition-colors hover:bg-[#F4EFE4] sm:w-auto cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="h-11 w-full rounded-full bg-[#0B5B37] px-6 text-xs font-extrabold text-white transition-colors hover:bg-[#09472B] disabled:opacity-60 sm:w-auto cursor-pointer"
-                >
-                  {submitting ? 'Connecting to broker...' : 'Verify & connect MT5'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </Modal>
+          onClose={() => {
+            setShowAddModal(false);
+            setFormError('');
+            setFormSuccess('');
+          }}
+          nextAccountNumber={accounts.length + 1}
+          maxAllowed={maxAllowed}
+          accountName={newName}
+          onAccountNameChange={setNewName}
+          server={newServer}
+          onServerChange={setNewServer}
+          login={newLogin}
+          onLoginChange={setNewLogin}
+          password={newPassword}
+          onPasswordChange={setNewPassword}
+          submitting={submitting}
+          error={formError}
+          success={formSuccess}
+          onSubmit={handleCreateAccount}
+        />
 
         {/* ── MODAL: BUY / RENEW SYNC AGENT ── */}
         <BuySyncAgentModal
