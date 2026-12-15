@@ -187,7 +187,7 @@ export default function ForgotPasswordView() {
             >
               {/* Recovery Pill + Step Indicator */}
               <div className="mb-5 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-3 py-1 text-[11px] font-bold text-[#111614]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7C948]/45 px-3 py-1 text-[11px] font-bold text-[#111614]">
                   <KeyRound aria-hidden="true" className="size-3.5 text-[#0B5B37]" />
                   <span>Account Recovery</span>
                 </span>
@@ -210,7 +210,7 @@ export default function ForgotPasswordView() {
 
               {/* Heading */}
               <div className="mb-5">
-                <h2 className="text-2xl font-black tracking-tight text-[#111614]">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#111614]">
                   {step === 'request'
                     ? 'Forgot your password?'
                     : step === 'reset'
@@ -430,12 +430,12 @@ export default function ForgotPasswordView() {
                       />
                     </motion.button>
 
-                    <div className="text-center">
+                    <div className="text-center pt-1">
                       <button
                         type="button"
                         disabled={cooldownSec > 0 || isResending}
                         onClick={handleResendCode}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5B37] hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E1D3] bg-[#FAF7F0] px-4 py-2 text-xs font-bold text-[#0B5B37] transition-colors hover:border-[#0B5B37]/40 hover:bg-[#E8F4ED] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                       >
                         <RefreshCw
                           aria-hidden="true"

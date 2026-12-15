@@ -90,9 +90,76 @@ async function callWorkerPost<T>(
   }
 }
 
+function isLocalWorkerUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  return (
+    lower.startsWith('http://127.0.0.1') ||
+    lower.startsWith('http://localhost') ||
+    lower.startsWith('https://127.0.0.1') ||
+    lower.startsWith('https://localhost')
+  );
+}
+
+function runLocalPythonVerifier(
+  server: string,
+  login: string,
+  password: string,
+  candidates: string[]
+): Promise<MT5VerificationResult> {
+  const scriptPath = path.join(process.cwd(), 'scripts', 'mt5_fetcher.py');
+
+  return new Promise((resolve) => {
+    const tryCandidate = (index: number) => {
+      const bin = candidates[index];
+      execFile(
+        bin,
+        [scriptPath, server, login, password],
+        { timeout: 30000 },
+        (error, stdout, stderr) => {
+          if (error) {
+            const errCode = (error as NodeJS.ErrnoException).code;
+            if (errCode === 'ENOENT' && index + 1 < candidates.length) {
+              tryCandidate(index + 1);
+              return;
+            }
+            if (errCode === 'ENOENT') {
+              resolve({
+                success: false,
+                error:
+                  'MT5 Worker is unreachable and no local Python executable was found. Start worker/server.py (port 8009) or check MT5_WORKER_URL.',
+              });
+              return;
+            }
+            resolve({
+              success: false,
+              error:
+                stderr?.trim() ||
+                error.message ||
+                `Could not contact MT5 broker server '${server}'. Please check your connection.`,
+            });
+            return;
+          }
+
+          try {
+            const parsed = JSON.parse(stdout.trim());
+            resolve(parsed);
+          } catch {
+            resolve({
+              success: false,
+              error: stdout?.trim() || 'Failed to parse MT5 broker response.',
+            });
+          }
+        }
+      );
+    };
+
+    tryCandidate(0);
+  });
+}
+
 /**
  * Attempts real live connection to an MT5 broker via the MT5 VPS Worker
- * or local Python runner fallback. Rejects Demo/Contest accounts immediately.
+ * or local Python runner fallback (Windows local dev only).
  */
 export async function verifyRealMT5Credentials(
   server: string,
@@ -100,58 +167,69 @@ export async function verifyRealMT5Credentials(
   password: string,
   options?: { sinceUnix?: number; baselineBalance?: number }
 ): Promise<MT5VerificationResult> {
-  const workerUrl = process.env.MT5_WORKER_URL;
+  const workerUrl = process.env.MT5_WORKER_URL?.trim() || '';
+  const cleanServer = server.trim();
+  const cleanLogin = String(login).trim();
+  const cleanPassword = String(password).trim();
+
   const payload: Record<string, unknown> = {
-    server: server.trim(),
-    login: String(login).trim(),
-    password: String(password).trim(),
+    server: cleanServer,
+    login: cleanLogin,
+    password: cleanPassword,
     ...(options?.sinceUnix !== undefined ? { sinceUnix: options.sinceUnix } : {}),
     ...(options?.baselineBalance !== undefined ? { baselineBalance: options.baselineBalance } : {}),
   };
 
-  // 1. Try MT5 Worker HTTP API first if configured (or default local worker)
-  if (workerUrl && workerUrl.trim().length > 0) {
-    const res = await callWorkerPost<MT5VerificationResult>('/api/verify', payload, 14000);
+  // 1. Try MT5 Worker HTTP API first if configured
+  if (workerUrl.length > 0) {
+    // Allow up to 35s because first-time logins to a new broker server (e.g. JustMarkets-Demo)
+    // can require an MT5 terminal restart + symbol/server sync.
+    const res = await callWorkerPost<MT5VerificationResult>('/api/verify', payload, 35000);
     if (res.ok && res.data) {
       return res.data;
     }
     if (res.data?.error) {
       return res.data;
     }
-    console.warn('Remote MT5 Worker verification call failed, falling back to local runner if available:', res.networkError);
+
+    const canUseLocalPythonFallback =
+      process.platform === 'win32' &&
+      !process.env.VERCEL &&
+      isLocalWorkerUrl(workerUrl);
+
+    if (!canUseLocalPythonFallback) {
+      const detail = res.networkError || `HTTP ${res.status || 'unreachable'}`;
+      const isTimeout = /abort|timeout/i.test(detail);
+      return {
+        success: false,
+        error: isTimeout
+          ? `Timed out waiting for MT5 broker '${cleanServer}' to respond. Confirm the server name matches your broker exactly and try again.`
+          : `Could not reach the MT5 verification server (${detail}). Please check that the MT5 worker is online and try again.`,
+      };
+    }
+
+    console.warn(
+      'Local MT5 Worker verification call failed, falling back to local Python runner:',
+      res.networkError
+    );
   }
 
-  // 2. Local Python runner fallback (for local Windows development)
-  return new Promise((resolve) => {
-    const scriptPath = path.join(process.cwd(), 'scripts', 'mt5_fetcher.py');
-    execFile(
-      'python',
-      [scriptPath, server.trim(), String(login).trim(), String(password).trim()],
-      { timeout: 14000 },
-      (error, stdout, stderr) => {
-        if (error) {
-          resolve({
-            success: false,
-            error:
-              stderr?.trim() ||
-              error.message ||
-              `Could not contact MT5 broker server '${server}'. Please check your connection.`,
-          });
-          return;
-        }
+  // 2. Local Python runner fallback (Windows local dev only — never on Vercel/Linux)
+  if (process.platform !== 'win32' || process.env.VERCEL) {
+    return {
+      success: false,
+      error:
+        'MT5_WORKER_URL is not configured or unreachable. Configure MT5_WORKER_URL to point to your Windows MT5 VPS worker.',
+    };
+  }
 
-        try {
-          const parsed = JSON.parse(stdout.trim());
-          resolve(parsed);
-        } catch {
-          resolve({
-            success: false,
-            error: stdout?.trim() || 'Failed to parse MT5 broker response.',
-          });
-        }
-      }
-    );
-  });
+  const candidates = [
+    process.env.PYTHON_PATH?.trim(),
+    'python',
+    'py',
+  ].filter((v): v is string => Boolean(v));
+
+  return runLocalPythonVerifier(cleanServer, cleanLogin, cleanPassword, candidates);
 }
 
 /**
