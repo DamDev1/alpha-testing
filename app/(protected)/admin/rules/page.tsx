@@ -25,25 +25,25 @@ const ANNOUNCEMENT_PRESETS: Array<{
   message: string;
 }> = [
   {
-    label: 'Upcoming update (MT5 restart)',
+    label: 'Update in progress (Lock site)',
     tone: 'warning',
-    title: 'Scheduled Update Coming Soon',
+    title: 'Phollo is Updating Right Now',
     message:
-      'We are rolling out a quick platform update shortly. MT5 agents will briefly disconnect — once the update finishes, open My Agents and tap Start Agent to resume.',
+      'We are rolling out a quick platform update. The site is temporarily paused for a few minutes while we deploy. Once we are back, open My Agents (or My Strategy for Leaders) and tap Start Agent if your MT5 shows offline.',
   },
   {
-    label: 'Update live — restart your Agent',
-    tone: 'success',
-    title: 'Update Complete',
+    label: 'Scheduled maintenance',
+    tone: 'warning',
+    title: 'Brief Maintenance Underway',
     message:
-      'Phollo has been updated with new improvements. Please open My Agents (or My Strategy for Leaders) and click Start Agent if your MT5 shows offline.',
+      'We are upgrading our trade-copying servers to keep execution fast and reliable. Please check back in a few minutes — this screen will unlock automatically as soon as we finish.',
   },
   {
-    label: 'General notice',
+    label: 'Finalizing update',
     tone: 'info',
-    title: 'Platform Notice',
+    title: 'Wrapping Up Platform Update',
     message:
-      'Everything is running normally. Contact support if you need help reconnecting your MT5 account.',
+      'Almost done! We are verifying all systems before reopening Phollo. Stay on this page and it will unlock automatically in a moment.',
   },
 ];
 
@@ -234,11 +234,12 @@ export default function AdminPlatformRulesPage() {
                   </span>
                   <div>
                     <h2 className="font-display text-base font-extrabold text-[#111614]">
-                      System Update Announcement Banner
+                      Full-Screen Update Lockout Screen
                     </h2>
                     <p className="text-xs text-[#6B726D]">
-                      Shown at the top of the app for all Copy Traders and
-                      Leaders when turned on.
+                      When turned ON, a full-screen update overlay blocks
+                      Copiers, Leaders, and visitors from using the site until
+                      you turn it OFF. Admin pages stay unlocked for you.
                     </p>
                   </div>
                 </div>
@@ -266,7 +267,9 @@ export default function AdminPlatformRulesPage() {
                     }`}
                   />
                   <span>
-                    {settings.announcementEnabled ? 'Banner ON' : 'Banner OFF'}
+                    {settings.announcementEnabled
+                      ? 'Site Locked (ON)'
+                      : 'Site Open (OFF)'}
                   </span>
                 </button>
               </div>
@@ -359,41 +362,56 @@ export default function AdminPlatformRulesPage() {
 
                 {/* Live Preview */}
                 {(settings.announcementTitle || settings.announcementMessage) && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6B726D]">
-                      Live user preview
+                      Live full-screen user preview
                     </span>
-                    <div
-                      className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs ${
-                        tone === 'success'
-                          ? 'border-[#08462A] bg-[#0B5B37] text-white'
-                          : tone === 'info'
-                            ? 'border-[#CFE5D8] bg-[#E8F4ED] text-[#0B5B37]'
-                            : 'border-[#F3D56A] bg-[#FEF3C7] text-[#5E521C]'
-                      }`}
-                    >
-                      {tone === 'success' ? (
-                        <CheckCircle2 className="size-4 shrink-0 text-[#F7C948]" />
-                      ) : tone === 'warning' ? (
-                        <AlertTriangle className="size-4 shrink-0 text-[#9A6B16]" />
-                      ) : (
-                        <Megaphone className="size-4 shrink-0 text-[#0B5B37]" />
-                      )}
-                      <p className="min-w-0 flex-1 leading-relaxed">
-                        {settings.announcementTitle && (
-                          <strong
-                            className={`mr-1.5 font-extrabold ${
-                              tone === 'success' ? 'text-white' : 'text-[#111614]'
+                    <div className="overflow-hidden rounded-3xl border border-[#E7E1D3] bg-white shadow-sm">
+                      <div className="bg-[#0B5B37] px-5 py-4 text-white">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-base font-extrabold">
+                            Phollo<span className="text-[#F5B700]">.</span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                              tone === 'success'
+                                ? 'bg-[#E5F4EC] text-[#0B5B37]'
+                                : tone === 'info'
+                                  ? 'bg-white/15 text-white'
+                                  : 'bg-[#F7C948] text-[#111614]'
                             }`}
                           >
-                            {settings.announcementTitle}:
-                          </strong>
-                        )}
-                        <span>
+                            {tone === 'success' ? (
+                              <CheckCircle2 className="size-3" />
+                            ) : tone === 'warning' ? (
+                              <AlertTriangle className="size-3" />
+                            ) : (
+                              <Megaphone className="size-3" />
+                            )}
+                            <span>
+                              {tone === 'success'
+                                ? 'Finalizing update'
+                                : tone === 'info'
+                                  ? 'Platform notice'
+                                  : 'Update in progress'}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="mt-2.5 font-display text-lg font-extrabold tracking-tight text-white">
+                          {settings.announcementTitle ||
+                            'Phollo is Updating Right Now'}
+                        </p>
+                      </div>
+                      <div className="space-y-2 px-5 py-4 text-xs text-[#2C3530]">
+                        <p className="whitespace-pre-line leading-relaxed">
                           {settings.announcementMessage ||
-                            'Your announcement text will appear here.'}
-                        </span>
-                      </p>
+                            'Your update notice will appear here while the site is paused.'}
+                        </p>
+                        <p className="text-[11px] font-medium text-[#7A827D]">
+                          Blocks the full screen · No close button · Unlocks
+                          automatically within 15s after you turn it off.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -406,7 +424,7 @@ export default function AdminPlatformRulesPage() {
                       onClick={() => void handleSaveAnnouncement(false)}
                       className="h-10 rounded-full border border-[#DDD7C8] bg-white px-5 text-xs font-bold text-[#525B56] transition-colors hover:bg-[#FAF7F0] disabled:opacity-50 cursor-pointer"
                     >
-                      Turn off banner
+                      Turn off &amp; unlock site
                     </button>
                   )}
 
@@ -420,8 +438,8 @@ export default function AdminPlatformRulesPage() {
                     {savingAnnouncement
                       ? 'Saving...'
                       : settings.announcementEnabled
-                        ? 'Publish announcement'
-                        : 'Save announcement'}
+                        ? 'Lock site & publish notice'
+                        : 'Save notice'}
                   </motion.button>
                 </div>
               </div>

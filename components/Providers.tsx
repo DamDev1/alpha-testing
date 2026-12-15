@@ -6,6 +6,7 @@ import { getQueryClient } from '@/lib/queryClient';
 import { AuthProvider } from '@/context/AuthContext';
 import { TradingProvider } from '@/context/TradingContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import PlatformAnnouncementBanner from '@/components/common/PlatformAnnouncementBanner';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
@@ -15,6 +16,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <TradingProvider>
+            <PlatformAnnouncementBanner />
             {children}
           </TradingProvider>
         </AuthProvider>
