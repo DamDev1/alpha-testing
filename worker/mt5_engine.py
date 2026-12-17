@@ -1,19 +1,256 @@
 import os
 import time
 import random
+import shutil
+import subprocess
 import threading
+from pathlib import Path
 from datetime import datetime, timedelta
 import MetaTrader5 as mt5
 import config
 
 MT5_LOCK = threading.RLock()
+REPO_ROOT = Path(__file__).resolve().parent.parent
 TERMINAL_PATH = os.getenv("MT5_TERMINAL_PATH", "C:/Program Files/MetaTrader 5/terminal64.exe")
+USE_ISOLATED_VERIFIER = os.getenv("MT5_USE_ISOLATED_VERIFIER", "true").strip().lower() not in ("0", "false", "no", "off")
+VERIFIER_ROOM_DIR = Path(
+    os.getenv("MT5_VERIFIER_DIR", str(REPO_ROOT / "fleet" / ".local-rooms" / "_verifier"))
+).resolve()
 
-def init_terminal(path=None):
-    terminal = path or TERMINAL_PATH
-    if os.path.exists(terminal):
-        return mt5.initialize(path=terminal)
-    return mt5.initialize()
+_VERIFIER_COMMON_INI = "\r\n".join([
+    "[Common]",
+    "NewsEnable=0",
+    "MaxBars=5000",
+    "KeepPrivate=1",
+    "",
+    "[Experts]",
+    "AllowLiveTrading=1",
+    "AllowDllImport=1",
+    "Enabled=1",
+    "Account=0",
+    "Profile=0",
+    "",
+])
+
+
+def _write_utf16le(file_path: Path, text: str) -> None:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+    data = b"\xff\xfe" + normalized.encode("utf-16-le")
+    file_path.write_bytes(data)
+
+
+def _discover_source_terminal_exe() -> str | None:
+    candidates: list[Path] = []
+    for raw in (
+        config.MT5_TERMINAL_PATH,
+        os.getenv("MT5_TERMINAL_PATH"),
+        TERMINAL_PATH,
+    ):
+        if raw and str(raw).strip():
+            candidates.append(Path(str(raw).strip()))
+
+    src_dir = os.getenv("MT5_SOURCE_DIR", "").strip()
+    if src_dir:
+        candidates.append(Path(src_dir) / "terminal64.exe")
+
+    candidates.extend([
+        Path(r"C:\Program Files\MetaTrader 5\terminal64.exe"),
+        Path(r"C:\Program Files (x86)\MetaTrader 5\terminal64.exe"),
+    ])
+
+    for base in (Path(r"C:\Program Files"), Path(r"C:\Program Files (x86)")):
+        try:
+            if base.exists():
+                for child in base.iterdir():
+                    if child.is_dir() and ("metatrader" in child.name.lower() or "mt5" in child.name.lower()):
+                        candidates.append(child / "terminal64.exe")
+        except OSError:
+            pass
+
+    # Also check existing Fleet rooms for a LiveUpdated newer terminal64.exe
+    rooms_root = REPO_ROOT / "fleet" / ".local-rooms"
+    try:
+        if rooms_root.exists():
+            for child in rooms_root.iterdir():
+                if child.is_dir() and not child.name.startswith("_"):
+                    candidates.append(child / "terminal64.exe")
+    except OSError:
+        pass
+
+    best_path: Path | None = None
+    best_mtime = -1.0
+    seen: set[str] = set()
+    for cand in candidates:
+        try:
+            resolved = str(cand.resolve()).lower()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            if cand.is_file():
+                st = cand.stat()
+                if st.st_size > 0 and st.st_mtime > best_mtime:
+                    best_mtime = st.st_mtime
+                    best_path = cand
+        except OSError:
+            continue
+
+    return str(best_path) if best_path else None
+
+
+def _find_newest_servers_dat(source_exe: str | None = None) -> Path | None:
+    candidates: list[Path] = []
+    appdata = os.getenv("APPDATA")
+    if appdata:
+        term_root = Path(appdata) / "MetaQuotes" / "Terminal"
+        try:
+            if term_root.exists():
+                for entry in term_root.iterdir():
+                    if entry.is_dir():
+                        candidates.append(entry / "config" / "servers.dat")
+        except OSError:
+            pass
+
+    if source_exe:
+        src_dir = Path(source_exe).parent
+        candidates.append(src_dir / "Config" / "servers.dat")
+        candidates.append(src_dir / "config" / "servers.dat")
+
+    rooms_root = REPO_ROOT / "fleet" / ".local-rooms"
+    try:
+        if rooms_root.exists():
+            for entry in rooms_root.iterdir():
+                if entry.is_dir() and not entry.name.startswith("_"):
+                    candidates.append(entry / "config" / "servers.dat")
+    except OSError:
+        pass
+
+    best_file: Path | None = None
+    best_mtime = -1.0
+    for cand in candidates:
+        try:
+            if cand.is_file():
+                st = cand.stat()
+                if st.st_size > 0 and st.st_mtime > best_mtime:
+                    best_mtime = st.st_mtime
+                    best_file = cand
+        except OSError:
+            continue
+    return best_file
+
+
+def _stop_terminal_by_exe_path(exe_path: Path) -> None:
+    if os.name != "nt":
+        return
+    try:
+        escaped = str(exe_path.resolve()).lower().replace("'", "''")
+        ps_cmd = (
+            "Get-Process -Name terminal64 -ErrorAction SilentlyContinue | "
+            f"Where-Object {{ $_.Path -and $_.Path.ToLower() -eq '{escaped}' }} | "
+            "Stop-Process -Force -ErrorAction SilentlyContinue"
+        )
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True,
+            timeout=8,
+            check=False,
+        )
+    except Exception:
+        pass
+
+
+def _sync_verifier_servers_dat(verifier_dir: Path, source_exe: str | None = None) -> bool:
+    """Copies the newest broker servers.dat into _verifier/config/ if missing or newer. Returns True if updated."""
+    dest_servers = verifier_dir / "config" / "servers.dat"
+    newest = _find_newest_servers_dat(source_exe)
+    if not newest:
+        return False
+    try:
+        if newest.resolve() == dest_servers.resolve():
+            return False
+        if dest_servers.is_file():
+            src_st = newest.stat()
+            dst_st = dest_servers.stat()
+            if src_st.st_mtime <= dst_st.st_mtime + 1.0 and src_st.st_size == dst_st.st_size:
+                return False
+        dest_servers.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(newest, dest_servers)
+        return True
+    except OSError:
+        return False
+
+
+def _ensure_verifier_room() -> tuple[str | None, bool]:
+    """
+    Prepares the isolated portable MT5 verifier room (fleet/.local-rooms/_verifier/terminal64.exe)
+    so account verification never hijacks your desktop MT5 or running Copier/Leader rooms.
+    Returns (exe_path, portable_flag).
+    """
+    if not USE_ISOLATED_VERIFIER or os.name != "nt":
+        src = _discover_source_terminal_exe()
+        return (src or TERMINAL_PATH, False)
+
+    source_exe = _discover_source_terminal_exe()
+    if not source_exe:
+        return (TERMINAL_PATH if os.path.exists(TERMINAL_PATH) else None, False)
+
+    verifier_dir = VERIFIER_ROOM_DIR
+    config_dir = verifier_dir / "config"
+    dest_exe = verifier_dir / "terminal64.exe"
+    common_ini = config_dir / "common.ini"
+
+    try:
+        config_dir.mkdir(parents=True, exist_ok=True)
+        src_path = Path(source_exe)
+        if not dest_exe.is_file():
+            shutil.copy2(src_path, dest_exe)
+        else:
+            try:
+                src_st = src_path.stat()
+                dst_st = dest_exe.stat()
+                if src_path.resolve() != dest_exe.resolve() and src_st.st_size != dst_st.st_size and src_st.st_mtime > dst_st.st_mtime:
+                    # Only upgrade binary if verifier isn't locked by a running process
+                    shutil.copy2(src_path, dest_exe)
+            except OSError:
+                pass
+
+        if not common_ini.is_file():
+            _write_utf16le(common_ini, _VERIFIER_COMMON_INI)
+
+        _sync_verifier_servers_dat(verifier_dir, source_exe)
+        return (str(dest_exe), True)
+    except OSError:
+        return (source_exe, False)
+
+
+def _get_active_terminal_target(explicit_path: str | None = None) -> tuple[str | None, bool]:
+    if explicit_path and str(explicit_path).strip() and not USE_ISOLATED_VERIFIER:
+        return (str(explicit_path).strip(), False)
+    return _ensure_verifier_room()
+
+
+def _mt5_init(exe_path: str | None, portable: bool, timeout: int = 20000, **kwargs) -> bool:
+    init_kwargs = {"timeout": timeout, **kwargs}
+    if portable:
+        init_kwargs["portable"] = True
+    if exe_path and os.path.exists(exe_path):
+        return bool(mt5.initialize(path=exe_path, **init_kwargs))
+    return bool(mt5.initialize(**init_kwargs))
+
+
+def init_terminal(path=None, timeout: int = 20000):
+    exe_path, portable = _get_active_terminal_target(path)
+    # Fast path if already attached to our target terminal
+    term_info = mt5.terminal_info()
+    if term_info is not None:
+        if not exe_path:
+            return True
+        active_path = str(getattr(term_info, "path", "") or "").lower()
+        target_dir = str(Path(exe_path).parent.resolve()).lower()
+        if active_path and os.path.normpath(active_path) == os.path.normpath(target_dir):
+            return True
+
+    return _mt5_init(exe_path, portable, timeout=timeout)
+
 
 def _is_account_hydrated(info) -> bool:
     if info is None:
@@ -29,7 +266,8 @@ def _is_account_hydrated(info) -> bool:
             return True
     return False
 
-def wait_for_account_sync(login_id: int, timeout_sec: float = 10.0):
+
+def wait_for_account_sync(login_id: int, timeout_sec: float = 12.0):
     """
     MetaTrader 5 switches accounts asynchronously after mt5.login() returns True.
     Wait until mt5.account_info() matches login_id AND equity has hydrated
@@ -46,45 +284,109 @@ def wait_for_account_sync(login_id: int, timeout_sec: float = 10.0):
         time.sleep(0.2)
     return None
 
-def _initialize_with_credentials(server_clean: str, login_id: int, pass_clean: str, timeout: int = 10000):
-    if os.path.exists(TERMINAL_PATH):
-        return mt5.initialize(path=TERMINAL_PATH, server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
-    return mt5.initialize(server=server_clean, login=login_id, password=pass_clean, timeout=timeout)
 
-def login_to_mt5(server: str, login: int, password: str, timeout: int = 10000):
+def _restart_verifier_and_login(
+    exe_path: str | None,
+    portable: bool,
+    server_clean: str,
+    login_id: int,
+    pass_clean: str,
+    timeout: int = 25000,
+) -> tuple[bool, tuple]:
+    """
+    Cleanly shuts down ONLY the isolated verifier terminal (never touching desktop MT5
+    or Copier/Leader fleet rooms) and relaunches it with the target credentials.
+    """
+    try:
+        mt5.shutdown()
+    except Exception:
+        pass
+
+    if portable and exe_path:
+        _stop_terminal_by_exe_path(Path(exe_path))
+        time.sleep(1.0)
+        _sync_verifier_servers_dat(Path(exe_path).parent)
+    else:
+        time.sleep(0.6)
+
+    ok = _mt5_init(
+        exe_path,
+        portable,
+        timeout=timeout,
+        server=server_clean,
+        login=login_id,
+        password=pass_clean,
+    )
+    return ok, mt5.last_error()
+
+
+def login_to_mt5(server: str, login: int, password: str, timeout: int = 25000):
     server_clean = str(server).strip()
     login_id = int(str(login).strip())
     pass_clean = str(password).strip()
 
-    # Fast-path if terminal is already initialized and hydrated on the target account
-    if init_terminal():
+    exe_path, portable = _get_active_terminal_target()
+    ipc_error_codes = (-10001, -10004, -10005)
+
+    # 1. Attach to the dedicated _verifier MT5 terminal (or launch it cleanly if not running)
+    if init_terminal(timeout=20000):
         curr = mt5.account_info()
-        if curr and curr.login == login_id and _is_account_hydrated(curr):
+        if (
+            curr
+            and curr.login == login_id
+            and str(getattr(curr, "server", "") or "").strip().lower() == server_clean.lower()
+            and _is_account_hydrated(curr)
+        ):
             return True, "Already logged in"
 
         logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
         if not logged_in:
             err = mt5.last_error()
-            if err and len(err) > 0 and err[0] in (-10001, -10004, -10005, -6):
-                mt5.shutdown()
-                time.sleep(0.5)
-                logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
-                if not logged_in:
-                    err = mt5.last_error()
-                    return False, f"MT5 reconnect failed on {server_clean}: {err}"
+            err_code = err[0] if err and len(err) > 0 else None
+
+            if err_code == -6:
+                # -6 = Authorization failed (wrong password/login OR broker server not in servers.dat).
+                # Only restart _verifier if a newer servers.dat was just synced from desktop MT5;
+                # otherwise report the real broker rejection instead of causing a misleading -10005 IPC timeout.
+                servers_updated = bool(portable and exe_path and _sync_verifier_servers_dat(Path(exe_path).parent))
+                if servers_updated:
+                    ok, retry_err = _restart_verifier_and_login(
+                        exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+                    )
+                    if not ok:
+                        return False, (
+                            f"Broker rejected login #{login_id} on '{server_clean}' ({retry_err}). "
+                            "Double-check your login ID, password, and exact broker server name."
+                        )
+                else:
+                    return False, (
+                        f"Broker rejected login #{login_id} on '{server_clean}' (-6 Authorization failed). "
+                        "Double-check your login ID, password, and exact broker server name "
+                        "(if this is a new broker, add it once in desktop MT5 via File -> Open an Account)."
+                    )
+            elif err_code in ipc_error_codes:
+                ok, retry_err = _restart_verifier_and_login(
+                    exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+                )
+                if not ok:
+                    return False, f"MT5 verifier reconnect failed on {server_clean}: {retry_err}"
             else:
                 return False, f"MT5 login failed on {server_clean}: {err}"
     else:
-        # Terminal initialize() without credentials failed (e.g. -6 Authorization failed on last GUI account).
-        # Re-initialize directly with this account's credentials instead of aborting.
-        mt5.shutdown()
-        time.sleep(0.3)
-        logged_in = _initialize_with_credentials(server_clean, login_id, pass_clean, timeout)
-        if not logged_in:
-            err = mt5.last_error()
-            return False, f"Failed to initialize MT5 terminal for #{login_id} on {server_clean}: {err}"
+        # Terminal wasn't reachable yet — cleanly restart ONLY _verifier and initialize directly with credentials
+        ok, retry_err = _restart_verifier_and_login(
+            exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+        )
+        if not ok:
+            retry_code = retry_err[0] if retry_err and len(retry_err) > 0 else None
+            if retry_code == -6:
+                return False, (
+                    f"Broker rejected login #{login_id} on '{server_clean}' (-6 Authorization failed). "
+                    "Double-check your login ID, password, and exact broker server name."
+                )
+            return False, f"Failed to initialize MT5 verifier for #{login_id} on {server_clean}: {retry_err}"
 
-    synced = wait_for_account_sync(login_id, timeout_sec=10.0)
+    synced = wait_for_account_sync(login_id, timeout_sec=12.0)
     if synced is None:
         curr_after = mt5.account_info()
         got_login = getattr(curr_after, 'login', None)

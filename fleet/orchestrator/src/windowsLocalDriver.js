@@ -364,7 +364,7 @@ function findBestTerminalExe(mt5SourceDir, roomsRoot) {
   try {
     const entries = fs.readdirSync(roomsRoot, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === '_ea-build') continue;
+      if (!entry.isDirectory() || entry.name.startsWith('_')) continue;
       const candExe = path.join(roomsRoot, entry.name, 'terminal64.exe');
       if (!fs.existsSync(candExe)) continue;
       const st = fs.statSync(candExe);

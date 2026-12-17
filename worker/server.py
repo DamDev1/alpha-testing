@@ -50,21 +50,29 @@ class WorkerRequestHandler(BaseHTTPRequestHandler):
         if url.path == '/health' or url.path == '/':
             copier_alive = copier_thread is not None and copier_thread.is_alive()
             mt5_ok = copier_alive
+            last_error = None
             if mt5_engine.MT5_LOCK.acquire(blocking=False):
                 try:
                     import MetaTrader5 as mt5
                     mt5_ok = (mt5.terminal_info() is not None) or mt5_engine.init_terminal(config.MT5_TERMINAL_PATH)
-                except Exception:
+                    if not mt5_ok:
+                        last_error = str(mt5.last_error())
+                except Exception as exc:
                     mt5_ok = False
+                    last_error = str(exc)
                 finally:
                     mt5_engine.MT5_LOCK.release()
             uptime_sec = int(time.time() - START_TIME)
-            self._send_json(200, {
+            payload = {
                 "status": "online" if mt5_ok else "terminal_error",
                 "terminalInitialized": mt5_ok,
+                "verifierMode": "isolated-portable" if mt5_engine.USE_ISOLATED_VERIFIER else "shared-desktop",
                 "uptimeSeconds": uptime_sec,
-                "copierRunning": copier_alive
-            })
+                "copierRunning": copier_alive,
+            }
+            if last_error:
+                payload["lastError"] = last_error
+            self._send_json(200, payload)
         elif url.path == '/events':
             if not self._is_authorized():
                 return
