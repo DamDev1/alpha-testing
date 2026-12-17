@@ -526,11 +526,18 @@ export function createWindowsLocalDriver(options = {}) {
         fs.copyFileSync(srcExe, destExe);
       }
 
-      // Copy broker server registry (servers.dat ONLY — never accounts.dat)
+      // Sync broker server registry (servers.dat ONLY — never accounts.dat).
+      // Refresh whenever missing OR when desktop MT5 has a newer/larger servers.dat (newly added brokers).
       const destServers = path.join(configDir, 'servers.dat');
-      if (!fs.existsSync(destServers)) {
-        const bestServers = findBestServersDat(mt5SourceDir);
-        if (bestServers) {
+      const bestServers = findBestServersDat(mt5SourceDir);
+      if (bestServers && path.resolve(bestServers) !== path.resolve(destServers)) {
+        const srcSrvStat = fs.statSync(bestServers);
+        const dstSrvStat = fs.existsSync(destServers) ? fs.statSync(destServers) : null;
+        if (
+          !dstSrvStat ||
+          srcSrvStat.mtimeMs > dstSrvStat.mtimeMs + 1000 ||
+          srcSrvStat.size > dstSrvStat.size
+        ) {
           fs.copyFileSync(bestServers, destServers);
         }
       }

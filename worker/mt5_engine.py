@@ -285,7 +285,52 @@ def wait_for_account_sync(login_id: int, timeout_sec: float = 12.0):
     return None
 
 
-def _restart_verifier_and_login(
+def _broker_family(server_name: str) -> str:
+    """Normalizes a broker server name to its company prefix (e.g. 'Exness-MT5Trial9' -> 'exness')."""
+    raw = str(server_name or "").strip().lower()
+    if not raw:
+        return ""
+    for sep in ("-", "_", " ", "."):
+        if sep in raw:
+            raw = raw.split(sep, 1)[0]
+            break
+    return raw
+
+
+def _build_verify_start_ini(server_clean: str, login_id: int, pass_clean: str) -> str:
+    return "\r\n".join([
+        "[Common]",
+        f"Login={login_id}",
+        f"Password={pass_clean}",
+        f"Server={server_clean}",
+        "KeepPrivate=1",
+        "NewsEnable=0",
+        "CertInstall=1",
+        "ProxyEnable=0",
+        "",
+        "[Experts]",
+        "AllowLiveTrading=1",
+        "AllowDllImport=1",
+        "Enabled=1",
+        "Account=0",
+        "Profile=0",
+        "",
+    ])
+
+
+def _scrub_file(file_path: Path) -> None:
+    try:
+        if file_path.is_file():
+            try:
+                file_path.write_bytes(b"")
+            except OSError:
+                pass
+            file_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _restart_verifier_with_startup_ini(
     exe_path: str | None,
     portable: bool,
     server_clean: str,
@@ -294,30 +339,68 @@ def _restart_verifier_and_login(
     timeout: int = 25000,
 ) -> tuple[bool, tuple]:
     """
-    Cleanly shuts down ONLY the isolated verifier terminal (never touching desktop MT5
-    or Copier/Leader fleet rooms) and relaunches it with the target credentials.
+    Cleanly restarts ONLY the isolated _verifier terminal using a temporary UTF-16LE
+    /config:mt5-verify.ini startup file (immediately scrubbed in finally:) so cross-broker
+    switches (e.g. Exness -> JustMarkets -> ICMarkets) always start fresh and never stay
+    stuck on the previous broker's login.
     """
     try:
         mt5.shutdown()
     except Exception:
         pass
 
-    if portable and exe_path:
-        _stop_terminal_by_exe_path(Path(exe_path))
-        time.sleep(1.0)
-        _sync_verifier_servers_dat(Path(exe_path).parent)
-    else:
+    if not (portable and exe_path):
         time.sleep(0.6)
+        ok = _mt5_init(
+            exe_path,
+            portable,
+            timeout=timeout,
+            server=server_clean,
+            login=login_id,
+            password=pass_clean,
+        )
+        return ok, mt5.last_error()
 
-    ok = _mt5_init(
-        exe_path,
-        portable,
-        timeout=timeout,
-        server=server_clean,
-        login=login_id,
-        password=pass_clean,
-    )
-    return ok, mt5.last_error()
+    exe_file = Path(exe_path)
+    verifier_dir = exe_file.parent
+    verify_ini = verifier_dir / "mt5-verify.ini"
+
+    _stop_terminal_by_exe_path(exe_file)
+    time.sleep(0.8)
+    _sync_verifier_servers_dat(verifier_dir)
+
+    try:
+        _write_utf16le(verify_ini, _build_verify_start_ini(server_clean, login_id, pass_clean))
+
+        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        subprocess.Popen(
+            [str(exe_file), "/portable", f"/config:{verify_ini}"],
+            cwd=str(verifier_dir),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creation_flags,
+        )
+
+        # Give MT5 a brief moment to boot and read mt5-verify.ini before attaching via IPC
+        time.sleep(1.8)
+
+        attached = _mt5_init(exe_path, True, timeout=min(timeout, 20000))
+        if not attached:
+            return False, mt5.last_error()
+
+        # Wait briefly for the startup ini login to complete automatically
+        synced = wait_for_account_sync(login_id, timeout_sec=7.0)
+        if synced is not None:
+            return True, (1, "Success")
+
+        # If MT5 booted cleanly but still hasn't switched to login_id, invoke mt5.login()
+        # once on this fresh terminal so we either complete login or capture the exact broker error (e.g. -6)
+        logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=min(timeout, 15000))
+        if logged_in:
+            return True, (1, "Success")
+        return False, mt5.last_error()
+    finally:
+        _scrub_file(verify_ini)
 
 
 def login_to_mt5(server: str, login: int, password: str, timeout: int = 25000):
@@ -327,54 +410,76 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 25000):
 
     exe_path, portable = _get_active_terminal_target()
     ipc_error_codes = (-10001, -10004, -10005)
+    target_family = _broker_family(server_clean)
 
     # 1. Attach to the dedicated _verifier MT5 terminal (or launch it cleanly if not running)
-    if init_terminal(timeout=20000):
+    if init_terminal(timeout=18000):
         curr = mt5.account_info()
+        curr_server = str(getattr(curr, "server", "") or "").strip()
         if (
             curr
             and curr.login == login_id
-            and str(getattr(curr, "server", "") or "").strip().lower() == server_clean.lower()
+            and curr_server.lower() == server_clean.lower()
             and _is_account_hydrated(curr)
         ):
             return True, "Already logged in"
 
-        logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
-        if not logged_in:
-            err = mt5.last_error()
-            err_code = err[0] if err and len(err) > 0 else None
+        curr_family = _broker_family(curr_server)
+        is_cross_broker_switch = bool(
+            portable and exe_path and curr_family and target_family and curr_family != target_family
+        )
 
-            if err_code == -6:
-                # -6 = Authorization failed (wrong password/login OR broker server not in servers.dat).
-                # Only restart _verifier if a newer servers.dat was just synced from desktop MT5;
-                # otherwise report the real broker rejection instead of causing a misleading -10005 IPC timeout.
-                servers_updated = bool(portable and exe_path and _sync_verifier_servers_dat(Path(exe_path).parent))
-                if servers_updated:
-                    ok, retry_err = _restart_verifier_and_login(
-                        exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
-                    )
-                    if not ok:
-                        return False, (
-                            f"Broker rejected login #{login_id} on '{server_clean}' ({retry_err}). "
-                            "Double-check your login ID, password, and exact broker server name."
-                        )
-                else:
+        if is_cross_broker_switch:
+            # MT5 frequently stays stuck on the previous broker when hot-switching across
+            # different companies via mt5.login(). Perform a clean _verifier restart with startup ini.
+            ok, retry_err = _restart_verifier_with_startup_ini(
+                exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+            )
+            if not ok:
+                retry_code = retry_err[0] if retry_err and len(retry_err) > 0 else None
+                if retry_code == -6:
                     return False, (
                         f"Broker rejected login #{login_id} on '{server_clean}' (-6 Authorization failed). "
                         "Double-check your login ID, password, and exact broker server name "
                         "(if this is a new broker, add it once in desktop MT5 via File -> Open an Account)."
                     )
-            elif err_code in ipc_error_codes:
-                ok, retry_err = _restart_verifier_and_login(
-                    exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
-                )
-                if not ok:
-                    return False, f"MT5 verifier reconnect failed on {server_clean}: {retry_err}"
-            else:
-                return False, f"MT5 login failed on {server_clean}: {err}"
+                return False, f"MT5 cross-broker switch failed on '{server_clean}': {retry_err}"
+        else:
+            logged_in = mt5.login(login=login_id, password=pass_clean, server=server_clean, timeout=timeout)
+            if not logged_in:
+                err = mt5.last_error()
+                err_code = err[0] if err and len(err) > 0 else None
+
+                if err_code == -6:
+                    # -6 = Authorization failed (wrong password/login OR broker server not in servers.dat).
+                    # Sync servers.dat from desktop MT5; if updated, restart _verifier cleanly once.
+                    servers_updated = bool(portable and exe_path and _sync_verifier_servers_dat(Path(exe_path).parent))
+                    if servers_updated:
+                        ok, retry_err = _restart_verifier_with_startup_ini(
+                            exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+                        )
+                        if not ok:
+                            return False, (
+                                f"Broker rejected login #{login_id} on '{server_clean}' ({retry_err}). "
+                                "Double-check your login ID, password, and exact broker server name."
+                            )
+                    else:
+                        return False, (
+                            f"Broker rejected login #{login_id} on '{server_clean}' (-6 Authorization failed). "
+                            "Double-check your login ID, password, and exact broker server name "
+                            "(if this is a new broker, add it once in desktop MT5 via File -> Open an Account)."
+                        )
+                elif err_code in ipc_error_codes:
+                    ok, retry_err = _restart_verifier_with_startup_ini(
+                        exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+                    )
+                    if not ok:
+                        return False, f"MT5 verifier reconnect failed on {server_clean}: {retry_err}"
+                else:
+                    return False, f"MT5 login failed on {server_clean}: {err}"
     else:
-        # Terminal wasn't reachable yet — cleanly restart ONLY _verifier and initialize directly with credentials
-        ok, retry_err = _restart_verifier_and_login(
+        # Terminal wasn't reachable yet — cleanly boot ONLY _verifier directly with startup ini
+        ok, retry_err = _restart_verifier_with_startup_ini(
             exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
         )
         if not ok:
@@ -386,7 +491,23 @@ def login_to_mt5(server: str, login: int, password: str, timeout: int = 25000):
                 )
             return False, f"Failed to initialize MT5 verifier for #{login_id} on {server_clean}: {retry_err}"
 
-    synced = wait_for_account_sync(login_id, timeout_sec=12.0)
+    synced = wait_for_account_sync(login_id, timeout_sec=10.0)
+    if synced is None and portable and exe_path:
+        # Safety net: if mt5.login() returned True but MT5 stayed stuck on the previous account,
+        # force one clean startup-ini restart of _verifier.
+        ok, retry_err = _restart_verifier_with_startup_ini(
+            exe_path, portable, server_clean, login_id, pass_clean, timeout=timeout
+        )
+        if ok:
+            synced = wait_for_account_sync(login_id, timeout_sec=10.0)
+        else:
+            retry_code = retry_err[0] if retry_err and len(retry_err) > 0 else None
+            if retry_code == -6:
+                return False, (
+                    f"Broker rejected login #{login_id} on '{server_clean}' (-6 Authorization failed). "
+                    "Double-check your login ID, password, and exact broker server name."
+                )
+
     if synced is None:
         curr_after = mt5.account_info()
         got_login = getattr(curr_after, 'login', None)
